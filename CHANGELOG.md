@@ -2,6 +2,18 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.33.18] - 2026-11-29
+
+### Fixed
+- Cho phép tiếp tục đợt nâng cấp đã bật maintenance trước khi backup bằng cờ xác nhận `--already-in-maintenance`. Kiểm tra lại trạng thái trước khi đổi code và giữ maintenance đến khi operator mở site.
+
+### Deployment
+- Bổ sung lệnh lấy script theo tag, xác minh SHA và chạy `--check` / `--apply` trong `DEPLOY.md`.
+- Giữ các bước backup, phục hồi thử và migration bổ sung lịch sử export của v1.33.17.
+
+### Tests
+- Kiểm tra năm tình huống preflight/apply bằng chương trình giả lập, gồm từ chối maintenance chưa xác nhận và giữ maintenance đã xác nhận. Chạy `bash tests/scripts/deploy-preflight.sh`.
+
 ## [1.33.17] - 2026-11-24
 
 ### Fixed

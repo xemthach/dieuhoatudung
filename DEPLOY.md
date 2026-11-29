@@ -2,7 +2,33 @@
 
 ## Nâng cấp Import/Export: quy trình live có kiểm chứng
 
-Tag nâng cấp Import/Export là `v1.33.17`. Đối chiếu commit của tag với SHA trong thông báo phát hành. Trên website đang có dữ liệu, dùng quy trình nâng cấp dưới đây. `deploy.sh` mặc định chạy `--check`. Dùng `--apply` sau khi hoàn thành bước kiểm tra và phục hồi thử bản sao lưu.
+Tag nâng cấp hiện tại là `v1.33.18`, bao gồm các sửa Import/Export của `v1.33.17`. Đối chiếu commit của tag với SHA trong thông báo phát hành. Trên website đang có dữ liệu, dùng quy trình nâng cấp dưới đây. `deploy.sh` mặc định chạy `--check`. Dùng `--apply` sau khi hoàn thành bước kiểm tra và phục hồi thử bản sao lưu.
+
+### Lấy đúng bản nâng cấp
+
+Chạy bằng tài khoản owner trên server. Thay hai đường dẫn bên dưới bằng thư mục ứng dụng và kho vận hành private thực tế, kho private nằm ngoài cây ứng dụng. Lưu SHA code cũ và script trước khi bật maintenance.
+
+```bash
+set -euo pipefail
+umask 077
+app_root=/absolute/application
+ops_dir=/private/release-1.33.18
+release_tag=v1.33.18
+cd "$app_root"
+test -z "$(git status --porcelain)"
+git fetch --prune --tags origin
+release_sha=$(git rev-parse --verify "refs/tags/${release_tag}^{commit}")
+git merge-base --is-ancestor HEAD "$release_sha"
+printf 'Release SHA: %s\n' "$release_sha"
+# Đối chiếu SHA này với thông báo phát hành trước khi tiếp tục.
+mkdir -p "$ops_dir"
+chmod 700 "$ops_dir"
+git rev-parse HEAD > "$ops_dir/previous-sha.txt"
+git show "${release_tag}:deploy.sh" > "$ops_dir/deploy.sh"
+bash -n "$ops_dir/deploy.sh"
+```
+
+Hoàn thành các bước dừng worker, backup và phục hồi thử bên dưới. Khi maintenance đã được bật cho chính đợt nâng cấp này, dùng `--already-in-maintenance` ở cả hai lần chạy. Nếu maintenance thuộc một lần triển khai đang lỗi, kiểm tra report và xử lý lần đó trước.
 
 ### Chuẩn bị bản phát hành và bản sao lưu
 
@@ -37,12 +63,12 @@ Tạo JSON bằng chứng `/private/verified-release.json` sau các kiểm tra t
 Thay các đường dẫn và tag/SHA bằng giá trị đã duyệt. Không dùng đường dẫn hosting hay tên Supervisor trong tài liệu cũ nếu chưa xác minh tại máy đích. Chạy bản `deploy.sh` đã review từ vị trí ngoài thư mục code để giữ script trong lúc checkout.
 
 ```bash
-bash /private/release/deploy.sh \
-  --app-dir /absolute/application \
-  --tag vX.Y.Z --sha <full-release-SHA> \
+bash "$ops_dir/deploy.sh" \
+  --app-dir "$app_root" \
+  --tag v1.33.18 --sha "$release_sha" \
   --db-backup /private/database.sql.gz \
   --storage-backup /private/storage.tar.gz \
-  --proof /private/verified-release.json --check
+  --proof /private/verified-release.json --already-in-maintenance --check
 # Sau khi preflight PASS, chạy lại cùng tham số với --apply thay cho --check.
 ```
 
@@ -150,10 +176,10 @@ cd /home/lps_chonmaylanhcom
 git clone https://github.com/xemthach/dieuhoatudung.git public_html
 cd public_html
 git fetch --tags origin
-git checkout --detach v1.33.17
+git checkout --detach v1.33.18
 git rev-parse HEAD
 cat VERSION
-test "$(cat VERSION)" = 1.33.17
+test "$(cat VERSION)" = 1.33.18
 test -f public/build/manifest.json
 ```
 

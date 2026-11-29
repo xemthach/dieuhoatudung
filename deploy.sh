@@ -8,16 +8,18 @@ usage() {
     cat <<'USAGE'
 Usage: bash deploy.sh --app-dir /absolute/app --tag vX.Y.Z --sha <40-hex-SHA>
   --db-backup /private/database.sql.gz --storage-backup /private/storage.tar.gz
-  --proof /private/verified-release.json [--check|--apply]
+  --proof /private/verified-release.json [--already-in-maintenance] [--check|--apply]
 
 Default: --check (validates the release and backup evidence; no deployment).
 --apply requires a clean installation, verified restore drill, CI/staging PASS,
 and workers already drained/stopped by the operator. See DEPLOY.md for proof.
 Failure during --apply leaves maintenance mode enabled for operator recovery.
+--already-in-maintenance acknowledges maintenance enabled for this planned upgrade.
 USAGE
 }
 
 mode=check
+already_in_maintenance=0
 app_dir= release_tag= release_sha= db_backup= storage_backup= proof=
 while (($#)); do
     case "$1" in
@@ -30,6 +32,7 @@ while (($#)); do
             shift 2;;
         --check) mode=check; shift;;
         --apply) mode=apply; shift;;
+        --already-in-maintenance) already_in_maintenance=1; shift;;
         --help|-h) usage; exit 0;;
         *) usage >&2; fail "Unknown option: $1";;
     esac
@@ -46,7 +49,11 @@ cd "$app_dir"
 [[ -f artisan && -f .env && -f vendor/autoload.php && -f VERSION ]] || fail 'Existing Laravel installation is incomplete.'
 [[ "$(git rev-parse --show-toplevel)" == "$app_dir" ]] || fail 'Application directory must be the repository root.'
 [[ -z "$(git status --porcelain)" ]] || fail 'Worktree is dirty; preserve and review local changes first.'
-[[ ! -e storage/framework/down ]] || fail 'Installation is already in maintenance mode; resolve its existing deployment first.'
+if [[ -e storage/framework/down ]]; then
+    [[ "$already_in_maintenance" == 1 ]] || fail 'Existing maintenance requires --already-in-maintenance for this planned upgrade.'
+else
+    [[ "$already_in_maintenance" == 0 ]] || fail 'The acknowledged maintenance file is missing.'
+fi
 
 for backup_path in "$db_backup" "$storage_backup" "$proof"; do
     [[ "$backup_path" = /* && -s "$backup_path" ]] || fail 'Backup/proof paths must be absolute, nonempty private files.'
@@ -80,7 +87,11 @@ command -v flock >/dev/null || fail 'flock is required to serialize deployments.
 exec 9> storage/framework/deployment.lock
 flock -n 9 || fail 'Another deployment holds the installation lock.'
 [[ "$(git rev-parse HEAD)" == "$previous_sha" && -z "$(git status --porcelain)" ]] || fail 'Installation changed after preflight.'
-[[ ! -e storage/framework/down ]] || fail 'Another operation enabled maintenance after preflight.'
+if [[ "$already_in_maintenance" == 1 ]]; then
+    [[ -e storage/framework/down ]] || fail 'Acknowledged maintenance changed after preflight.'
+else
+    [[ ! -e storage/framework/down ]] || fail 'Another operation enabled maintenance after preflight.'
+fi
 report_dir="$(dirname -- "$proof")/deploy-$(date -u +%Y%m%dT%H%M%SZ)-${release_sha:0:12}"
 mkdir -m 700 -- "$report_dir"
 # Keep the executing script outside Git before checking out another release.
@@ -88,7 +99,7 @@ cp -- "$script_path" "$report_dir/deploy-script.sh"
 printf '%s\n' "$previous_sha" > "$report_dir/previous-sha.txt"
 printf '%s\n' "$release_sha" > "$report_dir/release-sha.txt"
 cp -- "$proof" "$report_dir/verified-release.json"
-maintenance=0
+maintenance=$already_in_maintenance
 on_error() {
     local code=$?
     trap - ERR
@@ -123,7 +134,7 @@ echo json_encode($result,JSON_PRETTY_PRINT|JSON_THROW_ON_ERROR).PHP_EOL;
 PHP
 }
 
-php artisan down --retry=60
+if [[ "$already_in_maintenance" == 0 ]]; then php artisan down --retry=60; fi
 maintenance=1
 fingerprint > "$report_dir/business-before.json"
 git checkout --detach "$release_sha"
