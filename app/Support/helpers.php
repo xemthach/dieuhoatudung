@@ -59,39 +59,37 @@ if (! function_exists('media_url')) {
 
         $r2Enabled = setting('r2_storage.r2_enabled', false);
         $publicUrl = setting('r2_storage.r2_public_url');
-        $defaultFolder = setting('r2_storage.r2_default_folder');
-
-        // Build CDN base URL
-        $baseCdnUrl = $publicUrl;
-        if (!empty($baseCdnUrl) && !empty($defaultFolder)) {
-            $baseCdnUrl = rtrim($publicUrl, '/') . '/' . trim($defaultFolder, '/');
-        }
+        $defaultFolder = trim((string) setting('r2_storage.r2_default_folder', ''), '/');
+        $r2Connection = app(\App\Services\Media\R2ConnectionService::class);
 
         // R2 enabled: return CDN URL if file is confirmed on R2
-        if ($r2Enabled && !empty($publicUrl)) {
-            // Check 1: Is it tracked as synced in media_files table?
-            $isSynced = \Illuminate\Support\Facades\Cache::remember(
-                'media_synced_' . md5($relativePath), 600,
-                function () use ($relativePath) {
-                    // Check media_files sync record
-                    $synced = \App\Models\MediaFile::where('path', $relativePath)
+        if ($r2Enabled && $r2Connection->isValidPublicUrl($publicUrl)) {
+            $objectKey = \Illuminate\Support\Facades\Cache::remember(
+                'media_r2_object_key_v3_'.md5($relativePath),
+                600,
+                function () use ($relativePath, $defaultFolder): ?string {
+                    $trackedKey = \App\Models\MediaFile::query()
+                        ->where('path', $relativePath)
                         ->where('is_synced_to_r2', true)
-                        ->exists();
-
-                    if ($synced) return true;
-
-                    // Check 2: File uploaded directly to R2 via Filament (no sync record)
-                    // Only check if R2 disk is actually configured
+                        ->whereNotNull('r2_key')
+                        ->value('r2_key');
                     try {
-                        return \Illuminate\Support\Facades\Storage::disk('r2')->exists($relativePath);
-                    } catch (\Throwable $e) {
-                        return false;
+                        $disk = \Illuminate\Support\Facades\Storage::disk('r2');
+                        if (is_string($trackedKey) && $trackedKey !== '' && $disk->exists($trackedKey)) {
+                            return $trackedKey;
+                        }
+                        if ($disk->exists($relativePath)) return $relativePath;
+                        $legacyKey = $defaultFolder === '' ? '' : $defaultFolder.'/'.$relativePath;
+                        if ($legacyKey !== '' && $disk->exists($legacyKey)) return $legacyKey;
+                    } catch (\Throwable) {
+                        return null;
                     }
+
+                    return null;
                 }
             );
-
-            if ($isSynced) {
-                return rtrim($baseCdnUrl, '/') . '/' . $relativePath;
+            if (is_string($objectKey) && $objectKey !== '') {
+                return $r2Connection->publicUrlForKey($objectKey);
             }
         }
 

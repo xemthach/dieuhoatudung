@@ -199,7 +199,8 @@ class DashboardStatsService
             ];
         }
 
-        $enabled = $this->r2ConnectionService->isEnabled();
+        $configuration = $this->r2ConnectionService->configurationStatus();
+        $enabled = $configuration['enabled'];
 
         if (!$enabled) {
             return [
@@ -213,12 +214,7 @@ class DashboardStatsService
             ];
         }
 
-        // Check config completeness via settings
-        $hasKey      = !empty($this->settingService->get('r2_storage.r2_access_key_id'));
-        $hasSecret   = !empty($this->settingService->get('r2_storage.r2_secret_access_key'));
-        $hasBucket   = !empty($this->settingService->get('r2_storage.r2_bucket'));
-        $hasEndpoint = !empty($this->settingService->get('r2_storage.r2_endpoint'));
-        $configured  = $hasKey && $hasSecret && $hasBucket && $hasEndpoint;
+        $configured = $configuration['valid'];
 
         $failedJobs = R2SyncJob::where('status', 'failed')->count();
         $lastSync   = R2SyncJob::whereIn('status', ['completed', 'completed_with_errors'])
@@ -230,8 +226,8 @@ class DashboardStatsService
                 'enabled'     => true,
                 'configured'  => false,
                 'status'      => 'misconfigured',
-                'label'       => 'Thiếu cấu hình',
-                'mode'        => 'Local (fallback)',
+                'label'       => $configuration['code'],
+                'mode'        => 'Local fallback — kiểm tra cấu hình R2',
                 'last_sync'   => null,
                 'failed_jobs' => $failedJobs,
             ];
@@ -240,9 +236,9 @@ class DashboardStatsService
         return [
             'enabled'     => true,
             'configured'  => true,
-            'status'      => 'active',
-            'label'       => 'Hoạt động',
-            'mode'        => 'CDN Active',
+            'status'      => 'configured',
+            'label'       => 'Đã cấu hình, chưa xác minh kết nối',
+            'mode'        => 'Bucket access: chưa kiểm tra · CDN: '.$configuration['checks']['public_cdn'],
             'last_sync'   => $lastSync?->finished_at,
             'failed_jobs' => $failedJobs,
         ];

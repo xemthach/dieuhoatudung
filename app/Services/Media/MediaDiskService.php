@@ -14,55 +14,46 @@ use Illuminate\Support\Facades\Storage;
  * helper methods for URL resolution, path normalization, and
  * file existence checks.
  *
- * R2 disk credentials are configured at boot time by AppServiceProvider.
- * This service only reads the current disk state — it does NOT reconfigure.
+ * R2 enablement, credential validation, and disk selection use the canonical
+ * R2 connection service. Invalid enabled R2 settings select local storage and
+ * produce an explicit error log plus status for the Admin screens.
  */
 class MediaDiskService
 {
     public function __construct(
-        private SettingService $settingService
+        private SettingService $settingService,
+        private R2ConnectionService $r2Connection,
     ) {}
 
     /**
-     * Check if R2 storage is enabled in database settings.
+     * Check the canonical R2 setting.
      */
     public function isR2Enabled(): bool
     {
-        return (bool) $this->settingService->get('r2_storage.r2_enabled', false);
+        return $this->r2Connection->isEnabled();
     }
 
     /**
      * Check if R2 configuration is complete and valid.
-     * Must have key (32 chars), secret (64 chars), bucket, and endpoint.
+     * This validates structure only. The diagnostic verifies S3 API access.
      */
     public function r2ConfigValid(): bool
     {
-        if (!$this->isR2Enabled()) {
-            return false;
-        }
+        return $this->r2Connection->configurationStatus()['valid'];
+    }
 
-        $key      = $this->settingService->get('r2_storage.r2_access_key_id');
-        $secret   = $this->settingService->get('r2_storage.r2_secret_access_key');
-        $bucket   = $this->settingService->get('r2_storage.r2_bucket');
-        $endpoint = $this->settingService->get('r2_storage.r2_endpoint');
-
-        if (empty($key) || empty($secret) || empty($bucket) || empty($endpoint)) {
-            return false;
-        }
-
-        // Cloudflare R2 access key must be exactly 32 characters
-        if (strlen($key) !== 32) {
-            Log::warning("[MediaDiskService] R2 Access Key has length " . strlen($key) . ", expected 32. Check Site Settings → R2 Storage.");
-            return false;
-        }
-
-        // Cloudflare R2 secret key must be exactly 64 characters
-        if (strlen($secret) !== 64) {
-            Log::warning("[MediaDiskService] R2 Secret Key has length " . strlen($secret) . ", expected 64. Check Site Settings → R2 Storage.");
-            return false;
-        }
-
-        return true;
+    /** @return array{disk:string,r2_enabled:bool,r2_valid:bool,error_code:?string,cdn:string} */
+    public function uploadStatus(): array
+    {
+        $status = $this->r2Connection->configurationStatus();
+        $disk = $status['valid'] ? 'r2' : 'public';
+        return [
+            'disk' => $disk,
+            'r2_enabled' => $status['enabled'],
+            'r2_valid' => $status['valid'],
+            'error_code' => $status['valid'] || ! $status['enabled'] ? null : $status['code'],
+            'cdn' => $status['checks']['public_cdn'],
+        ];
     }
 
     /**
@@ -74,14 +65,11 @@ class MediaDiskService
      */
     public function getUploadDisk(): string
     {
-        if ($this->isR2Enabled()) {
-            if ($this->r2ConfigValid()) {
-                return 'r2';
-            }
-            Log::warning('[MediaDiskService] R2 is enabled but config is incomplete — falling back to public disk.');
+        $status = $this->uploadStatus();
+        if ($status['error_code'] !== null) {
+            Log::warning('r2_upload_disk_fallback', ['error_code' => $status['error_code'], 'fallback_disk' => $status['disk']]);
         }
-
-        return 'public';
+        return $status['disk'];
     }
 
     /**
@@ -204,6 +192,10 @@ class MediaDiskService
      */
     public function putUploadedFile($file, string $directory): string
     {
+        // Refresh only on the write path. getUploadDisk() is also used by
+        // Filament table columns and must stay inexpensive during rendering.
+        // This reload protects uploads performed by long-lived queue workers.
+        $this->r2Connection->refreshFilesystemConfiguration(reloadSettings: true);
         $disk = $this->getUploadDisk();
 
         try {
@@ -220,11 +212,12 @@ class MediaDiskService
 
             return $path;
         } catch (\Throwable $e) {
-            Log::error("[MediaDiskService] Upload failed on disk '{$disk}': {$e->getMessage()}");
+            $code = $disk === 'r2' ? $this->r2Connection->failureCode($e) : 'LOCAL_UPLOAD_FAILED';
+            Log::error('media_upload_failed', ['disk' => $disk, 'error_code' => $code]);
 
             // Do NOT return false silently — this prevents saving fake paths to DB
             throw new \RuntimeException(
-                "Upload failed on disk '{$disk}': {$e->getMessage()}",
+                "Upload failed on disk '{$disk}' ({$code}).",
                 0,
                 $e
             );

@@ -2,7 +2,7 @@
 
 > CRM & E-commerce platform chuyên về điều hòa tủ đứng — Laravel monolith, Filament admin, HVAC BTU calculator.
 
-![Version](https://img.shields.io/badge/version-1.33.19-blue)
+![Version](https://img.shields.io/badge/version-1.33.20-blue)
 ![Laravel](https://img.shields.io/badge/Laravel-13-red)
 ![PHP](https://img.shields.io/badge/PHP-8.3+-purple)
 ![License](https://img.shields.io/badge/license-proprietary-gray)
@@ -147,12 +147,8 @@ MAIL_USERNAME=
 MAIL_PASSWORD=
 MAIL_FROM_ADDRESS=
 
-# Cloudflare R2 (optional — can also configure via admin Settings)
-CLOUDFLARE_R2_ACCESS_KEY_ID=
-CLOUDFLARE_R2_SECRET_ACCESS_KEY=
-CLOUDFLARE_R2_BUCKET=
-CLOUDFLARE_R2_URL=
-CLOUDFLARE_R2_ENDPOINT=
+# Cloudflare R2 credentials are entered in Admin → Cài đặt website → R2 Storage.
+# Do not put R2 credentials in .env. Site settings are the canonical source.
 ```
 
 ---

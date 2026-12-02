@@ -70,7 +70,6 @@ class R2SyncManager extends Page implements HasForms, HasTable
                     ->badge()
                     ->color(fn (string $state): string => match ($state) {
                         'scanning', 'syncing', 'replacing' => 'warning',
-                        'completed_with_errors' => 'warning',
                         'pending' => 'gray',
                         'completed' => 'success',
                         'completed_with_errors' => 'warning',
@@ -106,25 +105,43 @@ class R2SyncManager extends Page implements HasForms, HasTable
                     ->visible(fn ($record) => in_array($record->status, ['pending']) && auth()->user()?->can('r2.sync'))
                     ->action(function ($record) {
                         abort_unless(auth()->user()?->can('r2.sync'), 403);
+                        if ($record->mode === 'upload_only' && ! setting('r2_storage.r2_sync_enabled', false)) {
+                            Notification::make()->title('Đồng bộ R2 đang tắt trong Cài đặt website.')->danger()->send();
+                            return;
+                        }
+                        if ($record->mode === 'replace_urls_only' && ! setting('r2_storage.r2_sync_replace_urls_enabled', false)) {
+                            Notification::make()->title('Thay URL R2 đang tắt trong Cài đặt website.')->danger()->send();
+                            return;
+                        }
+                        if ($record->mode === 'upload_only' && $this->hasOtherActiveUploadJob($record->id)) {
+                            Notification::make()->title('Đã có một job upload R2 khác đang chạy hoặc chờ.')
+                                ->warning()->send();
+                            return;
+                        }
                         try {
                             if ($record->mode === 'scan_only') {
                                 $record->update(['status' => 'scanning', 'started_at' => now()]);
                                 app(\App\Services\Media\R2SyncService::class)->scanLocalMedia($record);
                                 Notification::make()->title('Scan hoàn thành!')->success()->send();
                             } elseif ($record->mode === 'upload_only') {
-                                \App\Jobs\SyncR2MediaJob::dispatchSync($record->id);
-                                Notification::make()->title('Upload hoàn thành!')->success()->send();
+                                $record->update(['status' => 'syncing', 'started_at' => $record->started_at ?? now()]);
+                                \App\Jobs\SyncR2MediaJob::dispatch($record->id);
+                                $record->refresh();
+                                $this->sendSyncNotification($record);
                             } elseif ($record->mode === 'replace_urls_only') {
                                 \App\Jobs\ReplaceMediaUrlsJob::dispatchSync($record->id);
                                 Notification::make()->title('Thay thế URL hoàn thành!')->success()->send();
                             }
                         } catch (\Throwable $e) {
+                            $code = $record->mode === 'scan_only'
+                                ? 'LOCAL_SCAN_FAILED'
+                                : app(\App\Services\Media\R2ConnectionService::class)->failureCode($e, 'dispatch');
                             $record->update([
                                 'status' => 'failed',
-                                'error_message' => $e->getMessage(),
+                                'error_message' => $code,
                                 'finished_at' => now(),
                             ]);
-                            Notification::make()->title('Lỗi: ' . $e->getMessage())->danger()->send();
+                            Notification::make()->title('Tác vụ thất bại')->body($code)->danger()->send();
                         }
                     }),
                 // Retry - for failed jobs
@@ -132,27 +149,45 @@ class R2SyncManager extends Page implements HasForms, HasTable
                     ->label('Retry')
                     ->icon('heroicon-o-arrow-path')
                     ->color('warning')
-                    ->visible(fn ($record) => $record->status === 'failed' && auth()->user()?->can('r2.sync'))
+                    ->visible(fn ($record) => in_array($record->status, ['failed', 'completed_with_errors'], true) && auth()->user()?->can('r2.sync'))
                     ->action(function ($record) {
                         abort_unless(auth()->user()?->can('r2.sync'), 403);
+                        if ($record->mode === 'upload_only' && ! setting('r2_storage.r2_sync_enabled', false)) {
+                            Notification::make()->title('Đồng bộ R2 đang tắt trong Cài đặt website.')->danger()->send();
+                            return;
+                        }
+                        if ($record->mode === 'replace_urls_only' && ! setting('r2_storage.r2_sync_replace_urls_enabled', false)) {
+                            Notification::make()->title('Thay URL R2 đang tắt trong Cài đặt website.')->danger()->send();
+                            return;
+                        }
+                        if ($record->mode === 'upload_only' && $this->hasOtherActiveUploadJob($record->id)) {
+                            Notification::make()->title('Đã có một job upload R2 khác đang chạy hoặc chờ.')
+                                ->warning()->send();
+                            return;
+                        }
                         try {
-                            $record->update(['status' => 'pending', 'error_message' => null, 'finished_at' => null]);
+                            $record->update(['status' => $record->mode === 'upload_only' ? 'syncing' : 'pending', 'error_message' => null, 'finished_at' => null]);
 
                             if ($record->mode === 'scan_only') {
                                 app(\App\Services\Media\R2SyncService::class)->scanLocalMedia($record);
                             } elseif ($record->mode === 'upload_only') {
-                                \App\Jobs\SyncR2MediaJob::dispatchSync($record->id);
+                                $record->items()->where('status', 'failed')->update([
+                                    'status' => 'pending', 'error_message' => null, 'error_code' => null, 'operation' => null,
+                                ]);
+                                \App\Jobs\SyncR2MediaJob::dispatch($record->id);
                             } else {
                                 \App\Jobs\ReplaceMediaUrlsJob::dispatchSync($record->id);
                             }
-                            Notification::make()->title('Thử lại thành công!')->success()->send();
+                            $record->refresh();
+                            $this->sendSyncNotification($record, retry: true);
                         } catch (\Throwable $e) {
+                            $code = app(\App\Services\Media\R2ConnectionService::class)->failureCode($e, 'dispatch');
                             $record->update([
                                 'status' => 'failed',
-                                'error_message' => $e->getMessage(),
+                                'error_message' => $code,
                                 'finished_at' => now(),
                             ]);
-                            Notification::make()->title('Thử lại thất bại: ' . $e->getMessage())->danger()->send();
+                            Notification::make()->title('Thử lại thất bại')->body($code)->danger()->send();
                         }
                     }),
                 // Cancel
@@ -216,12 +251,13 @@ class R2SyncManager extends Page implements HasForms, HasTable
                             ->title('Scan hoàn thành! Tổng: ' . $job->total_files . ' files')
                             ->success()->send();
                     } catch (\Throwable $e) {
+                        $code = 'LOCAL_SCAN_FAILED';
                         $job->update([
                             'status' => 'failed',
-                            'error_message' => $e->getMessage(),
+                            'error_message' => $code,
                             'finished_at' => now(),
                         ]);
-                        Notification::make()->title('Scan thất bại')->body($e->getMessage())->danger()->send();
+                        Notification::make()->title('Scan thất bại')->body($code)->danger()->send();
                     }
                 }),
 
@@ -233,19 +269,33 @@ class R2SyncManager extends Page implements HasForms, HasTable
                 ->visible(fn (): bool => (bool) auth()->user()?->can('r2.sync'))
                 ->requiresConfirmation()
                 ->modalHeading('Xác nhận Upload lên R2')
-                ->modalDescription(fn () => setting('r2_storage.r2_enabled', false)
-                    ? 'Hệ thống sẽ upload toàn bộ file local lên Cloudflare R2. Tiếp tục?'
-                    : '⚠️ R2 đang TẮT! Vui lòng bật R2 và cấu hình credentials trước.')
+                ->modalDescription(fn () => app(\App\Services\Media\R2ConnectionService::class)->configurationStatus()['valid']
+                    ? 'Hệ thống sẽ đưa các file đã quét vào hàng đợi upload Cloudflare R2. File chỉ được đánh dấu đồng bộ sau khi xác minh object và lưu metadata.'
+                    : 'R2 chưa bật hoặc cấu hình chưa hợp lệ. Hãy kiểm tra trạng thái và cấu hình trong Cài đặt website.')
                 ->action(function (\App\Services\Media\R2SyncService $svc) {
                     abort_unless(auth()->user()?->can('r2.sync'), 403);
-                    // Guard: R2 must be enabled
-                    if (!setting('r2_storage.r2_enabled', false)) {
+                    if (! setting('r2_storage.r2_sync_enabled', false)) {
+                        Notification::make()->title('Đồng bộ R2 đang tắt trong Cài đặt website.')->danger()->send();
+                        return;
+                    }
+                    if (! app(\App\Services\Media\R2ConnectionService::class)->configurationStatus()['valid']) {
                         Notification::make()
-                            ->title('R2 đang TẮT')
-                            ->body('Vui lòng bật R2 Storage và cấu hình Access Key, Secret, Bucket, Endpoint trong Site Settings trước khi upload.')
+                            ->title('R2 chưa sẵn sàng')
+                            ->body('Kiểm tra cấu hình R2 trong Cài đặt website trước khi upload.')
                             ->danger()
                             ->persistent()
                             ->send();
+                        return;
+                    }
+
+                    $activeJob = \App\Models\R2SyncJob::query()
+                        ->where('mode', 'upload_only')
+                        ->whereIn('status', ['pending', 'syncing'])
+                        ->latest('id')
+                        ->first();
+                    if ($activeJob) {
+                        Notification::make()->title('Đã có tác vụ upload đang chạy hoặc chờ xử lý.')
+                            ->body('Job #'.$activeJob->id.' · '.$activeJob->status)->warning()->send();
                         return;
                     }
 
@@ -263,28 +313,27 @@ class R2SyncManager extends Page implements HasForms, HasTable
                     $job = \App\Models\R2SyncJob::create([
                         'name' => 'Sync Upload to R2',
                         'mode' => 'upload_only',
-                        'status' => 'syncing',
+                        'status' => 'pending',
                         'dry_run' => false,
                         'started_at' => now(),
                     ]);
 
                     try {
                         $svc->prepareUploadItems($job);
-                        \App\Jobs\SyncR2MediaJob::dispatchSync($job->id);
+                        $job->update(['status' => 'syncing', 'started_at' => now()]);
+                        \App\Jobs\SyncR2MediaJob::dispatch($job->id);
                         $job->refresh();
 
-                        $statusMsg = $job->failed_files > 0
-                            ? "Upload xong với {$job->failed_files} lỗi"
-                            : "Upload thành công {$job->synced_files} files!";
-                        $color = $job->failed_files > 0 ? 'warning' : 'success';
-                        Notification::make()->title($statusMsg)->color($color)->send();
+                        $this->sendSyncNotification($job);
                     } catch (\Throwable $e) {
+                        $code = app(\App\Services\Media\R2ConnectionService::class)->failureCode($e, 'dispatch');
                         $job->update([
                             'status' => 'failed',
-                            'error_message' => $e->getMessage(),
+                            'error_message' => $code,
                             'finished_at' => now(),
                         ]);
-                        Notification::make()->title('Upload thất bại')->body($e->getMessage())->danger()->send();
+                        Notification::make()->title('Không thể đưa upload vào hàng đợi')
+                            ->body($code)->danger()->send();
                     }
                 }),
 
@@ -300,6 +349,10 @@ class R2SyncManager extends Page implements HasForms, HasTable
                 ->modalDescription('Chạy thử thay thế URL trong DB (không ghi). Chỉ file đã sync R2 mới được thay.')
                 ->action(function (\App\Services\Settings\SettingService $settingService) {
                     abort_unless(auth()->user()?->can('r2.sync'), 403);
+                    if (! setting('r2_storage.r2_sync_replace_urls_enabled', false)) {
+                        Notification::make()->title('Thay URL R2 đang tắt trong Cài đặt website.')->danger()->send();
+                        return;
+                    }
                     // Guard: R2 must be enabled
                     if (!setting('r2_storage.r2_enabled', false)) {
                         Notification::make()
@@ -309,7 +362,7 @@ class R2SyncManager extends Page implements HasForms, HasTable
                         return;
                     }
                     $oldUrls = $settingService->get('r2_storage.r2_old_base_urls', '/storage');
-                    $oldUrlsArr = array_filter(array_map('trim', explode("\n", $oldUrls)));
+                    $oldUrlsArr = array_values(array_filter(array_map('trim', explode("\n", $oldUrls))));
                     if (empty($oldUrlsArr)) {
                         $oldUrlsArr = ['/storage'];
                     }
@@ -318,11 +371,6 @@ class R2SyncManager extends Page implements HasForms, HasTable
                     if (empty($newBaseUrl)) {
                         Notification::make()->title('Lỗi: Thiếu Public URL. Vui lòng cấu hình trong Site Settings!')->danger()->send();
                         return;
-                    }
-                    
-                    $defaultFolder = $settingService->get('r2_storage.r2_default_folder');
-                    if (!empty($defaultFolder)) {
-                        $newBaseUrl = rtrim($newBaseUrl, '/') . '/' . trim($defaultFolder, '/');
                     }
                     
                     $job = \App\Models\R2SyncJob::create([
@@ -338,14 +386,15 @@ class R2SyncManager extends Page implements HasForms, HasTable
                     try {
                         \App\Jobs\ReplaceMediaUrlsJob::dispatchSync($job->id);
                         $job->refresh();
-                        Notification::make()->title('Dry Run hoàn thành!')->success()->send();
+                        $this->sendUrlReplaceNotification($job, 'Dry Run');
                     } catch (\Throwable $e) {
+                        $code = app(\App\Services\Media\R2ConnectionService::class)->failureCode($e, 'replace_urls');
                         $job->update([
                             'status' => 'failed',
-                            'error_message' => $e->getMessage(),
+                            'error_message' => $code,
                             'finished_at' => now(),
                         ]);
-                        Notification::make()->title('Dry Run thất bại')->body($e->getMessage())->danger()->send();
+                        Notification::make()->title('Dry Run thất bại')->body($code)->danger()->send();
                     }
                 }),
 
@@ -360,6 +409,10 @@ class R2SyncManager extends Page implements HasForms, HasTable
                 ->modalDescription('Hệ thống sẽ thay thế URL trong DB. Chỉ file đã xác nhận sync R2 mới được thay. Đảm bảo đã chạy Dry Run trước.')
                 ->action(function (\App\Services\Settings\SettingService $settingService) {
                     abort_unless(auth()->user()?->can('r2.sync'), 403);
+                    if (! setting('r2_storage.r2_sync_replace_urls_enabled', false)) {
+                        Notification::make()->title('Thay URL R2 đang tắt trong Cài đặt website.')->danger()->send();
+                        return;
+                    }
                     // Guard: R2 must be enabled
                     if (!setting('r2_storage.r2_enabled', false)) {
                         Notification::make()
@@ -368,14 +421,8 @@ class R2SyncManager extends Page implements HasForms, HasTable
                             ->danger()->send();
                         return;
                     }
-                    $lastDryRun = \App\Models\R2SyncJob::where('mode', 'replace_urls_only')->where('dry_run', true)->exists();
-                    if (!$lastDryRun) {
-                        Notification::make()->title('Vui lòng chạy Dry Run trước để an toàn!')->danger()->send();
-                        return;
-                    }
-
                     $oldUrls = $settingService->get('r2_storage.r2_old_base_urls', '/storage');
-                    $oldUrlsArr = array_filter(array_map('trim', explode("\n", $oldUrls)));
+                    $oldUrlsArr = array_values(array_filter(array_map('trim', explode("\n", $oldUrls))));
                     if (empty($oldUrlsArr)) {
                         $oldUrlsArr = ['/storage'];
                     }
@@ -385,10 +432,16 @@ class R2SyncManager extends Page implements HasForms, HasTable
                         Notification::make()->title('Lỗi: Thiếu Public URL. Vui lòng cấu hình trong Site Settings!')->danger()->send();
                         return;
                     }
-                    
-                    $defaultFolder = $settingService->get('r2_storage.r2_default_folder');
-                    if (!empty($defaultFolder)) {
-                        $newBaseUrl = rtrim($newBaseUrl, '/') . '/' . trim($defaultFolder, '/');
+
+                    $lastDryRun = \App\Models\R2SyncJob::where('mode', 'replace_urls_only')
+                        ->where('dry_run', true)->latest('id')->first();
+                    if (! $lastDryRun || ! in_array($lastDryRun->status, ['completed', 'completed_with_errors'], true)
+                        || $lastDryRun->old_base_urls !== $oldUrlsArr
+                        || $lastDryRun->new_base_url !== $newBaseUrl
+                        || $lastDryRun->updated_at?->lt(now()->subHour())) {
+                        Notification::make()->title('Vui lòng chạy Dry Run trước với cấu hình URL hiện tại.')
+                            ->danger()->send();
+                        return;
                     }
                     
                     $job = \App\Models\R2SyncJob::create([
@@ -404,14 +457,15 @@ class R2SyncManager extends Page implements HasForms, HasTable
                     try {
                         \App\Jobs\ReplaceMediaUrlsJob::dispatchSync($job->id);
                         $job->refresh();
-                        Notification::make()->title('Thay thế URL hoàn thành!')->success()->send();
+                        $this->sendUrlReplaceNotification($job, 'Thay thế URL');
                     } catch (\Throwable $e) {
+                        $code = app(\App\Services\Media\R2ConnectionService::class)->failureCode($e, 'replace_urls');
                         $job->update([
                             'status' => 'failed',
-                            'error_message' => $e->getMessage(),
+                            'error_message' => $code,
                             'finished_at' => now(),
                         ]);
-                        Notification::make()->title('Thay thế URL thất bại')->body($e->getMessage())->danger()->send();
+                        Notification::make()->title('Thay thế URL thất bại')->body($code)->danger()->send();
                     }
                 }),
             ])
@@ -419,5 +473,44 @@ class R2SyncManager extends Page implements HasForms, HasTable
                 ->icon('heroicon-o-arrows-right-left')
                 ->color('warning'),
         ];
+    }
+
+    private function sendSyncNotification(\App\Models\R2SyncJob $job, bool $retry = false): void
+    {
+        $processed = (int) $job->synced_files + (int) $job->failed_files + (int) $job->skipped_files;
+        $title = $job->status === 'syncing'
+            ? ($retry ? 'Đã đưa tác vụ thử lại vào hàng đợi.' : 'Đã đưa đồng bộ media vào hàng đợi.')
+            : "Đã xử lý {$processed}/{$job->total_files}: {$job->synced_files} thành công, {$job->failed_files} thất bại, {$job->skipped_files} bỏ qua.";
+        $notification = Notification::make()->title($title);
+        match ($job->status) {
+            'completed' => $notification->success(),
+            'completed_with_errors' => $notification->warning(),
+            'syncing' => $notification->info(),
+            default => $notification->danger(),
+        };
+        $notification->send();
+    }
+
+    private function sendUrlReplaceNotification(\App\Models\R2SyncJob $job, string $label): void
+    {
+        $notification = Notification::make()
+            ->title($label.': '.$job->replaced_occurrences.' URL đã thay, '.$job->skipped_files.' bỏ qua.');
+        if (filled($job->error_message)) $notification->body($job->error_message);
+
+        match ($job->status) {
+            'completed' => $notification->success(),
+            'completed_with_errors' => $notification->warning(),
+            default => $notification->danger(),
+        };
+        $notification->send();
+    }
+
+    private function hasOtherActiveUploadJob(int $jobId): bool
+    {
+        return \App\Models\R2SyncJob::query()
+            ->where('mode', 'upload_only')
+            ->whereIn('status', ['pending', 'syncing'])
+            ->whereKeyNot($jobId)
+            ->exists();
     }
 }

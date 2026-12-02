@@ -1,5 +1,147 @@
 # Triển khai Điều Hòa Tủ Đứng
 
+## Nâng cấp Live lên v1.33.20 — R2 / Media / CDN
+
+v1.33.20 bao gồm v1.33.19 và bản sửa R2. Có migration 2026_11_30_000001_add_r2_sync_operation_diagnostics. Người dùng đã chấp nhận phát hành khi chưa thử PUT/GET/DELETE/CDN trên bucket R2 riêng. Điều này được ghi bằng WAIVED_BY_OPERATOR trong proof; không điền PASS cho phép kiểm tra chưa chạy. Agent chỉ push GitHub và viết hướng dẫn, không đổi dữ liệu hoặc cấu hình Live.
+
+### 1. Vào đúng tài khoản và kiểm tra trạng thái
+
+Nếu prompt SSH là root, xác minh owner bằng stat, sau đó mở shell của owner:
+
+    site_user=$(stat -c %U /home/lps_chonmaylanhcom/public_html)
+    if test "$site_user" = root; then echo 'Owner chưa đúng, dừng deploy'; else runuser -l "$site_user"; fi
+
+Chạy cả cặp ngoặc trong từng khối sau. Dấu nhắc > nghĩa là shell đang chờ dấu ) đóng khối. Đừng dán set -e vào shell đăng nhập. Script chạy bằng bash, không dùng source hoặc exec. Với tài khoản owner:
+
+    (
+      set -euo pipefail
+      app_root=/home/lps_chonmaylanhcom/public_html
+      cd "$app_root"
+      test "$(id -un)" != root
+      test "$(id -un)" = "$(stat -c %U "$app_root")"
+      pwd
+      git status --short
+      git rev-parse HEAD
+      git describe --tags --always
+      cat VERSION
+      php artisan migrate:status --no-ansi
+      git fetch --prune --tags origin
+      release_sha=$(git rev-parse --verify 'refs/tags/v1.33.20^{commit}')
+      test "$(git show 'v1.33.20:VERSION' | tr -d '\r\n')" = 1.33.20
+      git merge-base --is-ancestor HEAD "$release_sha"
+      printf 'RELEASE_SHA=%s\n' "$release_sha"
+    )
+
+Nếu git status không rỗng, lưu diff, bản sao và SHA-256 của từng file vào thư mục private ngoài public_html. Trường hợp giống ảnh cũ với public/build và deploy.sh, làm theo mục “Nâng cấp Live lên v1.33.19” bên dưới để đối chiếu và chuyển từng file đã backup; thay ops_dir bằng thư mục của đợt v1.33.20. Không dùng git reset --hard, git clean hoặc checkout đè thay đổi chưa xác định. deploy.sh sẽ dừng khi worktree còn bẩn.
+
+### 2. Giữ worker, DB và media
+
+Ghi lại supervisorctl status, tên chương trình, queue, trạng thái AI worker và job đang chạy. Chờ Import/Export và R2 sync kết thúc, ngừng nhận việc mới rồi dừng đúng worker của site qua process manager hiện có. Đừng tắt một worker giữa transaction. Bật maintenance bằng owner; php artisan down không tự dừng worker.
+
+Sao lưu DB, .env, storage public/private và file Catalog nguồn đang cấu hình. Dùng file MySQL options riêng có quyền 600, nằm ngoài document root và đọc được bởi owner. Trong ví dụ, thay MYSQL_OPTIONS và LIVE_DATABASE bằng giá trị thật; không đưa mật khẩu vào lịch sử shell. Nếu object R2 là dữ liệu nghiệp vụ duy nhất, xác nhận snapshot/version hoặc bản sao vận hành của bucket qua quy trình Cloudflare hiện có.
+
+    (
+      set -euo pipefail
+      umask 077
+      app_root=/home/lps_chonmaylanhcom/public_html
+      ops_dir=/home/lps_chonmaylanhcom/release-ops/v1.33.20
+      mysql_options=/PATH_PRIVATE/MYSQL_OPTIONS
+      live_database=LIVE_DATABASE
+      test "$(id -un)" != root
+      test "$(id -un)" = "$(stat -c %U "$app_root")"
+      test -f "$mysql_options"
+      mkdir -p "$ops_dir"
+      chmod 700 "$ops_dir"
+      cd "$app_root"
+      test -z "$(git status --porcelain)"
+      git rev-parse HEAD > "$ops_dir/previous-sha.txt"
+      git show 'v1.33.20:deploy.sh' > "$ops_dir/deploy.sh"
+      bash -n "$ops_dir/deploy.sh"
+      php artisan down --retry=60
+      mysqldump --defaults-extra-file="$mysql_options" --single-transaction --quick --routines --triggers --set-gtid-purged=OFF "$live_database" | gzip > "$ops_dir/database.sql.gz"
+      tar -czf "$ops_dir/storage.tar.gz" storage
+      cp -- .env "$ops_dir/env.backup"
+      if test -d 'data dieu hoa'; then tar -czf "$ops_dir/catalog-source-files.tar.gz" 'data dieu hoa'; fi
+      gzip -t "$ops_dir/database.sql.gz"
+      tar -tzf "$ops_dir/storage.tar.gz" >/dev/null
+      sha256sum "$ops_dir/database.sql.gz" "$ops_dir/storage.tar.gz" "$ops_dir/env.backup" > "$ops_dir/backup-sha256.txt"
+    )
+
+Giữ nguyên APP_KEY, .env, R2 credential, bucket, CDN URL và DNS. Restore DB và storage sang môi trường riêng để chứng minh backup dùng được; ghi kết quả thực. Ghi số bản ghi products, catalog_sources, media_files, r2_sync_jobs và r2_sync_items trước khi apply để đối chiếu sau migration. Backup/restore proof phải PASS thật, dù validation R2 đã được miễn.
+
+### 3. Lập proof trung thực
+
+Tạo file ops_dir/verified-release.json bằng editor private. Lấy source_sha từ previous-sha.txt; release_sha từ tag đã fetch; database_sha256 và storage_sha256 từ sha256sum đúng hai file backup. Thay timestamp và operator. Chỉ ghi workers_drained/workers_stopped true khi đã xác nhận. Ví dụ dưới đây dùng waiver được người dùng chấp nhận cho v1.33.20:
+
+    {
+      "verified_at": "YYYY-MM-DDTHH:MM:SS+07:00",
+      "verified_by": "TEN_OPERATOR",
+      "source_sha": "SHA_40_KY_TU_CUA_CODE_CU",
+      "release_sha": "SHA_40_KY_TU_CUA_V1_33_20",
+      "database_sha256": "SHA256_CUA_DATABASE_SQL_GZ",
+      "storage_sha256": "SHA256_CUA_STORAGE_TAR_GZ",
+      "database_restore": "PASS",
+      "storage_restore": "PASS",
+      "migration_upgrade": "WAIVED_BY_OPERATOR",
+      "local_validation": "WAIVED_BY_OPERATOR",
+      "staging": "WAIVED_BY_OPERATOR",
+      "workers_drained": true,
+      "workers_stopped": true,
+      "waiver_authorized_at": "YYYY-MM-DDTHH:MM:SS+07:00",
+      "waiver_authorized_by": "TEN_OPERATOR",
+      "waiver_reason": "Operator chấp nhận triển khai v1.33.20 khi chưa thử R2 object write/read/delete và CDN trên bucket riêng.",
+      "risk_accepted": true
+    }
+
+Nếu đã chạy kiểm thử migration trên DB clone hoặc validation Local/Staging thì dùng PASS cho từng trường đã có bằng chứng. Waiver chỉ được deploy.sh chấp nhận với tag v1.33.20 và metadata ở trên. Không dùng proof của v1.33.19 vì SHA release và hash backup khác.
+
+### 4. Preflight, áp dụng và kiểm tra
+
+Chạy --check trước. Chỉ chạy --apply khi PREFLIGHT=PASS. Hai khối dùng --already-in-maintenance vì bước 2 đã bật maintenance. Script giữ maintenance sau apply để operator kiểm tra; khi lỗi, không tự restore DB hoặc mở site.
+
+    (
+      set -euo pipefail
+      app_root=/home/lps_chonmaylanhcom/public_html
+      ops_dir=/home/lps_chonmaylanhcom/release-ops/v1.33.20
+      release_sha=$(git -C "$app_root" rev-parse --verify 'refs/tags/v1.33.20^{commit}')
+      test "$(id -un)" != root
+      test "$(id -un)" = "$(stat -c %U "$app_root")"
+      bash "$ops_dir/deploy.sh" --app-dir "$app_root" --tag v1.33.20 --sha "$release_sha" \
+        --db-backup "$ops_dir/database.sql.gz" --storage-backup "$ops_dir/storage.tar.gz" \
+        --proof "$ops_dir/verified-release.json" --already-in-maintenance --check
+    )
+
+    (
+      set -euo pipefail
+      app_root=/home/lps_chonmaylanhcom/public_html
+      ops_dir=/home/lps_chonmaylanhcom/release-ops/v1.33.20
+      release_sha=$(git -C "$app_root" rev-parse --verify 'refs/tags/v1.33.20^{commit}')
+      test "$(id -un)" != root
+      test "$(id -un)" = "$(stat -c %U "$app_root")"
+      bash "$ops_dir/deploy.sh" --app-dir "$app_root" --tag v1.33.20 --sha "$release_sha" \
+        --db-backup "$ops_dir/database.sql.gz" --storage-backup "$ops_dir/storage.tar.gz" \
+        --proof "$ops_dir/verified-release.json" --already-in-maintenance --apply
+    )
+
+Đọc REPORT được in ra. business-before.json phải khớp business-after.json. Migration R2 mới phải ở trạng thái Ran; số dòng R2 job/item và media_files phải bằng trước migration. Kiểm tra CSS/JS từ public/build/manifest.json và quyền của storage/bootstrap/cache. Nếu đang mở shell root cho Supervisor, chỉ restart đúng worker đã dừng và xác minh queue default/ai_governed, SHA và heartbeat; không thay tên chương trình theo ví dụ cũ.
+
+    (
+      set -euo pipefail
+      cd /home/lps_chonmaylanhcom/public_html
+      test "$(id -un)" != root
+      test "$(cat VERSION)" = 1.33.20
+      git rev-parse HEAD
+      php artisan migrate:status --no-ansi
+      php artisan products:governance-health --json
+      php artisan ai:queue-health --json
+      test -f public/build/manifest.json
+      test -L public/storage
+    )
+
+Trên Admin, Cài đặt website và Media & CDN dùng cùng nút kiểm tra S3 HeadBucket. PASS tại đây chỉ xác nhận bucket access; không khẳng định upload, xóa hoặc CDN đã hoạt động. Không bật tác vụ “Tải media thiếu lên R2” hoặc “Di chuyển URL” để thử tùy tiện trên Live. Nếu cấu hình “Xóa local file sau khi upload” đang bật, code mới chỉ xóa khi R2 và CDN đọc lại cùng SHA; cân nhắc tắt tùy chọn này trong Admin trước đợt đồng bộ đầu tiên. Sau khi operator xác nhận web, worker và log không có lỗi mới, owner chạy php artisan up rồi kiểm tra /up, /admin, Product và ảnh hiện có.
+
+Khi có lỗi, giữ maintenance và worker dừng, lưu REPORT và dùng previous-sha.txt để xem khả năng quay lại code; migration R2 bổ sung cột/status, không tự rollback schema hoặc restore toàn DB. Giữ mọi media và audit log hiện có.
+
 ## Nâng cấp Live lên v1.33.19 — Export và Product Transfer
 
 Tag v1.33.19 sửa checkbox Export và danh tính nguồn Catalog. Các thay đổi R2/Media đang phát triển không thuộc tag này. Agent không chạy lệnh trên Live; người vận hành thực hiện quy trình bên dưới.
@@ -226,6 +368,7 @@ Tag nâng cấp hiện tại là `v1.33.18`, bao gồm các sửa Import/Export 
 Chạy bằng tài khoản owner trên server. Thay hai đường dẫn bên dưới bằng thư mục ứng dụng và kho vận hành private thực tế, kho private nằm ngoài cây ứng dụng. Lưu SHA code cũ và script trước khi bật maintenance.
 
 ```bash
+(
 set -euo pipefail
 umask 077
 app_root=/absolute/application
@@ -243,6 +386,7 @@ chmod 700 "$ops_dir"
 git rev-parse HEAD > "$ops_dir/previous-sha.txt"
 git show "${release_tag}:deploy.sh" > "$ops_dir/deploy.sh"
 bash -n "$ops_dir/deploy.sh"
+)
 ```
 
 Hoàn thành các bước dừng worker, backup và phục hồi thử bên dưới. Khi maintenance đã được bật cho chính đợt nâng cấp này, dùng `--already-in-maintenance` ở cả hai lần chạy. Nếu maintenance thuộc một lần triển khai đang lỗi, kiểm tra report và xử lý lần đó trước.
@@ -280,6 +424,11 @@ Tạo JSON bằng chứng `/private/verified-release.json` sau các kiểm tra t
 Thay các đường dẫn và tag/SHA bằng giá trị đã duyệt. Không dùng đường dẫn hosting hay tên Supervisor trong tài liệu cũ nếu chưa xác minh tại máy đích. Chạy bản `deploy.sh` đã review từ vị trí ngoài thư mục code để giữ script trong lúc checkout.
 
 ```bash
+(
+set -euo pipefail
+app_root=/absolute/application
+ops_dir=/private/release-1.33.18
+release_sha=$(git -C "$app_root" rev-parse --verify 'refs/tags/v1.33.18^{commit}')
 bash "$ops_dir/deploy.sh" \
   --app-dir "$app_root" \
   --tag v1.33.18 --sha "$release_sha" \
@@ -287,6 +436,7 @@ bash "$ops_dir/deploy.sh" \
   --storage-backup /private/storage.tar.gz \
   --proof /private/verified-release.json --already-in-maintenance --check
 # Sau khi preflight PASS, chạy lại cùng tham số với --apply thay cho --check.
+)
 ```
 
 `--apply` bật maintenance, ghi fingerprint read-only của các bảng nghiệp vụ, checkout đúng SHA, cài Composer theo lock, kiểm tra platform, chạy `php artisan migrate --force`, dựng lại cache và đối chiếu fingerprint. Script lưu báo cáo riêng bên cạnh proof, giữ maintenance bật ở trạng thái `CODE_READY_FOR_OPERATOR_CHECK`. Nếu dữ liệu khác hoặc lệnh lỗi, giữ worker dừng và điều tra; script không tự rollback DB và không tự chạy `artisan up` trong trap. Không đặt script này dưới public/ để gọi bằng HTTP.
@@ -388,6 +538,7 @@ php artisan ai:queue-health --json
 Dùng tài khoản sở hữu website. Xác nhận đường dẫn hosting và PHP CLI 8.3 trở lên trong nhánh 8.x, cùng phiên bản và extension với PHP-FPM. Nginx phục vụ thư mục `/home/lps_chonmaylanhcom/public_html/public`. Chỉ clone khi `public_html` trống hoặc chưa tồn tại.
 
 ```bash
+(
 set -e
 cd /home/lps_chonmaylanhcom
 git clone https://github.com/xemthach/dieuhoatudung.git public_html
@@ -398,9 +549,16 @@ git rev-parse HEAD
 cat VERSION
 test "$(cat VERSION)" = 1.33.18
 test -f public/build/manifest.json
+)
 ```
 
 Đối chiếu HEAD với commit của tag trên GitHub. Với repo riêng tư, cấp SSH deploy key chỉ đọc cho hosting và dùng URL `git@github.com:xemthach/dieuhoatudung.git`. Git đã chứa bộ build Vite, Live không cần chạy npm.
+
+Khối clone ở trên chạy trong shell con. Trước các bước cài đặt tiếp theo, vào thư mục ứng dụng trong terminal hiện tại và kiểm tra đường dẫn in ra.
+
+```bash
+cd /home/lps_chonmaylanhcom/public_html && pwd
+```
 
 ```bash
 test -f .env || (umask 077 && cp .env.example .env)
@@ -476,32 +634,210 @@ Giữ thời gian giữ chỗ của database queue dài hơn timeout worker (m�
 
 ## Cập nhật site đang chạy
 
-Dùng tài khoản site cho các lệnh Composer và Artisan dưới đây. Sao lưu database và ghi lại tag/SHA hiện tại cùng trạng thái worker. Kiểm tra các thay đổi local trước khi checkout. Cho job đang chạy hoàn tất rồi dừng hai chương trình Supervisor của site trong cửa sổ bảo trì. Nhập tên tag đã phát hành khi được hỏi.
+Phần này dành cho máy Live đang có dữ liệu. Dùng tài khoản owner của ứng dụng, không dùng `root` để chạy Composer hoặc Artisan. Mọi lệnh trong khối bên dưới chạy trong một shell con. Dấu nhắc `>` trong terminal chỉ có nghĩa shell đang chờ dấu `)` đóng khối. Không dán từng dòng có dấu `>` vào prompt.
+
+Ảnh lỗi cho thấy hai vấn đề. Worktree Live đang bẩn với `public/build`, `deploy.sh` và asset chưa tracked. Sau đó `set -e` được bật trực tiếp trong shell SSH, lệnh `test -z "$(git status --porcelain)"` thất bại và đóng shell đăng nhập. Không chạy `source deploy.sh`, không dán `set -e` vào shell chính và không dùng `git reset --hard` hoặc `git clean` để làm sạch nhanh.
+
+### Bước 1. Chọn tag và kiểm tra phiên bản
+
+Bản hiện tại là `v1.33.18`. Thay giá trị này nếu có tag mới hơn đã được duyệt. Dùng `git show` để lấy SHA trước khi bật maintenance.
 
 ```bash
-set -e
-cd /home/lps_chonmaylanhcom/public_html
-git status --short
-test -z "$(git status --porcelain)"
-git rev-parse HEAD
-git fetch --prune --tags origin
-read -r -p 'Tag cần triển khai: ' tag
-git rev-parse --verify "refs/tags/${tag}^{commit}"
-php artisan down
-git checkout --detach "refs/tags/$tag"
-test "v$(cat VERSION)" = "$tag"
-composer install --no-dev --prefer-dist --optimize-autoloader --no-interaction
-test -f public/build/manifest.json
-php artisan migrate --force
-php artisan optimize:clear
-php artisan config:cache
-php artisan route:cache
-php artisan view:cache
-php artisan migrate:status
-php artisan up
+(
+  set -euo pipefail
+  app_root=/home/lps_chonmaylanhcom/public_html
+  release_tag=v1.33.18
+  cd "$app_root"
+  printf 'APP_ROOT=%s\n' "$PWD"
+  git fetch --prune --tags origin
+  release_sha=$(git rev-parse --verify "refs/tags/${release_tag}^{commit}")
+  printf 'RELEASE_TAG=%s\nRELEASE_SHA=%s\n' "$release_tag" "$release_sha"
+  test "$(git show "${release_tag}:VERSION" | tr -d '\r\n')" = "${release_tag#v}"
+  git show --stat --oneline --decorate "$release_sha"
+)
 ```
 
-Khởi động lại đúng hai chương trình qua Supervisor, kiểm tra heartbeat và trang sản phẩm. Khi lệnh lỗi, xử lý trong cửa sổ bảo trì. Nếu cần quay lại tag cũ, kiểm tra tương thích schema trước khi khôi phục code hoặc database.
+### Bước 2. Điều tra worktree đang bẩn
+
+Lệnh dưới đây chỉ đọc. Nếu có dòng `M`, `D` hoặc `??`, lưu báo cáo trước khi làm gì tiếp theo. Các file build cũ không tự động chứng minh có thể xóa vì có thể là asset operator đang phục vụ.
+
+```bash
+(
+  set -euo pipefail
+  cd /home/lps_chonmaylanhcom/public_html
+  git status --short
+  git diff -- public/build/manifest.json
+  git ls-files --others --exclude-standard
+  git rev-parse HEAD
+  git describe --tags --always
+  cat VERSION
+)
+```
+
+Nếu worktree có thay đổi, dừng rollout và lưu các file đó vào thư mục private ngoài repository sau khi owner xác nhận. Ghi SHA và hash từng file. Không reset, clean, checkout đè hoặc xóa các file chưa xác định nguồn. `deploy.sh` sẽ từ chối worktree bẩn để tránh mất dữ liệu.
+
+### Bước 3. Backup DB, storage và kiểm tra worker
+
+Trước maintenance, ghi danh sách worker và chờ các job Import/Export đang chạy hoàn tất. Dùng tên process thật đã kiểm tra bằng `supervisorctl status`.
+
+```bash
+(
+  set -euo pipefail
+  app_root=/home/lps_chonmaylanhcom/public_html
+  backup_root=/private/backups/$(date -u +%Y%m%dT%H%M%SZ)
+  mkdir -p "$backup_root"
+  chmod 700 "$backup_root"
+  cd "$app_root"
+  date -u
+  php artisan queue:monitor default --max=100
+  supervisorctl status
+  sha256sum VERSION
+  tar --exclude='./storage/app/private/import-export-audit' \
+      --exclude='./storage/framework' \
+      -czf "$backup_root/storage.tar.gz" storage
+  sha256sum "$backup_root/storage.tar.gz" > "$backup_root/storage.tar.gz.sha256"
+  mysqldump --defaults-extra-file=/private/mysql.cnf --single-transaction --quick \
+      --routines --triggers --set-gtid-purged=OFF \
+      <LIVE_DATABASE> | gzip > "$backup_root/database.sql.gz"
+  sha256sum "$backup_root/database.sql.gz" > "$backup_root/database.sql.gz.sha256"
+  gzip -t "$backup_root/database.sql.gz"
+  tar -tzf "$backup_root/storage.tar.gz" >/dev/null
+  printf 'BACKUP_ROOT=%s\n' "$backup_root"
+)
+```
+
+Thay `<LIVE_DATABASE>` bằng tên DB thật. Không đặt mật khẩu trong command line. File `/private/mysql.cnf` cần quyền `600` và nằm ngoài document root. Restore hai file sang DB/storage riêng, đối chiếu counts và checksum rồi mới tiếp tục.
+
+### Bước 4. Dừng nhận request và chạy deploy script
+
+Sau khi backup đã kiểm tra, dừng đúng worker đã xác minh rồi bật maintenance. Nếu bạn đã chạy `php artisan down` trước đó, thêm `--already-in-maintenance`. Nếu chưa, để `deploy.sh` bật maintenance trong `--apply`.
+
+```bash
+(
+  set -euo pipefail
+  app_root=/home/lps_chonmaylanhcom/public_html
+  release_tag=v1.33.18
+  release_sha=$(git -C "$app_root" rev-parse --verify "refs/tags/${release_tag}^{commit}")
+  backup_root=/private/backups/<UTC_TIMESTAMP>
+  proof=/private/release/verified-release.json
+  bash "$app_root/deploy.sh" \
+    --app-dir "$app_root" \
+    --tag "$release_tag" \
+    --sha "$release_sha" \
+    --db-backup "$backup_root/database.sql.gz" \
+    --storage-backup "$backup_root/storage.tar.gz" \
+    --proof "$proof" \
+    --check
+)
+```
+
+Khi `PREFLIGHT=PASS`, chạy lại đúng khối trên với `--apply`. Nếu đã bật maintenance trước đó, thêm `--already-in-maintenance` ở cả hai lần chạy. Script kiểm tra tag/SHA, hash backup, proof restore, migration status và worktree. Nó chạy migration, tạo cache, đối chiếu fingerprint dữ liệu và giữ maintenance khi lỗi.
+
+```bash
+(
+  set -euo pipefail
+  bash "$app_root/deploy.sh" \
+    --app-dir "$app_root" \
+    --tag "$release_tag" \
+    --sha "$release_sha" \
+    --db-backup "$backup_root/database.sql.gz" \
+    --storage-backup "$backup_root/storage.tar.gz" \
+    --proof "$proof" \
+    --already-in-maintenance --apply
+)
+```
+
+### Bước 5. Kiểm tra sau cập nhật
+
+Giữ maintenance cho đến khi các lệnh này đạt. Khởi động lại đúng worker với SHA mới rồi kiểm tra heartbeat. Chỉ owner mới chạy `php artisan up`.
+
+```bash
+(
+  set -euo pipefail
+  cd /home/lps_chonmaylanhcom/public_html
+  git rev-parse HEAD
+  cat VERSION
+  php artisan migrate:status --no-ansi
+  php artisan products:governance-health --json
+  php artisan ai:queue-health --json
+  php artisan about --no-ansi
+  test -f public/build/manifest.json
+  test -s vendor/livewire/livewire/dist/livewire.min.js
+  supervisorctl status
+  curl -fsS https://<LIVE_DOMAIN>/up >/dev/null
+  php artisan up
+)
+```
+
+Sau `php artisan up`, kiểm tra `/up`, `/admin`, một trang Product, tải Livewire JS và log mới. Không chạy import thử bằng dữ liệu thật. Nếu phát hiện lỗi, giữ maintenance, dừng worker và dùng `previous-sha.txt` trong report để rollback code theo hướng dẫn. Không rollback migration hoặc restore toàn bộ DB chỉ để sửa trạng thái một job.
+
+## Sửa lỗi Export checkbox và Catalog identity
+
+Bản vá này chưa được gắn tag mới. Trước khi cập nhật Live, dùng tag/SHA được phát hành chính thức và quy trình backup/restore cùng deploy --check/--apply ở trên. Phần sửa Import/Export không thêm migration mới; migration R2 trong working tree là công việc riêng.
+
+Sau khi cập nhật code, tải lại trang Product. Chọn checkbox thật, mở Data → Export và đối chiếu số sản phẩm trong phần Tóm tắt phạm vi. Selected xuất đúng tập đã chọn, Current page chỉ xuất trang hiện tại, Filtered yêu cầu xác nhận. Không dùng Normal Export làm file Transfer; chọn Product Transfer để giữ kỹ thuật và manifest.
+
+Nếu export báo thiếu source_sha256, kiểm tra nguồn Catalog được nêu trong thông báo. Không điền hash ngẫu nhiên, không xóa catalog_source_id/catalog_model_id và không sửa manifest. Hash phải được tính từ file nguồn gốc còn nguyên và dữ liệu model/field phải khớp với file đó. Model trùng chỉ được quy về đại diện khi toàn bộ nội dung và provenance tương đương; bản ghi cũ không bị xóa.
+
+Công cụ catalog:verify-source-identity mặc định tạo kế hoạch kiểm tra dưới storage/app/private. Chế độ apply chỉ chạy trên Local loopback MySQL, bắt buộc có Super Admin actor và proof backup/restore còn khớp dữ liệu. Không chạy apply trên Live. ID nguồn 203/204 trong báo cáo là ID Local, không phải ID dùng chung giữa môi trường.
+
+Ví dụ tại Local, thay ID nguồn và đường dẫn bằng dữ liệu thực tế, tạo thư mục private trước:
+
+    php scripts/audit_local_import_database.php --backup-only
+    php artisan catalog:verify-source-identity --source=203 --source=204 --plan="storage/app/private/import-export-audit/EXISTING_BACKUP_DIRECTORY/catalog-plan.json"
+
+Lệnh thứ hai chỉ đọc DB và ghi plan private; nếu file gốc thiếu, nội dung khác, model có xung đột hoặc coverage không đủ thì từ chối. Xem plan và giữ digest do lệnh in ra. Sau khi kiểm tra, chạy apply bằng đúng digest, proof từ lượt backup vừa xác minh và actor ID thực tế:
+
+    php artisan catalog:verify-source-identity --apply --plan="storage/app/private/import-export-audit/EXISTING_BACKUP_DIRECTORY/catalog-plan.json" --digest=REVIEWED_PLAN_SHA256 --backup-proof="storage/app/private/import-export-audit/EXISTING_BACKUP_DIRECTORY/verification-proof.json" --actor=SUPER_ADMIN_ID
+
+Apply chỉ bổ sung hash nguồn trống và ghi Import Governance audit. Nó kiểm tra lại file, snapshot và fingerprint trước khi ghi. Nó không tạo lại Catalog, không thay giá trị Product và không nâng trạng thái xác thực thông số. Giữ dump và plan ngoài Git.
+
+Sau sửa, xuất một file Product Transfer mới và kiểm tra preview trên staging. Môi trường nhận phải có nguồn Catalog đáng tin với cùng SHA-256, phạm vi Brand/Category và danh tính model/SKU; không lấy ID Local gán sang Live. Giữ fail-closed nếu nguồn đích thiếu hoặc khác nội dung. Không chạy catalog:extract-specs --persist hàng loạt trên Live chỉ để tạo các nguồn còn thiếu.
+
+## Bản vá R2 / Media / CDN
+
+Trạng thái hiện tại: các thay đổi R2 bên dưới chưa được phát hành thành tag mới. Tag v1.33.18 không chứa bản vá này. Chỉ áp dụng sau khi có tag mới và mọi điều kiện phát hành đã đạt; hiện chưa sẵn sàng cập nhật Live.
+
+### Trước khi mở cửa sổ nâng cấp
+
+1. Đối chiếu tag và SHA đầy đủ trên GitHub. Xác nhận worktree Live sạch; nếu có thay đổi local, lưu hash và bản sao ngoài repository trước khi checkout. Không dùng reset hoặc clean để bỏ thay đổi.
+2. Chờ các tác vụ Media & CDN đang chạy kết thúc. Dừng đúng worker queue default đã xác minh; ghi lại tên chương trình, SHA, queue, heartbeat và desired state trước khi dừng.
+3. Backup database, storage local gồm public/private, .env và APP_KEY. Với media nằm trên R2, kiểm tra chính sách version/backup của bucket qua quy trình vận hành được duyệt. Lưu bản sao ngoài document root và kiểm tra checksum, rồi restore vào môi trường riêng để xác nhận trước khi migrate.
+4. Không thay .env, APP_KEY, R2 credential, endpoint, bucket, CDN domain hoặc quyền bucket trong cùng đợt cập nhật code. Cặp credential trong Site Settings được mã hóa bằng APP_KEY hiện có.
+
+### Nâng cấp phiên bản đã phát hành
+
+Thay các placeholder bằng tag/SHA đã duyệt và dùng quy trình nâng cấp site đang chạy ở phần trên. Chạy deploy.sh --check trước; chỉ dùng --apply sau khi người vận hành xác nhận bản sao lưu đã restore thử thành công và migration tương thích.
+
+    (
+      set -euo pipefail
+      app_root=/home/lps_chonmaylanhcom/public_html
+      release_tag=<R2_RELEASE_TAG>
+      release_sha=$(git -C "$app_root" rev-parse --verify "refs/tags/$release_tag^{commit}")
+      bash "$app_root/deploy.sh" \
+        --app-dir "$app_root" \
+        --tag "$release_tag" \
+        --sha "$release_sha" \
+        --db-backup /private/backups/database.sql.gz \
+        --storage-backup /private/backups/storage.tar.gz \
+        --proof /private/release/verified-release.json \
+        --check
+    )
+
+Migration 2026_11_30_000001_add_r2_sync_operation_diagnostics bổ sung thông tin chẩn đoán cho từng file và cho phép trạng thái completed_with_errors trong r2_sync_jobs. Sau deploy, xác nhận migration có trạng thái Ran bằng php artisan migrate:status. Không xóa hoặc tạo lại các bảng r2_sync_jobs, r2_sync_items, media_files, site_settings, products, brands hay product_categories. Nếu migration hoặc fingerprint sau deploy không đạt, giữ maintenance, giữ worker ở trạng thái dừng, lưu report và điều tra trên bản sao lưu.
+
+Sau khi apply thành công, chỉ khởi động lại worker queue default đã ghi nhận trước đó thông qua process manager hiện có. Xác nhận worker chạy đúng SHA mới và dùng chung database, cache, filesystem với web. Timeout của job đồng bộ là 900 giây; retry_after phải lớn hơn giá trị này (mặc định trong repository là 960 giây). Khởi động worker lại để nạp cấu hình Site Settings mới vào bộ nhớ của tiến trình.
+
+### Kiểm tra sau cập nhật
+
+- Xác nhận version, SHA deploy, migration status, health route, Admin và các trang Product/media hiện có. Đối chiếu counts và fingerprint trước/sau trong report deploy.
+- Tại Media & CDN, kiểm tra riêng trạng thái đã cấu hình, đang bật, quyền truy cập bucket S3 và cấu hình CDN. Nút kiểm tra kết nối chỉ chạy HeadBucket; kết quả này không chứng minh quyền đọc/ghi/xóa object hoặc CDN công khai hoạt động.
+- Không dùng upload/delete lên Production làm phép kiểm tra phát hành. Chỉ kiểm tra ghi/đọc/xóa trên bucket thử nghiệm và prefix riêng đã được cấp phép. Kiểm tra CDN riêng bằng object thử nghiệm công khai đã được duyệt.
+- Giữ tùy chọn “xóa file local sau khi upload” ở trạng thái tắt đến khi người vận hành xác nhận remote verification và yêu cầu lưu trữ. Sync từ chối ghi đè object có nội dung khác.
+- Chạy dry-run thay URL mới sau khi đổi URL nguồn hoặc CDN. Chỉ Apply khi dry-run mới nhất thành công dùng cùng danh sách URL cũ và CDN base. Kiểm tra số URL thay và bỏ qua trước khi xác nhận.
+- Nếu tất cả file upload lỗi, job phải ở trạng thái Thất bại. Đã xử lý 100% không đồng nghĩa thành công.
+
+Không restore toàn bộ database Live hoặc xóa object R2 hiện có để phục hồi sync lỗi. Lưu report, mã lỗi đã làm sạch, object key và operation của từng file; chỉ retry sau khi đã xử lý nguyên nhân.
 
 ## HTTP 500 sau khi chạy Artisan bằng root
 
@@ -510,6 +846,7 @@ Trên `chonmaylanh.com`, cả `/up` và `/` từng trả HTTP 500 dù Artisan ch
 **Kiểm tra trên server** bằng tài khoản quản trị. Gọi thẳng origin để giữ đúng hostname HTTPS, sau đó đối chiếu thời điểm request với error log.
 
 ```bash
+(
 cd /home/lps_chonmaylanhcom/public_html || exit 1
 date -u
 curl --resolve chonmaylanh.com:443:127.0.0.1 -sS --max-time 10 \
@@ -517,6 +854,7 @@ curl --resolve chonmaylanh.com:443:127.0.0.1 -sS --max-time 10 \
 ps -eo user:32,group:32,args | grep '[p]hp-fpm: pool lps_chonmaylanhcom'
 stat -c '%A %U:%G %n' .env storage/logs bootstrap/cache
 tail -n 20 /var/log/nginx/chonmaylanh.com_error.log
+)
 ```
 
 **Dashboard vẫn 500 khi `storage/logs` ghi được.** Nếu Laravel log có `file_put_contents(.../storage/framework/cache/data/...): Permission denied`, lỗi nằm ở quyền ghi cache file. Dashboard gọi `User::can()` để lọc widget; Spatie Permission tải permission registry qua Laravel `FileStore`, nên lỗi này có thể xuất hiện tại `MainDashboardWidget::canView()` dù bảng quyền và đăng nhập vẫn hoạt động. Đây là lỗi quyền của thư mục cache, không phải migration Dealer.
@@ -524,11 +862,13 @@ tail -n 20 /var/log/nginx/chonmaylanh.com_error.log
 Kiểm tra đúng thư mục gây lỗi bằng user của PHP-FPM. Xác nhận pool user/group từ cấu hình PHP-FPM trước; không đoán tên user.
 
 ```bash
+(
 cd /home/lps_chonmaylanhcom/public_html || exit 1
 namei -l storage/framework/cache/data/85/5f
 stat -c '%A %U:%G %n' storage/framework/cache storage/framework/cache/data storage/framework/cache/data/85
 runuser -u lps_chonmaylanhcom -- test -w storage/framework/cache/data \
   && echo 'Permission cache OK' || echo 'PHP-FPM khong ghi duoc cache'
+)
 ```
 
 Thay `lps_chonmaylanhcom` bằng user đã xác minh nếu pool dùng tên khác. Nếu không ghi được, áp dụng khối **Sửa quyền** bên dưới sau khi xác nhận group của pool; khối đó đặt quyền group-write cho `storage` và `bootstrap/cache`, gồm cả cache Spatie. Sau sửa, chạy `php artisan optimize:clear` bằng tài khoản site, rồi kiểm tra lại quyền ghi và mở `/admin`.

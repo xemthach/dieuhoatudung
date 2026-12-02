@@ -5,12 +5,10 @@ namespace App\Services\Media;
 use App\Models\MediaFile;
 use App\Models\R2SyncJob;
 use App\Models\R2SyncItem;
-use App\Services\Settings\SettingService;
 use App\Support\EncodingGuard;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Database\Eloquent\Model;
-use Exception;
 
 class MediaUrlReplaceService
 {
@@ -26,10 +24,13 @@ class MediaUrlReplaceService
         \App\Models\PolicyPage::class => ['content'],
     ];
 
-    /** Cache of confirmed-synced paths to avoid repeated DB queries */
+    /** Cache of confirmed-synced local paths to their exact remote object keys. */
     private array $syncedPathsCache = [];
 
-    public function __construct(private SettingService $settingService) {}
+    public function __construct(
+        private R2ConnectionService $r2Connection,
+        private R2SyncService $r2Sync,
+    ) {}
 
     /**
      * Replace old base URLs with new CDN base URL in all media fields.
@@ -45,6 +46,10 @@ class MediaUrlReplaceService
 
         if (empty($oldUrls) || empty($newBaseUrl)) {
             $job->update(['status' => 'failed', 'error_message' => 'Thiếu old_urls hoặc new_base_url.']);
+            return;
+        }
+        if (! $this->r2Connection->isValidPublicUrl($newBaseUrl)) {
+            $job->update(['status' => 'failed', 'error_message' => 'R2_PUBLIC_URL_UNAVAILABLE', 'finished_at' => now()]);
             return;
         }
 
@@ -77,18 +82,18 @@ class MediaUrlReplaceService
                     if (is_array($originalValue)) {
                         $newValueJson = EncodingGuard::jsonEncode($originalValue);
                         $result = $this->replaceInString($newValueJson, $oldUrls, $newBaseUrl);
+                        $recordSkipped += $result['skipped'];
                         if ($result['replaced'] > 0) {
                             $recordOccurrences += $result['replaced'];
-                            $recordSkipped += $result['skipped'];
                             $newValue = json_decode($result['value'], true);
                         }
                     } 
                     // Strings (text, html, urls)
                     elseif (is_string($originalValue)) {
                         $result = $this->replaceInString($originalValue, $oldUrls, $newBaseUrl);
+                        $recordSkipped += $result['skipped'];
                         if ($result['replaced'] > 0) {
                             $recordOccurrences += $result['replaced'];
-                            $recordSkipped += $result['skipped'];
                             $newValue = $result['value'];
                         }
                     }
@@ -99,9 +104,9 @@ class MediaUrlReplaceService
                     }
                 }
 
+                $skippedOccurrences += $recordSkipped;
                 if ($recordOccurrences > 0) {
                     $replacedOccurrences += $recordOccurrences;
-                    $skippedOccurrences += $recordSkipped;
                     $replacedRecords++;
                     if (!$job->dry_run && $recordChanged) {
                         $record->saveQuietly();
@@ -142,68 +147,68 @@ class MediaUrlReplaceService
 
         foreach ($oldUrls as $oldUrl) {
             $oldUrlTrimmed = rtrim($oldUrl, '/');
-            $newUrlTrimmed = rtrim($newBaseUrl, '/');
+            if ($oldUrlTrimmed === '') continue;
 
-            // Find all occurrences of oldUrl followed by a path
-            // Pattern: oldUrl/some/path/file.ext
-            $pattern = preg_quote($oldUrlTrimmed, '#') . '/([a-zA-Z0-9_./@-]+\.[a-zA-Z0-9]+)';
-            
-            if (preg_match_all('#' . $pattern . '#', $newValue, $matches, PREG_SET_ORDER)) {
-                foreach ($matches as $match) {
-                    $fullMatch = $match[0]; // e.g., https://old-domain.com/storage/branding/logo.png
-                    $relativePath = $match[1]; // e.g., branding/logo.png
-
-                    if ($this->isPathSyncedToR2($relativePath)) {
-                        $newValue = str_replace($fullMatch, $newUrlTrimmed . '/' . $relativePath, $newValue);
-                        $replaced++;
-                    } else {
-                        $skipped++;
-                        Log::info("[MediaUrlReplace] Skipped: {$fullMatch} — path '{$relativePath}' not synced to R2.");
-                    }
+            $relativeAuthority = str_starts_with($oldUrlTrimmed, '/')
+                ? '(?:(?:https?:)?//[^/"<>[:space:]]+)?'
+                : '';
+            $pattern = '~'.$relativeAuthority.preg_quote($oldUrlTrimmed, '~').'/([^?"\'<>]+?\\.[A-Za-z0-9]{1,12})~u';
+            $newValue = preg_replace_callback($pattern, function (array $match) use ($newBaseUrl, &$replaced, &$skipped): string {
+                $relativePath = $this->decodeUrlPath($match[1]);
+                $key = $this->r2KeyForPath($relativePath);
+                $url = $key === null ? null : $this->r2Connection->publicUrlForKeyAtBase($newBaseUrl, $key);
+                if ($url === null) {
+                    $skipped++;
+                    return $match[0];
                 }
-            }
+                $replaced++;
+                return $url;
+            }, $newValue) ?? $newValue;
 
-            // Also handle escaped slashes (JSON-encoded URLs)
             $oldUrlEscaped = str_replace('/', '\\/', $oldUrlTrimmed);
-            $patternEscaped = preg_quote($oldUrlEscaped, '#') . '\\\\/([a-zA-Z0-9_.\\\\/@ -]+\\.[a-zA-Z0-9]+)';
-            
-            if (preg_match_all('#' . $patternEscaped . '#', $newValue, $matchesEsc, PREG_SET_ORDER)) {
-                foreach ($matchesEsc as $match) {
-                    $fullMatch = $match[0];
-                    $relativePath = str_replace('\\/', '/', $match[1]);
-
-                    if ($this->isPathSyncedToR2($relativePath)) {
-                        $replacement = str_replace('/', '\\/', $newUrlTrimmed) . '\\/' . str_replace('/', '\\/', $relativePath);
-                        $newValue = str_replace($fullMatch, $replacement, $newValue);
-                        $replaced++;
-                    } else {
-                        $skipped++;
-                    }
+            $escapedAuthority = str_starts_with($oldUrlTrimmed, '/')
+                ? '(?:(?:https?:)?\\\\/\\\\/[^\\\\/"<>[:space:]]+)?'
+                : '';
+            $patternEscaped = '~'.$escapedAuthority.preg_quote($oldUrlEscaped, '~').'\\\\/([^?"\'<>]+?\\.[A-Za-z0-9]{1,12})~u';
+            $newValue = preg_replace_callback($patternEscaped, function (array $match) use ($newBaseUrl, &$replaced, &$skipped): string {
+                $relativePath = $this->decodeUrlPath(str_replace('\\/', '/', $match[1]));
+                $key = $this->r2KeyForPath($relativePath);
+                $url = $key === null ? null : $this->r2Connection->publicUrlForKeyAtBase($newBaseUrl, $key);
+                if ($url === null) {
+                    $skipped++;
+                    return $match[0];
                 }
-            }
+                $replaced++;
+                return str_replace('/', '\\/', $url);
+            }, $newValue) ?? $newValue;
         }
 
         return ['value' => $newValue, 'replaced' => $replaced, 'skipped' => $skipped];
     }
 
-    /**
-     * Check if a relative path is confirmed synced to R2.
-     */
-    private function isPathSyncedToR2(string $relativePath): bool
+    private function decodeUrlPath(string $path): string
     {
-        $relativePath = ltrim($relativePath, '/');
+        return implode('/', array_map('rawurldecode', explode('/', ltrim($path, '/'))));
+    }
 
-        if (isset($this->syncedPathsCache[$relativePath])) {
-            return $this->syncedPathsCache[$relativePath];
+    private function r2KeyForPath(string $relativePath): ?string
+    {
+        $relativePath = ltrim(str_replace('\\', '/', $relativePath), '/');
+        if (array_key_exists($relativePath, $this->syncedPathsCache)) {
+            return $this->syncedPathsCache[$relativePath] ?: null;
         }
 
-        // Fallback query (should rarely hit if cache is warmed)
-        $synced = MediaFile::where('path', $relativePath)
-            ->where('is_synced_to_r2', true)
-            ->exists();
+        $media = MediaFile::query()->where('path', $relativePath)
+            ->where('is_synced_to_r2', true)->first(['r2_key']);
+        if (! $media) return null;
 
-        $this->syncedPathsCache[$relativePath] = $synced;
-        return $synced;
+        try {
+            $key = filled($media->r2_key) ? (string) $media->r2_key : $this->r2Sync->buildR2Key($relativePath);
+        } catch (\Throwable) {
+            $key = '';
+        }
+        $this->syncedPathsCache[$relativePath] = $key;
+        return $key !== '' ? $key : null;
     }
 
     /**
@@ -211,9 +216,14 @@ class MediaUrlReplaceService
      */
     private function warmSyncedPathsCache(): void
     {
-        $this->syncedPathsCache = MediaFile::where('is_synced_to_r2', true)
-            ->pluck('path')
-            ->mapWithKeys(fn ($path) => [$path => true])
-            ->toArray();
+        $this->syncedPathsCache = [];
+        foreach (MediaFile::query()->where('is_synced_to_r2', true)->get(['path', 'r2_key']) as $media) {
+            try {
+                $key = filled($media->r2_key) ? (string) $media->r2_key : $this->r2Sync->buildR2Key((string) $media->path);
+                $this->syncedPathsCache[(string) $media->path] = $key;
+            } catch (\Throwable) {
+                $this->syncedPathsCache[(string) $media->path] = '';
+            }
+        }
     }
 }

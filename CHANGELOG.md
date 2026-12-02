@@ -2,6 +2,29 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.33.20] - 2026-12-02
+
+### Fixed
+- Hai nút kiểm tra R2 trong Settings và Media & CDN cùng dùng S3 HeadBucket. HTTP 403/404 từ Public URL không còn được báo là kết nối thành công.
+- Worker đồng bộ dùng cấu hình SiteSetting hiệu lực, ghi object mới bằng PutObject If-None-Match, so nội dung bằng SHA-256 và báo lỗi theo file/thao tác. Job thất bại hoặc thành công một phần được hiển thị đúng.
+- URL media xác nhận object thật trước khi dùng object key đã đánh dấu synced, mã hóa path Unicode và tránh lặp folder/CDN prefix. Dry-run thay URL đếm đủ dòng bỏ qua và yêu cầu cùng cấu hình trước khi áp dụng.
+- Công tắc bật sync và thay URL được kiểm tra tại action và job. Nếu chọn xóa file local, job chỉ xóa sau khi đọc lại nội dung R2 và CDN với SHA-256 khớp.
+
+### Security
+- Credential R2 không nằm trong state của form Settings chung. Super Admin thay cặp credential mới có mã hóa; lỗi kiểm tra giữ nguyên cặp cũ. Chỉ xóa cặp khi R2 đã tắt. Log và diagnostic không chứa giá trị bí mật.
+- Media audit phân biệt file Local, bản ghi đánh dấu synced và object R2 thực sự đã kiểm tra; không báo “R2 OK” từ metadata đơn thuần.
+
+### Migration
+- Migration 2026_11_30_000001_add_r2_sync_operation_diagnostics bổ sung mã lỗi, thao tác, số lần thử và thời điểm cho từng item; cho phép trạng thái completed_with_errors. Cần backup/restore thử trước khi migrate trên Live.
+
+### Deployment
+- Người dùng xác nhận phát hành mà không chạy thêm test và chưa có bucket R2 thử nghiệm riêng. deploy.sh ghi nhận WAIVED_BY_OPERATOR cho v1.33.20; backup, restore thử, SHA và kiểm tra dữ liệu vẫn bắt buộc.
+- Trước đợt này, R2 HeadBucket Local đã thành công. Trên bucket được cấu hình tại Local, 323 Product media path và 15 MediaFile đánh dấu synced không tìm thấy object. Không suy diễn trạng thái storage Live từ dữ liệu Local.
+- Không thay APP_KEY, .env, R2 credential, bucket, DNS hoặc dữ liệu media trong bước cập nhật code. Production chưa được agent triển khai hoặc xác minh.
+
+### Known limitations
+- Chưa chạy phép thử PUT/GET/DELETE/CDN trên R2 thật. Kết quả HeadBucket chỉ xác nhận quyền truy cập bucket; quyền ghi/xóa và phân phối CDN cần được operator xác minh khi có môi trường phù hợp.
+
 ## [1.33.19] - 2026-12-02
 
 ### Fixed

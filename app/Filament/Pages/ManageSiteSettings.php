@@ -3,12 +3,15 @@
 namespace App\Filament\Pages;
 
 use App\Models\SiteSetting;
+use App\Services\Media\MediaDiskService;
+use App\Services\Media\R2ConnectionService;
 use App\Services\Settings\SettingService;
 use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
+use Filament\Forms\Components\Placeholder;
 use Filament\Forms\Components\Repeater;
 use Filament\Schemas\Components\Tabs;
 use Filament\Schemas\Schema;
@@ -16,7 +19,6 @@ use Filament\Schemas\Concerns\InteractsWithSchemas;
 use Filament\Pages\Page;
 use Filament\Actions\Action;
 use Filament\Notifications\Notification;
-use Illuminate\Support\Facades\Http;
 
 class ManageSiteSettings extends Page
 {
@@ -70,7 +72,10 @@ class ManageSiteSettings extends Page
             $formKey = $s->group . '__' . $s->key;
 
             // Encrypted fields: show empty to avoid revealing ciphertext
-            if ($s->is_encrypted) {
+            if ($s->is_encrypted || in_array($formKey, self::ENCRYPTED_KEYS, true)) {
+                if (in_array($formKey, ['r2_storage__r2_access_key_id', 'r2_storage__r2_secret_access_key'], true)) {
+                    continue;
+                }
                 $formatted[$formKey] = '';
                 continue;
             }
@@ -387,17 +392,34 @@ class ManageSiteSettings extends Page
                                     ->label('Bật Cloudflare R2 Storage')
                                     ->helperText('Khi BẬT: file upload sẽ lên R2, media_url() ưu tiên CDN. Khi TẮT: mọi thứ dùng local storage.')
                                     ->live(),
+                                Placeholder::make('r2_effective_status')
+                                    ->label('Trạng thái cấu hình hiệu lực')
+                                    ->content(function (): string {
+                                        $r2 = app(R2ConnectionService::class)->configurationStatus();
+                                        $upload = app(MediaDiskService::class)->uploadStatus();
+
+                                        return implode(' | ', [
+                                            'Cấu hình: '.$r2['code'],
+                                            'Disk upload: '.$upload['disk'],
+                                            'Bucket access: '.$r2['checks']['bucket_access'],
+                                            'CDN: '.$r2['checks']['public_cdn'],
+                                        ]);
+                                    }),
                             ]),
 
                         \Filament\Schemas\Components\Section::make('Thông tin kết nối R2')
                             ->description('Lấy từ Cloudflare Dashboard > R2 > API Tokens. Access Key và Secret sẽ được mã hóa khi lưu.')
                             ->schema([
-                                TextInput::make('r2_storage__r2_access_key_id')
-                                    ->label('R2 Access Key ID')->password()->revealable()
-                                    ->placeholder('Để trống = giữ nguyên giá trị đã lưu'),
-                                TextInput::make('r2_storage__r2_secret_access_key')
-                                    ->label('R2 Secret Access Key')->password()->revealable()
-                                    ->placeholder('Để trống = giữ nguyên giá trị đã lưu'),
+                                Placeholder::make('r2_credential_status')
+                                    ->label('Credentials')
+                                    ->content(function (SettingService $settings): string {
+                                        $access = $settings->get('r2_storage.r2_access_key_id');
+                                        $secret = $settings->get('r2_storage.r2_secret_access_key');
+                                        if (blank($access) || blank($secret)) return 'Chưa cấu hình';
+
+                                        return 'Đã cấu hình · Access Key '.($settings->maskSecret((string) $access) ?? '********')
+                                            .' · Secret '.($settings->maskSecret((string) $secret) ?? '********');
+                                    }),
                                 TextInput::make('r2_storage__r2_bucket')
                                     ->label('Bucket Name')
                                     ->helperText('Tên bucket trên Cloudflare R2'),
@@ -1017,26 +1039,114 @@ class ManageSiteSettings extends Page
                         ->send();
                 }),
 
+            Action::make('edit_r2_credentials')
+                ->label('Chỉnh sửa credentials R2')
+                ->icon('heroicon-o-key')
+                ->color('warning')
+                ->visible(fn (): bool => (bool) auth()->user()?->isSuperAdmin())
+                ->modalHeading('Thay cặp credentials R2')
+                ->modalDescription('Nhập đầy đủ cặp Access Key và Secret mới. Credentials hiện tại được giữ nguyên nếu kiểm tra hoặc lưu thất bại.')
+                ->modalSubmitActionLabel('Kiểm tra và lưu')
+                ->form([
+                    TextInput::make('access_key_id')
+                        ->label('Access Key ID mới')
+                        ->password()
+                        ->required()
+                        ->maxLength(255)
+                        ->placeholder(fn (SettingService $settings): string => $settings->maskSecret((string) $settings->get('r2_storage.r2_access_key_id')) ?? 'Chưa cấu hình'),
+                    TextInput::make('secret_access_key')
+                        ->label('Secret Access Key mới')
+                        ->password()
+                        ->required()
+                        ->maxLength(255)
+                        ->placeholder(fn (SettingService $settings): string => $settings->maskSecret((string) $settings->get('r2_storage.r2_secret_access_key')) ?? 'Chưa cấu hình'),
+                    Toggle::make('verify_bucket_access')
+                        ->label('Kiểm tra quyền truy cập bucket trước khi lưu')
+                        ->default(true)
+                        ->helperText('Chỉ gọi HeadBucket. Không tạo, ghi, đọc hoặc xóa object. Có thể bỏ chọn nếu token không có quyền kiểm tra bucket.'),
+                ])
+                ->action(function (array $data, SettingService $settings, R2ConnectionService $connection): void {
+                    abort_unless(auth()->user()?->isSuperAdmin(), 403);
+
+                    $access = trim((string) ($data['access_key_id'] ?? ''));
+                    $secret = trim((string) ($data['secret_access_key'] ?? ''));
+                    if ($access === '' || $secret === '' || str_contains($access.$secret, '*')
+                        || preg_match('/[\x00-\x20\x7f]/', $access.$secret) === 1) {
+                        throw \Illuminate\Validation\ValidationException::withMessages([
+                            'access_key_id' => 'Nhập đầy đủ cặp credential mới, không dùng giá trị đã che hoặc ký tự khoảng trắng.',
+                        ]);
+                    }
+
+                    $verified = false;
+                    if ((bool) ($data['verify_bucket_access'] ?? true)) {
+                        $result = $connection->testConnectionWithCredentials($access, $secret);
+                        if (! $result['success']) {
+                            Notification::make()->title('Credentials chưa được lưu')
+                                ->body($result['code'].': '.$result['message'])
+                                ->danger()->send();
+                            return;
+                        }
+                        $verified = true;
+                    }
+
+                    \Illuminate\Support\Facades\DB::transaction(function () use ($settings, $access, $secret): void {
+                        $settings->set('r2_access_key_id', $access, 'r2_storage', encrypted: true);
+                        $settings->set('r2_secret_access_key', $secret, 'r2_storage', encrypted: true);
+                    });
+                    $settings->clearAllCache();
+                    $connection->refreshFilesystemConfiguration();
+                    \Illuminate\Support\Facades\Log::notice('r2_credentials_updated', [
+                        'actor_id' => auth()->id(),
+                        'fields' => ['access_key_id', 'secret_access_key'],
+                        'bucket_access_verified' => $verified,
+                    ]);
+
+                    $notification = Notification::make()->title('Đã lưu cặp credentials R2 mới.')
+                        ->body($verified ? 'HeadBucket thành công. Quyền upload/xóa và CDN chưa được kiểm tra.' : 'Credentials đã lưu nhưng chưa kiểm tra kết nối.');
+                    ($verified ? $notification->success() : $notification->warning())->send();
+                }),
+
+            Action::make('clear_r2_credentials')
+                ->label('Xóa credentials R2 đã lưu')
+                ->icon('heroicon-o-trash')
+                ->color('danger')
+                ->visible(fn (): bool => (bool) auth()->user()?->isSuperAdmin())
+                ->requiresConfirmation()
+                ->modalHeading('Xóa cặp credentials R2')
+                ->modalDescription('Chỉ xóa khi R2 đã tắt. Việc này không xóa object; các lần upload sau tiếp tục dùng local storage.')
+                ->modalSubmitActionLabel('Xóa credentials')
+                ->action(function (SettingService $settings, R2ConnectionService $connection): void {
+                    abort_unless(auth()->user()?->isSuperAdmin(), 403);
+                    if ($connection->isEnabled()) {
+                        Notification::make()->title('Tắt R2 trước khi xóa credentials.')
+                            ->danger()->send();
+                        return;
+                    }
+
+                    \Illuminate\Support\Facades\DB::transaction(function () use ($settings): void {
+                        $settings->set('r2_access_key_id', '', 'r2_storage', encrypted: true);
+                        $settings->set('r2_secret_access_key', '', 'r2_storage', encrypted: true);
+                    });
+                    $settings->clearAllCache();
+                    $connection->refreshFilesystemConfiguration();
+                    \Illuminate\Support\Facades\Log::notice('r2_credentials_cleared', [
+                        'actor_id' => auth()->id(),
+                        'fields' => ['access_key_id', 'secret_access_key'],
+                    ]);
+
+                    Notification::make()->title('Đã xóa cặp credentials R2 đã lưu.')->success()->send();
+                }),
+
             Action::make('test_r2')
                 ->label('Test R2')
                 ->icon('heroicon-o-cloud')
                 ->color('info')
-                ->action(function (SettingService $svc) {
-                    $url = $svc->get('r2_storage.r2_public_url');
-                    if (empty($url)) {
-                        Notification::make()->title('Chưa cấu hình Public URL cho R2')->danger()->send();
-                        return;
-                    }
-                    try {
-                        $resp = Http::get($url);
-                        if ($resp->successful() || $resp->status() === 403 || $resp->status() === 404) {
-                            Notification::make()->title('R2 Endpoint hợp lệ!')->success()->send();
-                        } else {
-                            Notification::make()->title('Lỗi R2: HTTP ' . $resp->status())->danger()->send();
-                        }
-                    } catch (\Exception $e) {
-                        Notification::make()->title('Không thể kết nối R2: ' . $e->getMessage())->danger()->send();
-                    }
+                ->visible(fn (): bool => (bool) auth()->user()?->can('r2.test'))
+                ->action(function (\App\Services\Media\R2ConnectionService $svc) {
+                    abort_unless(auth()->user()?->can('r2.test'), 403);
+                    $result = $svc->testConnection();
+                    $notification = Notification::make()->title($result['message']);
+                    ($result['success'] ? $notification->success() : $notification->danger())->send();
                 }),
 
             Action::make('test_mail')
@@ -1150,6 +1260,7 @@ class ManageSiteSettings extends Page
         });
 
         $svc->clearAllCache();
+        app(R2ConnectionService::class)->refreshFilesystemConfiguration();
 
         $this->savedStatus = 'Đã lưu cấu hình. Cache đã được xóa.';
 

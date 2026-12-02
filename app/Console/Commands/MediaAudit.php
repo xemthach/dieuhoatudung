@@ -4,13 +4,17 @@ namespace App\Console\Commands;
 
 use App\Models\Brand;
 use App\Models\CaseStudy;
-use App\Models\LandingSection;
+use App\Models\Dealer;
+use App\Models\HeroSlide;
+use App\Models\HomeBenefitItem;
 use App\Models\MediaFile;
-use App\Models\PolicyPage;
 use App\Models\Post;
+use App\Models\ProductCategory;
 use App\Models\Product;
 use App\Models\ProductDocument;
 use App\Models\ProductReview;
+use App\Models\QuoteCommitmentItem;
+use App\Models\SiteCampaign;
 use App\Models\SiteSetting;
 use App\Models\Testimonial;
 use App\Models\User;
@@ -23,12 +27,12 @@ class MediaAudit extends Command
                             {--model= : Audit a specific model (e.g., Product, Brand)}
                             {--fix : Show repair suggestions}';
 
-    protected $description = 'Audit all media fields across the system  report DB paths, local existence, R2 sync status, and broken URLs.';
+    protected $description = 'Audit known media references against local files and MediaFile metadata without contacting R2.';
 
     private int $totalFields = 0;
     private int $okCount = 0;
     private int $missingLocal = 0;
-    private int $fakeCdnUrls = 0;
+    private int $untrackedCdnUrls = 0;
     private int $fullUrls = 0;
     private int $emptyPaths = 0;
     private int $syncedToR2 = 0;
@@ -42,13 +46,18 @@ class MediaAudit extends Command
             SiteSetting::class => [
                 '_filter' => fn ($query) => $query->where('group', 'branding')->whereIn('key', [
                     'logo_image', 'logo_dark_image', 'logo_mobile_image', 'favicon', 'apple_touch_icon',
-                ]),
+                ])->orWhere(fn ($query) => $query->where('group', 'product_detail')->where('key', 'default_product_image')),
                 '_field' => 'value',
                 '_label_field' => 'key',
             ],
             Product::class => [
                 'main_image' => 'products',
                 'og_image' => 'products/seo',
+                'gallery_json' => 'products',
+                'documents_json' => 'products/documents',
+            ],
+            ProductCategory::class => [
+                'image' => 'categories',
             ],
             Brand::class => [
                 'logo' => 'brands',
@@ -60,6 +69,24 @@ class MediaAudit extends Command
             CaseStudy::class => [
                 'cover_image' => 'case-studies',
                 'og_image' => 'case-studies/seo',
+                'gallery_json' => 'case-studies',
+            ],
+            Dealer::class => [
+                'logo' => 'dealers',
+                'cover_image' => 'dealers',
+            ],
+            HeroSlide::class => [
+                'background_image' => 'banners',
+                'background_video' => 'banners',
+            ],
+            HomeBenefitItem::class => [
+                'icon_image' => 'benefits',
+            ],
+            QuoteCommitmentItem::class => [
+                'icon_image' => 'quote-commitments',
+            ],
+            SiteCampaign::class => [
+                'content_json' => 'campaigns',
             ],
             ProductDocument::class => [
                 'file_path' => 'products/documents',
@@ -81,7 +108,7 @@ class MediaAudit extends Command
     {
         $this->info('');
         $this->info('');
-        $this->info('        MEDIA AUDIT  Full System Scan        ');
+        $this->info('        MEDIA REFERENCE AUDIT        ');
         $this->info('');
         $this->info('');
 
@@ -89,8 +116,9 @@ class MediaAudit extends Command
         $publicUrl = setting('r2_storage.r2_public_url');
         $this->info("R2 Status: " . ($r2Enabled ? ' Enabled' : ' Disabled'));
         $this->info("R2 Public URL: " . ($publicUrl ?: '(not set)'));
+        $this->warn('This command checks local files and MediaFile metadata only; it does not contact R2 or verify CDN delivery.');
         $this->info("MediaFile records: " . MediaFile::count());
-        $this->info("Synced to R2: " . MediaFile::where('is_synced_to_r2', true)->count());
+        $this->info("MediaFile rows marked synced: " . MediaFile::where('is_synced_to_r2', true)->count());
         $this->info('');
 
         $models = $this->getModelsToAudit();
@@ -122,13 +150,24 @@ class MediaAudit extends Command
             foreach ($records as $record) {
                 foreach ($config as $field => $directory) {
                     $value = $record->getRawOriginal($field);
+                    if ($modelClass === SiteCampaign::class && $field === 'content_json') {
+                        $content = is_array($value) ? $value : json_decode((string) $value, true);
+                        $image = data_get($content, 'image');
+                        $image = is_array($image) ? collect($image)->first() : $image;
+                        if (is_string($image) && filled($image)) {
+                            $this->auditField($rows, $shortName, $record->id, 'content_json.image', $image);
+                        } else {
+                            $this->emptyPaths++;
+                        }
+                        continue;
+                    }
                     $this->auditField($rows, $shortName, $record->id, $field, $value);
                 }
             }
 
             if (!empty($rows)) {
                 $this->table(
-                    ['ID', 'Field', 'DB Value', 'Local?', 'R2 Synced?', 'Status'],
+                    ['ID', 'Field', 'DB Value', 'Local?', 'R2 metadata?', 'Status'],
                     $rows
                 );
             }
@@ -159,7 +198,7 @@ class MediaAudit extends Command
 
         if (!empty($rows)) {
             $this->table(
-                ['ID', 'Field', 'DB Value', 'Local?', 'R2 Synced?', 'Status'],
+                ['ID', 'Field', 'DB Value', 'Local?', 'R2 metadata?', 'Status'],
                 $rows
             );
         }
@@ -200,7 +239,8 @@ class MediaAudit extends Command
         if ($isFullUrl) {
             $this->fullUrls++;
 
-            // Check if this is a fake CDN URL (CDN base URL + path but not synced)
+            // Check whether the CDN URL has matching sync metadata. Remote
+            // object existence is intentionally not requested by this command.
             $publicUrl = setting('r2_storage.r2_public_url');
             if ($publicUrl && str_starts_with($path, $publicUrl)) {
                 $relativePath = substr($path, strlen(rtrim($publicUrl, '/') . '/'));
@@ -211,12 +251,12 @@ class MediaAudit extends Command
 
                 $synced = MediaFile::where('path', $relativePath)->where('is_synced_to_r2', true)->exists();
                 if (!$synced) {
-                    $this->fakeCdnUrls++;
-                    $rows[] = [$id, $field, $this->truncate($path), '-', '', ' FAKE CDN URL'];
+                    $this->untrackedCdnUrls++;
+                    $rows[] = [$id, $field, $this->truncate($path), '-', '', ' CDN URL untracked; remote unverified'];
                     return;
                 }
                 $this->syncedToR2++;
-                $rows[] = [$id, $field, $this->truncate($path), '-', '', ' CDN URL (synced)'];
+                $rows[] = [$id, $field, $this->truncate($path), '-', 'marked synced', 'CDN URL; remote unverified'];
                 return;
             }
 
@@ -235,20 +275,22 @@ class MediaAudit extends Command
 
         if ($synced) $this->syncedToR2++;
 
-        if ($localExists) {
-            $this->okCount++;
-            $status = $synced ? ' OK (local + R2)' : ' OK (local only)';
-        } else {
-            $this->missingLocal++;
-            $status = $synced ? ' Local missing, R2 OK' : ' MISSING everywhere';
-        }
+        if ($localExists) $this->okCount++;
+        else $this->missingLocal++;
 
+        $syncLabel = $synced ? 'marked synced' : 'not marked synced';
+        $status = match (true) {
+            $localExists && $synced => 'Local exists; R2 metadata marked synced',
+            $localExists => 'Local exists; R2 metadata not marked synced',
+            $synced => 'Local missing; R2 metadata marked synced, remote unverified',
+            default => 'Local missing; R2 remote unverified',
+        };
         $rows[] = [
             $id,
             $field,
             $this->truncate($relativePath),
             $localExists ? '' : '',
-            $synced ? '' : '',
+            $syncLabel,
             $status,
         ];
     }
@@ -262,14 +304,15 @@ class MediaAudit extends Command
         $this->info("  Total fields scanned:   {$this->totalFields}");
         $this->info("  Empty/null paths:       {$this->emptyPaths}");
         $this->info("   OK (local exists):   {$this->okCount}");
-        $this->info("   Synced to R2:        {$this->syncedToR2}");
+        $this->info("   References marked synced in metadata: {$this->syncedToR2}");
         $this->info("   External URLs:       {$this->fullUrls}");
         $this->info("   Missing local:       {$this->missingLocal}");
-        $this->info("   Fake CDN URLs:       {$this->fakeCdnUrls}");
+        $this->info("   Untracked CDN URLs:  {$this->untrackedCdnUrls}");
+        $this->info("   R2 objects checked:  0");
         $this->info('');
 
-        if ($this->fakeCdnUrls > 0) {
-            $this->error(" Found {$this->fakeCdnUrls} fake CDN URL(s)  files not synced to R2!");
+        if ($this->untrackedCdnUrls > 0) {
+            $this->warn(" Found {$this->untrackedCdnUrls} CDN URL(s) without a matching synced MediaFile row; remote existence is unverified.");
             if ($this->option('fix')) {
                 $this->warn("   Run: php artisan media:repair-paths");
             }
@@ -279,8 +322,8 @@ class MediaAudit extends Command
             $this->warn(" Found {$this->missingLocal} path(s) with missing local files.");
         }
 
-        if ($this->fakeCdnUrls === 0 && $this->missingLocal === 0) {
-            $this->info(' All media paths are healthy!');
+        if ($this->untrackedCdnUrls === 0 && $this->missingLocal === 0) {
+            $this->info(' No local or metadata issues were found; this does not verify R2 objects or CDN delivery.');
         }
     }
 

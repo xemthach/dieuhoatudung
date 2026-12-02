@@ -33,7 +33,7 @@ class R2SyncService
             }
 
             $extension = strtolower(pathinfo($file, PATHINFO_EXTENSION));
-            $allowedExtensions = ['jpg', 'jpeg', 'png', 'webp', 'gif', 'svg', 'pdf', 'doc', 'docx'];
+            $allowedExtensions = ['jpg', 'jpeg', 'png', 'webp', 'avif', 'gif', 'svg', 'pdf', 'doc', 'docx', 'mp4', 'webm', 'mov', 'm4v'];
             
             if (!in_array($extension, $allowedExtensions)) {
                 continue;
@@ -106,16 +106,29 @@ class R2SyncService
 
     public function buildR2Key(string $localPath): string
     {
+        $localPath = trim(str_replace('\\', '/', $localPath), '/');
+        $segments = explode('/', $localPath);
+        if ($localPath === '' || in_array('', $segments, true) || in_array('.', $segments, true) || in_array('..', $segments, true)) {
+            throw new \InvalidArgumentException('R2_OBJECT_KEY_INVALID');
+        }
+
         $defaultFolder = $this->settingService->get('r2_storage.r2_default_folder');
         if ($defaultFolder) {
-            return trim($defaultFolder, '/') . '/' . trim($localPath, '/');
+            $prefix = trim(str_replace('\\', '/', (string) $defaultFolder), '/');
+            $prefixSegments = explode('/', $prefix);
+            if ($prefix === '' || in_array('', $prefixSegments, true) || in_array('.', $prefixSegments, true) || in_array('..', $prefixSegments, true)) {
+                throw new \InvalidArgumentException('R2_DEFAULT_FOLDER_INVALID');
+            }
+            if ($localPath === $prefix || str_starts_with($localPath, $prefix.'/')) {
+                return $localPath;
+            }
+            return $prefix . '/' . $localPath;
         }
-        return trim($localPath, '/');
+        return $localPath;
     }
 
-    public function buildPublicUrl(string $r2Key): string
+    public function buildPublicUrl(string $r2Key): ?string
     {
-        $publicUrl = $this->settingService->get('r2_storage.r2_public_url');
-        return rtrim($publicUrl, '/') . '/' . ltrim($r2Key, '/');
+        return $this->r2Connection->publicUrlForKey($r2Key);
     }
 }

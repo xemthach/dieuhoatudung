@@ -23,12 +23,23 @@ class ReplaceMediaUrlsJob implements ShouldQueue
         $job = \App\Models\R2SyncJob::find($this->jobId);
         if (!$job || $job->status === 'cancelled') return;
 
+        $settings = app(\App\Services\Settings\SettingService::class);
+        $settings->forgetCache('r2_sync_replace_urls_enabled', 'r2_storage');
+        if (! $settings->get('r2_storage.r2_sync_replace_urls_enabled', false)) {
+            $job->update(['status' => 'failed', 'error_message' => 'R2_URL_REPLACE_DISABLED', 'finished_at' => now()]);
+            return;
+        }
+
         $job->update(['started_at' => now()]);
         
         try {
             $replaceService->replaceUrls($job);
-        } catch (\Exception $e) {
-            $job->update(['status' => 'failed', 'error_message' => $e->getMessage()]);
+        } catch (\Throwable $error) {
+            $job->update([
+                'status' => 'failed',
+                'error_message' => app(\App\Services\Media\R2ConnectionService::class)->failureCode($error, 'replace_urls'),
+                'finished_at' => now(),
+            ]);
         }
     }
 }

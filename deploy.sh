@@ -17,6 +17,8 @@ Usage: bash deploy.sh --app-dir /absolute/app --tag vX.Y.Z --sha <40-hex-SHA>
 Default: --check (validates the release and backup evidence; no deployment).
 --apply requires a clean installation, verified restore drill, local/staging PASS,
 and workers already drained/stopped by the operator. See DEPLOY.md for proof.
+For v1.33.20 only, local/staging checks may be explicitly waived in the proof
+with WAIVED_BY_OPERATOR and the required operator/waiver metadata.
 Failure during --apply leaves maintenance mode enabled for operator recovery.
 --already-in-maintenance acknowledges maintenance enabled for this planned upgrade.
 USAGE
@@ -79,10 +81,25 @@ db_hash=$(sha256sum -- "$db_backup" | awk '{print $1}')
 storage_hash=$(sha256sum -- "$storage_backup" | awk '{print $1}')
 php -r '
 $p=json_decode(file_get_contents($argv[1]),true,512,JSON_THROW_ON_ERROR);
-$required=["source_sha"=>$argv[2],"release_sha"=>$argv[3],"database_sha256"=>$argv[4],"storage_sha256"=>$argv[5],"database_restore"=>"PASS","storage_restore"=>"PASS","migration_upgrade"=>"PASS","local_validation"=>"PASS","staging"=>"PASS","workers_drained"=>true,"workers_stopped"=>true];
+$required=["source_sha"=>$argv[2],"release_sha"=>$argv[3],"database_sha256"=>$argv[4],"storage_sha256"=>$argv[5],"database_restore"=>"PASS","storage_restore"=>"PASS","workers_drained"=>true,"workers_stopped"=>true];
 foreach($required as $key=>$expected) if(($p[$key]??null)!==$expected){fwrite(STDERR,"Missing/mismatched evidence: ".$key."\n");exit(1);}
 if(empty($p["verified_at"])||empty($p["verified_by"]))exit(1);
-' "$proof" "$previous_sha" "$release_sha" "$db_hash" "$storage_hash" || fail 'Backup/release proof is incomplete or does not match these files.'
+$checks=["migration_upgrade","local_validation","staging"];
+$waived=false;
+foreach($checks as $key){
+    $value=$p[$key]??null;
+    if($value==="PASS")continue;
+    if($argv[6]==="v1.33.20" && $value==="WAIVED_BY_OPERATOR"){$waived=true;continue;}
+    fwrite(STDERR,"Missing/mismatched validation evidence: ".$key."\n");exit(1);
+}
+if($waived){
+    if(empty($p["waiver_authorized_at"])||empty($p["waiver_authorized_by"])
+        ||empty($p["waiver_reason"])||($p["risk_accepted"]??null)!==true){
+        fwrite(STDERR,"Explicit v1.33.20 waiver metadata is incomplete.\n");exit(1);
+    }
+}
+echo "VALIDATION_GATE=".($waived?"WAIVED_BY_OPERATOR":"PASS")."\n";
+' "$proof" "$previous_sha" "$release_sha" "$db_hash" "$storage_hash" "$release_tag" || fail 'Backup/release proof is incomplete or does not match these files.'
 php artisan migrate:status --no-ansi
 printf 'PREFLIGHT=PASS\nSOURCE_SHA=%s\nRELEASE_SHA=%s\nMODE=%s\n' "$previous_sha" "$release_sha" "$mode"
 [[ "$mode" == apply ]] || exit 0

@@ -4,6 +4,7 @@ namespace App\Providers;
 
 use App\Models\User;
 use App\Services\AI\AIQueueMonitor;
+use App\Services\Media\R2ConnectionService;
 use App\Services\Product\PromotionPriceResolver;
 use App\Services\Settings\SettingService;
 use App\Services\Settings\UploadSettingService;
@@ -92,7 +93,7 @@ class AppServiceProvider extends ServiceProvider
             }
         });
 
-        // Override filesystem config if R2 is enabled in DB settings
+        // Apply the canonical database R2 settings to the Laravel disk.
         try {
             // Force Livewire to use local disk for temp uploads to prevent CORS/R2 issues
             Config::set('livewire.temporary_file_upload.disk', 'local');
@@ -103,19 +104,7 @@ class AppServiceProvider extends ServiceProvider
             ]);
 
             if (Schema::hasTable('site_settings')) {
-                if (setting('r2_storage.r2_enabled', false)) {
-                    Config::set('filesystems.default', 'r2');
-                    Config::set('filesystems.disks.r2.key', setting('r2_storage.r2_access_key_id', config('filesystems.disks.r2.key')));
-                    Config::set('filesystems.disks.r2.secret', setting('r2_storage.r2_secret_access_key', config('filesystems.disks.r2.secret')));
-                    Config::set('filesystems.disks.r2.bucket', setting('r2_storage.r2_bucket', config('filesystems.disks.r2.bucket')));
-                    Config::set('filesystems.disks.r2.url', setting('r2_storage.r2_public_url', config('filesystems.disks.r2.url')));
-                    Config::set('filesystems.disks.r2.endpoint', setting('r2_storage.r2_endpoint', config('filesystems.disks.r2.endpoint')));
-                    Config::set('filesystems.disks.r2.use_path_style_endpoint', true);
-                    Config::set('filesystems.disks.r2.throw', true);
-
-                    // Force Filament to use r2 disk for uploads when R2 is enabled
-                    Config::set('filament.default_filesystem_disk', 'r2');
-                }
+                app(R2ConnectionService::class)->refreshFilesystemConfiguration();
 
                 // Override mail config
                 if ($mailer = setting('mail.mail_mailer')) {
