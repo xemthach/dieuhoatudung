@@ -32,7 +32,7 @@ class ProductTransferCatalogLinkageTest extends TestCase
     public function test_catalog_linkage_maps_different_ids_by_source_hash_and_normalized_identity_without_losing_provenance(): void
     {
         [$product, $source, $model, $brand, $category] = $this->fixture();
-        $specs = $product->specs_json;
+        $specs = $product->fresh()->specs_json;
         $path = $this->export($product);
         $product->forceDelete();
         $source->delete();
@@ -173,6 +173,52 @@ class ProductTransferCatalogLinkageTest extends TestCase
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessage('source_sha256');
         $this->export($product->fresh());
+    }
+
+    public function test_equivalent_duplicate_models_resolve_without_deleting_provenance_records(): void
+    {
+        [$product, $source, $model] = $this->fixture();
+        $duplicate = $model->replicate();
+        $duplicate->save();
+        $product->update(['catalog_model_id' => $duplicate->id]);
+        $path = $this->export($product->fresh());
+        $product->forceDelete();
+        $job = $this->preview($path);
+        $this->assertSame(0, $job->failed_rows, json_encode($job->error_report_json));
+        $this->assertSame('completed', app(DataImportService::class)->confirmImport($job)->status);
+        $target = Product::where('sku', 'CATALOG-TRANSFER-18')->sole();
+        $this->assertSame($model->id, $target->catalog_model_id);
+        $this->assertSame($source->id, $target->catalog_source_id);
+        $this->assertSame(2, CatalogModel::where('catalog_source_id', $source->id)->count());
+        $this->assertSame(17100, $target->technical_capacity_btu);
+    }
+
+    public function test_duplicate_evidence_with_different_json_types_is_not_equivalent(): void
+    {
+        [$product, $_source, $model] = $this->fixture();
+        $path = $this->export($product);
+        $product->forceDelete();
+        $model->update(['technical_data_json' => ['enabled' => false]]);
+        $duplicate = $model->replicate();
+        $duplicate->technical_data_json = ['enabled' => ''];
+        $duplicate->save();
+        $job = $this->preview($path);
+        $this->assertSame(1, $job->failed_rows);
+        $this->assertStringContainsString('CATALOG_MODEL_CONFLICT', json_encode($job->error_report_json));
+    }
+
+    public function test_equivalent_existing_model_alias_does_not_trigger_lineage_replacement(): void
+    {
+        [$product, $_source, $model] = $this->fixture();
+        $duplicate = $model->replicate();
+        $duplicate->save();
+        $product->update(['catalog_model_id' => $duplicate->id]);
+        app(\App\Services\Settings\SettingService::class)->set('allow_update', 'ON', 'product_transfer');
+        $path = $this->export($product->fresh());
+        $job = $this->preview($path);
+        $this->assertSame(0, $job->failed_rows, json_encode($job->error_report_json));
+        $this->assertSame('completed', app(DataImportService::class)->confirmImport($job)->status);
+        $this->assertSame($model->id, $product->fresh()->catalog_model_id);
     }
 
     private function fixture(): array

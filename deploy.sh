@@ -1,5 +1,9 @@
 #!/usr/bin/env bash
 # Upgrade an existing installation. Run --check first; never installs or seeds data.
+if [[ "${BASH_SOURCE[0]}" != "$0" ]]; then
+    printf 'Run this script with bash deploy.sh ... instead of source or dot.\n' >&2
+    return 2
+fi
 set -Eeuo pipefail
 umask 077
 
@@ -11,7 +15,7 @@ Usage: bash deploy.sh --app-dir /absolute/app --tag vX.Y.Z --sha <40-hex-SHA>
   --proof /private/verified-release.json [--already-in-maintenance] [--check|--apply]
 
 Default: --check (validates the release and backup evidence; no deployment).
---apply requires a clean installation, verified restore drill, CI/staging PASS,
+--apply requires a clean installation, verified restore drill, local/staging PASS,
 and workers already drained/stopped by the operator. See DEPLOY.md for proof.
 Failure during --apply leaves maintenance mode enabled for operator recovery.
 --already-in-maintenance acknowledges maintenance enabled for this planned upgrade.
@@ -75,7 +79,7 @@ db_hash=$(sha256sum -- "$db_backup" | awk '{print $1}')
 storage_hash=$(sha256sum -- "$storage_backup" | awk '{print $1}')
 php -r '
 $p=json_decode(file_get_contents($argv[1]),true,512,JSON_THROW_ON_ERROR);
-$required=["source_sha"=>$argv[2],"release_sha"=>$argv[3],"database_sha256"=>$argv[4],"storage_sha256"=>$argv[5],"database_restore"=>"PASS","storage_restore"=>"PASS","migration_upgrade"=>"PASS","ci"=>"PASS","staging"=>"PASS","workers_drained"=>true,"workers_stopped"=>true];
+$required=["source_sha"=>$argv[2],"release_sha"=>$argv[3],"database_sha256"=>$argv[4],"storage_sha256"=>$argv[5],"database_restore"=>"PASS","storage_restore"=>"PASS","migration_upgrade"=>"PASS","local_validation"=>"PASS","staging"=>"PASS","workers_drained"=>true,"workers_stopped"=>true];
 foreach($required as $key=>$expected) if(($p[$key]??null)!==$expected){fwrite(STDERR,"Missing/mismatched evidence: ".$key."\n");exit(1);}
 if(empty($p["verified_at"])||empty($p["verified_by"]))exit(1);
 ' "$proof" "$previous_sha" "$release_sha" "$db_hash" "$storage_hash" || fail 'Backup/release proof is incomplete or does not match these files.'

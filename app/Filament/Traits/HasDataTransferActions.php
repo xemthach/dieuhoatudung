@@ -40,6 +40,15 @@ trait HasDataTransferActions
 
         return Action::make('export_data')
             ->label('Export')
+            ->modalSubmitActionLabel('Export')
+            ->alpineClickHandler(<<<'JS'
+                (() => {
+                    const tableElement = $wire.$el.querySelector('.fi-ta');
+                    if (!tableElement) return;
+                    const table = Alpine.$data(tableElement);
+                    table.mountAction('export_data');
+                })()
+                JS)
             ->icon('heroicon-o-arrow-down-tray')
             ->color('success')
             ->visible(fn () => auth()->user()?->isSuperAdmin() || auth()->user()?->can($exportPerm))
@@ -56,6 +65,7 @@ trait HasDataTransferActions
 
                 Select::make('export_intent')
                     ->label('Export contract')
+                    ->helperText($module === 'product' ? 'File nghiệp vụ hiện không chứa thông số kỹ thuật hoặc specs_json. Để chuyển các trường kỹ thuật giữa môi trường, chọn Product Transfer; liên kết Catalog phải được xác minh tại nơi nhận.' : null)
                     ->options(fn (): array => $module === 'product' ? [
                         'normal' => 'Normal Export',
                         'business_edit' => 'File nghiệp vụ — chỉnh sửa và nhập lại CSV/XLSX',
@@ -68,6 +78,11 @@ trait HasDataTransferActions
 
                 Select::make('export_scope')
                     ->label('Phạm vi')
+                    ->rules([fn () => function (string $attribute, mixed $value, \Closure $fail): void {
+                        if ($value === 'selected' && $this->resolveExportSelectedIds() === []) {
+                            $fail('Chưa chọn sản phẩm để export');
+                        }
+                    }])
                     ->options([
                         'selected' => 'Sản phẩm đã chọn',
                         'current_page' => 'Trang hiện tại',
@@ -242,6 +257,7 @@ trait HasDataTransferActions
             ->form([
                 Select::make('import_intent')
                     ->label('Mục đích nhập Product')
+                    ->helperText('File nghiệp vụ hiện không nhập thông số kỹ thuật hoặc specs_json. Product Transfer giữ các trường kỹ thuật trong hợp đồng và kiểm tra nguồn Catalog tại nơi nhận.')
                     ->options([
                         'business' => 'File nghiệp vụ chỉnh sửa',
                         'product_transfer' => 'Product Transfer',
@@ -345,19 +361,15 @@ trait HasDataTransferActions
 
     protected function resolveExportSelectedIds(): array
     {
-        $selectedIds = $this->normalizeExportRecordIds($this->selectedTableRecords ?? []);
-
-        if ($selectedIds === [] && ($this->isTrackingDeselectedTableRecords ?? false) && method_exists($this, 'getFilteredTableQuery')) {
-            return $this->getFilteredTableQuery()
-                ->whereKeyNot($this->deselectedTableRecords ?? [])
-                ->pluck('id')
+        if (method_exists($this, 'getSelectedTableRecords')) {
+            return $this->getSelectedTableRecords(false)
                 ->map(fn ($id) => (int) $id)
                 ->unique()
                 ->values()
                 ->all();
         }
 
-        return $selectedIds;
+        return $this->normalizeExportRecordIds($this->selectedTableRecords ?? []);
     }
 
     protected function resolveExportCurrentPageIds(): array
@@ -413,7 +425,7 @@ trait HasDataTransferActions
     protected function exportScopeSummary(string $scope): string
     {
         return match ($scope) {
-            'selected' => 'Xuất các sản phẩm đang được tick trong bảng.',
+            'selected' => 'Xuất '.count($this->resolveExportSelectedIds()).' sản phẩm đang được tick trong bảng.',
             'current_page' => 'Xuất các sản phẩm đang hiển thị trên trang hiện tại, không dùng checkbox đã tick.',
             'filter' => 'Xuất toàn bộ sản phẩm theo filter hiện tại, không dùng checkbox đã tick.',
             default => 'Chọn phạm vi export.',

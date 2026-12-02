@@ -2,6 +2,25 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.33.19] - 2026-12-02
+
+### Fixed
+- Product header Export lấy đúng lựa chọn checkbox của Filament, kể cả chọn tất cả, loại trừ một số dòng và chọn qua nhiều trang. Selected rỗng báo lỗi trước khi xuất.
+- Catalog ingestion lưu SHA-256 của file nguồn và tái sử dụng model có dữ liệu cùng provenance tương đương. File nguồn thay đổi hoặc model xung đột bị chặn.
+- Product Transfer phân giải các bản ghi model trùng chỉ khi toàn bộ dữ liệu và provenance tương đương; giữ nguyên mọi bản ghi Catalog và các guard checksum.
+
+### Added
+- Lệnh catalog:verify-source-identity kiểm tra file gốc với mọi model/field trước khi bổ sung hash nguồn thiếu trên Local, yêu cầu backup đã restore thử và ghi audit.
+- Hướng dẫn chọn đúng Product Data Edit hoặc Product Transfer và hướng dẫn nâng cấp Live trong DEPLOY.md.
+
+### Deployment
+- Không có migration mới cho Import/Export. Backup database, storage và file Catalog nguồn; kiểm tra restore và tình trạng Catalog đích trước khi nhập gói Product Transfer.
+- Thay đổi R2/Media đang phát triển không thuộc tag này. Các phép thử ghi/đọc/xóa R2 và CDN công khai chưa có bucket thử riêng.
+
+### Verification
+- Local Product Transfer 372 dòng: 6.324 giá trị kỹ thuật/specs trong file xuất và MySQL đích trùng với nguồn; không sửa Product nguồn.
+- PHPUnit, MySQL, clone sạch và browser checkbox có kết quả trong docs/audits/import-export.md.
+
 ## [1.33.18] - 2026-11-29
 
 ### Fixed

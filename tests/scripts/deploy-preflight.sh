@@ -2,6 +2,8 @@
 # Exercise deployment decisions with stand-ins. No Laravel DB or remote is used.
 set -euo pipefail
 project_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)
+bash -c 'source "$1" --help; status=$?; [[ "$status" == 2 && "$-" != *e* ]] || exit 1; printf "PASS: source rejected; caller continued.\n"' _ "$project_dir/deploy.sh"
+bash -c '(set -euo pipefail; false; printf "unreachable\n"); printf "PASS: failed deployment block left caller running.\n"'
 test_dir=$(mktemp -d /tmp/deploy-preflight.XXXXXXXX)
 cleanup() {
     case "$test_dir" in /tmp/deploy-preflight.*) rm -rf -- "$test_dir";; esac
@@ -9,7 +11,7 @@ cleanup() {
 trap cleanup EXIT
 mkdir -p "$test_dir/app/vendor" "$test_dir/app/storage/framework" "$test_dir/bin" "$test_dir/private"
 touch "$test_dir/app/artisan" "$test_dir/app/.env" "$test_dir/app/vendor/autoload.php"
-printf '1.33.18\n' > "$test_dir/app/VERSION"
+printf '1.33.19\n' > "$test_dir/app/VERSION"
 for name in database.sql.gz storage.tar.gz verified-release.json; do printf '{}\n' > "$test_dir/private/$name"; done
 export DEPLOY_TEST_SHA=1111111111111111111111111111111111111111
 export DEPLOY_TEST_LOG="$test_dir/commands.log"
@@ -18,8 +20,8 @@ cat > "$test_dir/bin/git" <<'MOCK'
 case "$1" in
     status) ;;
     rev-parse) if [[ "$2" == --show-toplevel ]]; then pwd; else printf '%s\n' "$DEPLOY_TEST_SHA"; fi;;
-    ls-remote) printf '%s\trefs/tags/v1.33.18^{}\n' "$DEPLOY_TEST_SHA";;
-    show) printf '1.33.18\n';;
+    ls-remote) printf '%s\trefs/tags/v1.33.19^{}\n' "$DEPLOY_TEST_SHA";;
+    show) printf '1.33.19\n';;
     merge-base|cat-file|checkout) ;;
     *) exit 2;;
 esac
@@ -34,7 +36,7 @@ for executable in composer flock; do
 done
 chmod +x "$test_dir/bin/"*
 export PATH="$test_dir/bin:$PATH"
-args=(--app-dir "$test_dir/app" --tag v1.33.18 --sha "$DEPLOY_TEST_SHA"
+args=(--app-dir "$test_dir/app" --tag v1.33.19 --sha "$DEPLOY_TEST_SHA"
     --db-backup "$test_dir/private/database.sql.gz" --storage-backup "$test_dir/private/storage.tar.gz"
     --proof "$test_dir/private/verified-release.json")
 expect_success() {

@@ -68,9 +68,13 @@ final class ProductTransferImportHandler implements ImportHandlerInterface
         } catch (\InvalidArgumentException $error) {
             $errors[] = $error->getMessage();
         }
+        $equivalentModel = $target && $catalog !== null && $target->catalogModel && $catalog['model']
+            && $target->catalogModel->catalog_source_id === $catalog['model']->catalog_source_id
+            && app(\App\Services\Catalog\CatalogModelIdentity::class)->fingerprint($target->catalogModel)
+                === app(\App\Services\Catalog\CatalogModelIdentity::class)->fingerprint($catalog['model']);
         if ($target && $catalog !== null
             && ((int) $target->catalog_source_id !== (int) $catalog['source']?->id
-                || (int) $target->catalog_model_id !== (int) $catalog['model']?->id)) {
+                || ((int) $target->catalog_model_id !== (int) $catalog['model']?->id && ! $equivalentModel))) {
             $errors[] = 'PRODUCT_TRANSFER cannot replace catalog lineage on the target Product.';
         }
         if ($target && ((int) $target->brand_id !== (int) $resolved['brand_slug'] || (int) $target->product_category_id !== (int) $resolved['category_slug'])) {

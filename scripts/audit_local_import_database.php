@@ -2,10 +2,6 @@
 
 // Local read-only source backup plus synthetic MySQL queue verification.
 // Never migrates, restores, seeds or writes the configured application database.
-require dirname(__DIR__).'/vendor/autoload.php';
-$app = require dirname(__DIR__).'/bootstrap/app.php';
-$app->make(Kernel::class)->bootstrap();
-
 use App\Models\Product;
 use App\Models\ProductCategory;
 use App\Models\User;
@@ -15,6 +11,11 @@ use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Spatie\Permission\Models\Role;
 use Symfony\Component\Process\Process;
+
+require dirname(__DIR__).'/vendor/autoload.php';
+$app = require dirname(__DIR__).'/bootstrap/app.php';
+$app->make(Kernel::class)->bootstrap();
+$backupOnly = in_array('--backup-only', $argv, true);
 
 if (! app()->environment('local') || config('database.default') !== 'mysql') {
     throw new RuntimeException('Local MySQL only.');
@@ -39,10 +40,14 @@ file_put_contents($options, "[client]\nhost=".$quote($connection['host'])."\npor
 chmod($options, 0600);
 $pdo = DB::connection()->getPdo();
 $clone = 'audit_import_'.$run;
-if (! preg_match('/^audit_import_[0-9]{8}_[0-9]{6}_[a-f0-9]{8}$/', $clone) || $clone === $source) {
+$restoreClone = 'audit_restore_'.$run;
+if (! preg_match('/^audit_import_[0-9]{8}_[0-9]{6}_[a-f0-9]{8}$/', $clone)
+    || ! preg_match('/^audit_restore_[0-9]{8}_[0-9]{6}_[a-f0-9]{8}$/', $restoreClone)
+    || $clone === $source || $restoreClone === $source) {
     throw new RuntimeException('Unsafe disposable target.');
 }
 $created = false;
+$restoreCreated = false;
 $files = [];
 $snapshot = static function (PDO $pdo, string $database): array {
     $tables = $pdo->query('SHOW TABLES FROM `'.$database.'`')->fetchAll(PDO::FETCH_COLUMN);
@@ -62,6 +67,43 @@ try {
     chmod($sql, 0600);
     $proof = ['source_host' => 'loopback', 'source_tables' => count($before), 'source_products' => $before['products']['rows'] ?? null, 'backup_file' => $sql, 'backup_bytes' => filesize($sql), 'backup_sha256' => hash_file('sha256', $sql), 'source_before' => $before];
     file_put_contents($directory.'/backup-proof.json', json_encode($proof, JSON_PRETTY_PRINT | JSON_THROW_ON_ERROR));
+
+    // Prove the dump can be restored without touching the configured source DB.
+    $pdo->exec('CREATE DATABASE '.$restoreClone.' CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci');
+    $restoreCreated = true;
+    $restoreProcess = new Process(['mysql', '--defaults-extra-file='.$options, $restoreClone]);
+    $restoreProcess->setTimeout(600);
+    $restoreInput = fopen($sql, 'rb');
+    try {
+        $restoreProcess->setInput($restoreInput)->mustRun();
+    } finally {
+        if (is_resource($restoreInput)) fclose($restoreInput);
+    }
+    $restored = $snapshot($pdo, $restoreClone);
+    if ($before !== $restored) {
+        throw new RuntimeException('Restored backup does not match source table counts/checksums.');
+    }
+    $proof['restore_success'] = true;
+    $proof['restore_tables'] = count($restored);
+    $proof['restore_products'] = $restored['products']['rows'] ?? null;
+    file_put_contents($directory.'/backup-proof.json', json_encode($proof, JSON_PRETTY_PRINT | JSON_THROW_ON_ERROR));
+
+    if ($backupOnly) {
+        $after = $snapshot($pdo, $source);
+        $changedTables = [];
+        foreach (array_unique(array_merge(array_keys($before), array_keys($after))) as $table) {
+            if (($before[$table] ?? null) !== ($after[$table] ?? null)) {
+                $changedTables[$table] = ['before' => $before[$table] ?? null, 'after' => $after[$table] ?? null];
+            }
+        }
+        $proof += ['source_unchanged' => $changedTables === [], 'source_changed_tables' => $changedTables];
+        file_put_contents($directory.'/verification-proof.json', json_encode($proof, JSON_PRETTY_PRINT | JSON_THROW_ON_ERROR));
+        if ($changedTables !== []) {
+            throw new RuntimeException('Source database changed during backup-only verification. See private source_changed_tables evidence.');
+        }
+        echo json_encode(array_diff_key($proof, ['source_before' => true]), JSON_PRETTY_PRINT | JSON_THROW_ON_ERROR).PHP_EOL;
+        return;
+    }
 
     // A newly generated database receives only synthetic fixtures, never a
     // restore of the source's business data.
@@ -121,14 +163,30 @@ try {
         throw new RuntimeException('Atomic rollback failed: '.json_encode($rollbackProof));
     }
     $after = $snapshot($pdo, $source);
-    if ($before !== $after) {
-        throw new RuntimeException('Source database changed during isolated verification.');
+    $changedTables = [];
+    foreach (array_unique(array_merge(array_keys($before), array_keys($after))) as $table) {
+        if (($before[$table] ?? null) !== ($after[$table] ?? null)) {
+            $changedTables[$table] = ['before' => $before[$table] ?? null, 'after' => $after[$table] ?? null];
+        }
     }
-    $proof += ['source_unchanged' => true, 'queue_10000' => $queue, 'atomic_rollback' => $rollbackProof, 'disposable_database' => $clone];
+    $sourceUnchanged = $changedTables === [];
+    $proof += [
+        'source_unchanged' => $sourceUnchanged,
+        'source_changed_tables' => $changedTables,
+        'queue_10000' => $queue,
+        'atomic_rollback' => $rollbackProof,
+        'disposable_database' => $clone,
+    ];
     file_put_contents($directory.'/verification-proof.json', json_encode($proof, JSON_PRETTY_PRINT | JSON_THROW_ON_ERROR));
+    if (! $sourceUnchanged) {
+        throw new RuntimeException('Source database changed during isolated verification. See private source_changed_tables evidence.');
+    }
     echo json_encode(array_diff_key($proof, ['source_before' => true]), JSON_PRETTY_PRINT | JSON_THROW_ON_ERROR).PHP_EOL;
 } finally {
     DB::purge('mysql');
+    if ($restoreCreated) {
+        $pdo->exec('DROP DATABASE '.$restoreClone);
+    }
     if ($created) {
         $pdo->exec('DROP DATABASE `'.$clone.'`');
     }

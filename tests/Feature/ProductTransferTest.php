@@ -38,6 +38,7 @@ class ProductTransferTest extends TestCase
         $this->assertSame(ProductTransferContract::fields(), array_map('strval', $book->getActiveSheet()->toArray(null, true, true, false)[0]));
         $book->disconnectWorksheets();
 
+        $sourceSpecs = $product->fresh()->specs_json;
         $product->forceDelete();
         $job = app(DataImportService::class)->uploadAndPreview('product', $path, 'transfer.xlsx', 'xlsx');
         $this->assertSame('product_transfer', $job->mode);
@@ -51,7 +52,7 @@ class ProductTransferTest extends TestCase
         $this->assertSame(18000, $restored->marketing_capacity_btu);
         $this->assertSame(16400, $restored->technical_capacity_btu);
         $facts = app(\App\Services\Product\ProductTechnicalFactResolver::class);
-        $this->assertSame($product->specs_json, $restored->specs_json);
+        $this->assertSame($sourceSpecs, $restored->specs_json);
         $this->assertSame([], $facts->allVerified($restored));
         $this->assertSame([], $facts->unitAwareFacts($restored));
         Storage::disk('local')->delete([$export->file_path, $job->file_path]);

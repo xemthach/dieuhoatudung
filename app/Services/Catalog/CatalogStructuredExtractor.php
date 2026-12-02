@@ -18,117 +18,134 @@ class CatalogStructuredExtractor
 
     public function __construct(private readonly HVACTechnicalNormalizer $normalizer) {}
 
-    /**
-     * @return array{source: ?CatalogSource, models: int, fields: int, status: string, reason?: string}
-     */
-    public function extractFile(array $fileMeta, bool $persist = false): array
+    /** Parse a stable file snapshot into exactly the payload used by ingestion and repair. */
+    public function inspectFile(array $fileMeta): array
     {
-        $ext = strtolower((string) ($fileMeta['extension'] ?? pathinfo((string) $fileMeta['path'], PATHINFO_EXTENSION)));
         $path = (string) $fileMeta['path'];
-        $defaultSection = $this->sectionType($fileMeta['section_type'] ?? null);
-
-        if (! in_array($ext, ['json', 'csv', 'xlsx', 'xls'], true)) {
-            return ['source' => null, 'models' => 0, 'fields' => 0, 'status' => 'skipped', 'reason' => 'unsupported_extension'];
+        $ext = strtolower((string) ($fileMeta['extension'] ?? pathinfo($path, PATHINFO_EXTENSION)));
+        if (! is_file($path) || ! is_readable($path)) {
+            throw new \InvalidArgumentException('CATALOG_SOURCE_FILE_UNREADABLE');
         }
-
+        if (! in_array($ext, ['json', 'csv', 'xlsx', 'xls'], true)) {
+            throw new \InvalidArgumentException('CATALOG_SOURCE_FORMAT_UNSUPPORTED');
+        }
+        $before = hash_file('sha256', $path);
+        if (! $before) throw new \InvalidArgumentException('CATALOG_SOURCE_FILE_UNREADABLE');
         $rows = match ($ext) {
             'json' => $this->readJsonRows($path),
             'csv' => $this->readCsvRows($path),
             default => $this->readSpreadsheetRows($path),
         };
-
-        if ($rows->isEmpty()) {
-            return ['source' => null, 'models' => 0, 'fields' => 0, 'status' => 'skipped', 'reason' => 'no_structured_rows'];
-        }
-
-        $source = null;
-        if ($persist) {
-            $brandId = $this->resolveBrandId((string) ($fileMeta['brand'] ?? 'unknown'));
-            $source = CatalogSource::query()->firstOrCreate(
-                ['uploaded_file' => $path],
-                [
-                    'source_name' => basename($path),
-                    'source_type' => $ext,
-                    'section_type' => $defaultSection->value,
-                    'authority' => $fileMeta['authority'] ?? null,
-                    'source_status' => $fileMeta['source_status'] ?? 'unverified',
-                    'version' => date('Y-m-d'),
-                    'brand_id' => $brandId,
-                    'parsed_status' => 'parsed',
-                    'imported_status' => 'pending',
-                ]
-            );
-
-            if (! $source->brand_id && $brandId) {
-                $source->update(['brand_id' => $brandId]);
-            }
-        }
-
-        $modelCount = 0;
-        $fieldCount = 0;
-
+        $models = [];
         foreach ($rows as $index => $row) {
             $identity = $this->extractIdentity($row);
-            if ($identity['model'] === '' && $identity['sku'] === '') {
-                continue;
+            if ($identity['model'] === '' && $identity['sku'] === '') continue;
+            $section = $this->sectionType($row['section_type'] ?? $row['source_section'] ?? $fileMeta['section_type'] ?? null);
+            $fields = $this->extractFieldPayloads($row, $path, $index + 2, $section);
+            if ($fields === []) continue;
+            if ($this->normalizer->normalizeModel($identity['model']) === ''
+                && $this->normalizer->normalizeSku($identity['sku']) === '') {
+                throw new \InvalidArgumentException('CATALOG_MODEL_IDENTITY_EMPTY');
             }
-
-            $section = $this->sectionType($row['section_type'] ?? $row['source_section'] ?? $defaultSection->value);
-            $fieldPayloads = $this->extractFieldPayloads($row, $path, $index + 2, $section);
-            if ($fieldPayloads === []) {
-                continue;
-            }
-
-            $modelCount++;
-            $fieldCount += count($fieldPayloads);
-
-            if (! $persist || ! $source) {
-                continue;
-            }
-
-            $catalogModel = CatalogModel::query()->create([
-                'catalog_source_id' => $source->id,
-                'model' => $identity['model'] ?: null,
-                'sku' => $identity['sku'] ?: null,
-                'normalized_model' => $this->normalizer->normalizeModel($identity['model']),
-                'normalized_sku' => $this->normalizer->normalizeSku($identity['sku']),
-                'technical_data_json' => collect($fieldPayloads)->mapWithKeys(fn (array $item): array => [$item['field_key'] => $item['field_value']])->all(),
-                'source_page' => null,
-                'section_type' => $section->value,
-                'confidence_score' => 0.95,
-                'import_status' => 'parsed',
-                'verification_status' => $section->isTechnicalAuthority() ? 'pending_verification' : 'not_technical',
-            ]);
-
-            foreach ($fieldPayloads as $payload) {
-                CatalogModelField::query()->create([
-                    'catalog_model_id' => $catalogModel->id,
-                    'field_key' => $payload['field_key'],
-                    'field_label' => $payload['field_label'],
-                    'field_value' => $payload['field_value'],
-                    'normalized_value' => $payload['normalized_value'],
-                    'unit' => $payload['unit'],
-                    'source_text' => $payload['source_text'],
+            $models[] = [
+                'attributes' => [
+                    'model' => $identity['model'] ?: null,
+                    'sku' => $identity['sku'] ?: null,
+                    'normalized_model' => $this->normalizer->normalizeModel($identity['model']),
+                    'normalized_sku' => $this->normalizer->normalizeSku($identity['sku']),
+                    'technical_data_json' => collect($fields)->mapWithKeys(fn ($field) => [$field['field_key'] => $field['field_value']])->all(),
                     'source_page' => null,
-                    'source_section' => $payload['source_section'],
-                    'source_table_title' => $payload['source_table_title'],
-                    'source_row_label' => $payload['source_row_label'],
-                    'source_column_model' => $payload['source_column_model'],
-                    'extraction_method' => 'structured_row',
-                    'verification_status' => $payload['verification_status'],
-                    'confidence_score' => $payload['confidence_score'],
-                ]);
-            }
+                    'section_type' => $section->value,
+                    'confidence_score' => '0.95',
+                    'import_status' => 'parsed',
+                    'verification_status' => $section->isTechnicalAuthority() ? 'pending_verification' : 'not_technical',
+                    'verified_at' => null,
+                ],
+                'fields' => array_map(static fn ($field) => array_merge($field, [
+                    'source_page' => null, 'extraction_method' => 'structured_row',
+                    'confidence_score' => '0.95', 'verified_at' => null,
+                ]), $fields),
+            ];
         }
-
-        if ($source) {
-            $source->update([
-                'parsed_status' => $modelCount > 0 ? 'parsed' : 'skipped',
-                'imported_status' => 'pending',
-            ]);
+        clearstatcache(true, $path);
+        if (! hash_equals($before, hash_file('sha256', $path) ?: '')) {
+            throw new \InvalidArgumentException('CATALOG_SOURCE_CONTENT_CHANGED');
         }
+        return ['sha256' => $before, 'models' => $models, 'extension' => $ext];
+    }
 
-        return ['source' => $source, 'models' => $modelCount, 'fields' => $fieldCount, 'status' => 'ok'];
+    public function extractFile(array $fileMeta, bool $persist = false): array
+    {
+        $path = (string) $fileMeta['path'];
+        $ext = strtolower((string) ($fileMeta['extension'] ?? pathinfo($path, PATHINFO_EXTENSION)));
+        if (! in_array($ext, ['json', 'csv', 'xlsx', 'xls'], true)) {
+            return ['source' => null, 'models' => 0, 'fields' => 0, 'status' => 'skipped', 'reason' => 'unsupported_extension'];
+        }
+        $inspection = $this->inspectFile($fileMeta);
+        $summary = [
+            'source' => null, 'models' => count($inspection['models']),
+            'fields' => array_sum(array_map(fn ($model) => count($model['fields']), $inspection['models'])),
+            'status' => $inspection['models'] === [] ? 'skipped' : 'ok',
+        ];
+        if (! $persist || $inspection['models'] === []) return $summary;
+
+        return \Illuminate\Support\Facades\Cache::lock('catalog-ingest:'.hash('sha256', $path), 120)->block(10,
+            fn () => \Illuminate\Support\Facades\DB::transaction(function () use ($path, $fileMeta, $inspection, $summary): array {
+                $sources = CatalogSource::query()->where('uploaded_file', $path)->lockForUpdate()->get();
+                if ($sources->count() > 1) throw new \InvalidArgumentException('CATALOG_SOURCE_PATH_AMBIGUOUS');
+                $source = $sources->first();
+                if ($source && blank($source->source_sha256)) {
+                    throw new \InvalidArgumentException('CATALOG_SOURCE_HASH_MISSING: verify the existing source with catalog:verify-source-identity first.');
+                }
+                if ($source && ! hash_equals((string) $source->source_sha256, $inspection['sha256'])) {
+                    throw new \InvalidArgumentException('CATALOG_SOURCE_CONTENT_CHANGED');
+                }
+                if (! $source) {
+                    $source = CatalogSource::create([
+                        'uploaded_file' => $path, 'source_name' => basename($path),
+                        'source_type' => $inspection['extension'], 'source_sha256' => $inspection['sha256'],
+                        'section_type' => $this->sectionType($fileMeta['section_type'] ?? null)->value,
+                        'authority' => $fileMeta['authority'] ?? null,
+                        'source_status' => $fileMeta['source_status'] ?? 'unverified',
+                        'version' => date('Y-m-d'),
+                        'brand_id' => $this->resolveBrandId((string) ($fileMeta['brand'] ?? 'unknown')),
+                        'parsed_status' => 'parsed', 'imported_status' => 'pending',
+                    ]);
+                }
+                $identity = app(CatalogModelIdentity::class);
+                foreach ($inspection['models'] as $candidate) {
+                    $expected = $this->candidateModel($source->id, $candidate);
+                    $attributes = $candidate['attributes'];
+                    $matches = $source->models()->where(function ($query) use ($attributes): void {
+                        foreach (['normalized_model', 'normalized_sku'] as $key) {
+                            if (filled($attributes[$key])) $query->orWhere($key, $attributes[$key]);
+                        }
+                    })->with('fields')->get();
+                    if ($matches->isNotEmpty()) {
+                        $representative = $identity->representative($matches);
+                        if (! $identity->matchesIngestion($representative, $expected)) {
+                            throw new \InvalidArgumentException('CATALOG_MODEL_CONFLICT: existing evidence differs from ingestion payload.');
+                        }
+                        continue;
+                    }
+                    $model = $source->models()->create($attributes);
+                    $model->fields()->createMany($candidate['fields']);
+                }
+                clearstatcache(true, $path);
+                if (! hash_equals($inspection['sha256'], hash_file('sha256', $path) ?: '')) {
+                    throw new \InvalidArgumentException('CATALOG_SOURCE_CONTENT_CHANGED');
+                }
+                return array_replace($summary, ['source' => $source]);
+            }));
+    }
+
+    public function candidateModel(int $sourceId, array $candidate): CatalogModel
+    {
+        $model = new CatalogModel(array_merge(['catalog_source_id' => $sourceId], $candidate['attributes']));
+        $model->setRelation('fields', new \Illuminate\Database\Eloquent\Collection(
+            array_map(fn ($field) => new CatalogModelField($field), $candidate['fields']),
+        ));
+        return $model;
     }
 
     private function resolveBrandId(string $brand): ?int

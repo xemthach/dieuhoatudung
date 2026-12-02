@@ -98,6 +98,7 @@ class DataTransferPage extends Page
 
                 Select::make('export_intent')
                     ->label('Mục đích xuất Product')
+                    ->helperText('File nghiệp vụ hiện không chứa thông số kỹ thuật hoặc specs_json. Để chuyển các trường kỹ thuật giữa môi trường, chọn Product Transfer; liên kết Catalog phải được xác minh tại nơi nhận.')
                     ->options([
                         'normal' => 'Normal Export — tham khảo dữ liệu',
                         'business_edit' => 'File nghiệp vụ — chỉnh sửa và nhập lại CSV/XLSX',
@@ -191,6 +192,7 @@ class DataTransferPage extends Page
                     ->required(),
 
                 Select::make('import_intent')->label('Mục đích nhập Product')
+                    ->helperText('File nghiệp vụ hiện không nhập thông số kỹ thuật hoặc specs_json. Product Transfer giữ các trường kỹ thuật trong hợp đồng và kiểm tra nguồn Catalog tại nơi nhận.')
                     ->options(['business'=>'File nghiệp vụ chỉnh sửa', 'product_transfer'=>'Product Transfer', 'system_restore'=>'System Restore'])
                     ->default('business')->required(fn ($get) => $get('module') === 'product')
                     ->live()->afterStateUpdated(fn ($set) => $set('file_type', 'xlsx'))

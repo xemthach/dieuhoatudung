@@ -7,6 +7,7 @@ use App\Models\CatalogModel;
 use App\Models\CatalogSource;
 use App\Models\Product;
 use App\Models\ProductCategory;
+use App\Services\Catalog\CatalogModelIdentity;
 
 /** Stable catalog references for transfer; source numeric IDs are never lookup keys. */
 final class ProductTransferCatalogReferences
@@ -26,9 +27,13 @@ final class ProductTransferCatalogReferences
         if (! $source || (filled($product->catalog_model_id) && (! $model || $model->catalog_source_id !== $source->id))) {
             throw new \InvalidArgumentException('PRODUCT_TRANSFER source catalog relationship is missing or inconsistent.');
         }
-        if (! preg_match('/^[a-f0-9]{64}$/D', (string) $source->source_sha256)
-            || ($model && blank($model->normalized_model) && blank($model->normalized_sku))) {
-            throw new \InvalidArgumentException('PRODUCT_TRANSFER catalog linkage requires source_sha256 and a normalized model or SKU.');
+        if (! preg_match('/^[a-f0-9]{64}$/D', (string) $source->source_sha256)) {
+            throw new \InvalidArgumentException('PRODUCT_TRANSFER: source_sha256 thiếu hoặc không hợp lệ tại CatalogSource #'.$source->id
+                .' của Product #'.$product->id.'. Cần xác minh file nguồn bằng catalog:verify-source-identity.');
+        }
+        if ($model && blank($model->normalized_model) && blank($model->normalized_sku)) {
+            throw new \InvalidArgumentException('PRODUCT_TRANSFER: CatalogModel #'.$model->id.' của Product #'.$product->id
+                .' thiếu normalized model hoặc SKU.');
         }
         foreach ([['brand_id', 'brand'], ['category_id', 'category']] as [$foreign, $relation]) {
             if (filled($source->$foreign) && (! $source->$relation || $source->$relation->trashed())) {
@@ -109,10 +114,10 @@ final class ProductTransferCatalogReferences
         foreach (['normalized_model' => $normalizedModel, 'normalized_sku' => $normalizedSku] as $field => $key) {
             if ($key === '') continue;
             $models = CatalogModel::query()->where('catalog_source_id', $source->id)->where($field, $key)->get();
-            if ($models->count() !== 1) {
+            if ($models->isEmpty()) {
                 throw new \InvalidArgumentException('PRODUCT_TRANSFER catalog '.$field.' must resolve exactly one model within the verified source.');
             }
-            $matches[] = $models->sole();
+            $matches[] = app(CatalogModelIdentity::class)->representative($models);
         }
         if (count($matches) === 2 && $matches[0]->id !== $matches[1]->id) {
             throw new \InvalidArgumentException('PRODUCT_TRANSFER catalog model/SKU stable keys resolve different models.');
@@ -128,6 +133,7 @@ final class ProductTransferCatalogReferences
         return [
             'source' => $resolved['source']?->getRawOriginal(),
             'model' => $resolved['model']?->getRawOriginal(),
+            'model_evidence' => $resolved['model'] ? app(CatalogModelIdentity::class)->payload($resolved['model']) : null,
         ];
     }
 }

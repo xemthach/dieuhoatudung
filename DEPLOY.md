@@ -1,5 +1,222 @@
 # Triển khai Điều Hòa Tủ Đứng
 
+## Nâng cấp Live lên v1.33.19 — Export và Product Transfer
+
+Tag v1.33.19 sửa checkbox Export và danh tính nguồn Catalog. Các thay đổi R2/Media đang phát triển không thuộc tag này. Agent không chạy lệnh trên Live; người vận hành thực hiện quy trình bên dưới.
+
+Mọi khối có set -e nằm trong cặp ngoặc tròn. Dán cả hai dấu ngoặc để lệnh lỗi chỉ dừng shell con và giữ phiên SSH. Chạy Composer/Artisan bằng owner đã xác minh qua stat và cấu hình PHP-FPM; không chạy bằng root.
+
+Nếu prompt hiện là root, kiểm tra owner ứng dụng rồi mở một shell riêng dưới tài khoản đó trước bước 1:
+
+    site_user=$(stat -c %U /home/lps_chonmaylanhcom/public_html)
+    if test "$site_user" = root; then echo 'Cần sửa owner ứng dụng trước khi deploy'; else runuser -l "$site_user"; fi
+
+Khi hoàn tất, gõ exit để quay lại shell root. Chạy supervisorctl status/restart ở shell có quyền Supervisor sau khi ghi lại tên chương trình thật.
+
+### 1. Kiểm tra tag và worktree
+
+    (
+      set -euo pipefail
+      app_root=/home/lps_chonmaylanhcom/public_html
+      cd "$app_root"
+      test "$(id -un)" != root
+      test "$(id -un)" = "$(stat -c %U "$app_root")"
+      pwd
+      stat -c '%U:%G %n' . .env storage bootstrap/cache
+      git status --short
+      git rev-parse HEAD
+      git describe --tags --always
+      cat VERSION
+      git fetch --prune --tags origin
+      release_sha=$(git rev-parse --verify 'refs/tags/v1.33.19^{commit}')
+      test "v$(git show 'v1.33.19:VERSION' | tr -d '\r\n')" = v1.33.19
+      git merge-base --is-ancestor HEAD "$release_sha"
+      printf 'RELEASE_SHA=%s\n' "$release_sha"
+    )
+
+Ảnh Live trước đây cho thấy public/build và deploy.sh có thay đổi. Nếu git status còn M, D hoặc ??, lưu diff, bản sao từng file và SHA-256 vào thư mục private ngoài public_html, xác định nguồn thay đổi rồi mới làm sạch worktree theo quyết định của owner. Không dùng git reset --hard hoặc git clean. deploy.sh sẽ từ chối worktree bẩn.
+
+Nếu trạng thái đúng như ảnh cũ, gồm D ở asset CSS cũ, M ở public/build/manifest.json và ?? ở deploy.sh cùng asset CSS mới, dùng khối sau để lưu bản sao byte-for-byte ra private. Kiểm tra git status --short lần nữa và chỉ chạy khi cả bốn đường dẫn tương ứng; nếu khác, dừng để phân loại riêng.
+
+    (
+      set -euo pipefail
+      app_root=/home/lps_chonmaylanhcom/public_html
+      ops_dir=/home/lps_chonmaylanhcom/release-ops/v1.33.19
+      cd "$app_root"
+      test "$(id -un)" != root
+      test "$(id -un)" = "$(stat -c %U "$app_root")"
+      git status --short > "$ops_dir/live-status-before.txt"
+      git diff -- public/build/manifest.json public/build/assets > "$ops_dir/live-build.diff"
+      test -f public/build/manifest.json
+      cp -- public/build/manifest.json "$ops_dir/live-manifest.json"
+      if test -f deploy.sh && ! git ls-files --error-unmatch deploy.sh >/dev/null 2>&1; then
+        cp -- deploy.sh "$ops_dir/live-local-deploy.sh"
+      fi
+      sha256sum "$ops_dir"/live-* > "$ops_dir/live-local-sha256.txt"
+      cat "$ops_dir/live-status-before.txt"
+    )
+
+Tên asset trong ảnh có thể khác ký tự hoa/thường; lấy chính xác tên từ git status --short của server rồi chép cả asset ?? vào ops_dir, tính SHA-256. Sau khi owner xác nhận bản sao và diff đã lưu, chuyển từng file ?? ra private bằng mv, rồi dùng git restore -- với đúng manifest và asset tracked đã liệt kê trong trạng thái D/M. Chạy lại git status --short; chỉ tiếp tục khi rỗng. Các lệnh này tác động đúng những file đã xác định, không chạm DB, storage hoặc Catalog.
+
+Ví dụ nếu git status xác nhận đúng bốn file như ảnh, chạy khối sau sau khi đã sao lưu. Thay hai tên CSS bằng chuỗi chính xác được in trên server. Các lệnh kiểm tra trạng thái sẽ từ chối file có vai trò khác; thao tác mv giữ bản gốc của file ?? trong ops_dir.
+
+    (
+      set -euo pipefail
+      app_root=/home/lps_chonmaylanhcom/public_html
+      ops_dir=/home/lps_chonmaylanhcom/release-ops/v1.33.19
+      tracked_css=public/build/assets/app-0f46o04p.css
+      new_css=public/build/assets/app-i4NFgcwr.css
+      cd "$app_root"
+      test "$(id -un)" != root
+      test "$(id -un)" = "$(stat -c %U "$app_root")"
+      test -s "$ops_dir/live-status-before.txt"
+      git status --short | cmp -- "$ops_dir/live-status-before.txt" -
+      test "$(git status --short | wc -l)" -eq 4
+      test "$(git diff --name-only --diff-filter=D -- "$tracked_css")" = "$tracked_css"
+      test "$(git diff --name-only -- public/build/manifest.json)" = public/build/manifest.json
+      test "$(git ls-files --others --exclude-standard -- "$new_css")" = "$new_css"
+      test "$(git ls-files --others --exclude-standard -- deploy.sh)" = deploy.sh
+      test -f "$new_css"
+      test ! -e "$ops_dir/live-local-app.css"
+      test ! -e "$ops_dir/live-local-app.moved.css"
+      test ! -e "$ops_dir/live-local-deploy.moved.sh"
+      test -f "$ops_dir/live-local-deploy.sh"
+      cmp -- deploy.sh "$ops_dir/live-local-deploy.sh"
+      cp -- "$new_css" "$ops_dir/live-local-app.css"
+      sha256sum "$ops_dir/live-local-app.css" "$ops_dir/live-local-deploy.sh" "$ops_dir/live-manifest.json" > "$ops_dir/live-files-sha256.txt"
+      mv -- "$new_css" "$ops_dir/live-local-app.moved.css"
+      mv -- deploy.sh "$ops_dir/live-local-deploy.moved.sh"
+      git restore -- public/build/manifest.json "$tracked_css"
+      git status --short
+      test -z "$(git status --porcelain)"
+    )
+
+### 2. Dừng worker và backup
+
+Kiểm tra supervisorctl status, ghi tên thật và trạng thái của từng worker. Ngừng yêu cầu Import/Export mới, chờ job đang chạy kết thúc rồi dừng đúng worker của site. Dùng file MySQL options private quyền 600; thay MYSQL_OPTIONS và LIVE_DATABASE bằng giá trị thực tế. Kho backup nằm ngoài public_html.
+
+    (
+      set -euo pipefail
+      umask 077
+      app_root=/home/lps_chonmaylanhcom/public_html
+      ops_dir=/home/lps_chonmaylanhcom/release-ops/v1.33.19
+      mysql_options=/private/MYSQL_OPTIONS
+      live_database=LIVE_DATABASE
+      test "$(id -un)" != root
+      test "$(id -un)" = "$(stat -c %U "$app_root")"
+      mkdir -p "$ops_dir"
+      chmod 700 "$ops_dir"
+      cd "$app_root"
+      test -z "$(git status --porcelain)"
+      git rev-parse HEAD > "$ops_dir/previous-sha.txt"
+      git show 'v1.33.19:deploy.sh' > "$ops_dir/deploy.sh"
+      bash -n "$ops_dir/deploy.sh"
+      php artisan down --retry=60
+      mysqldump --defaults-extra-file="$mysql_options" --single-transaction --quick --routines --triggers --set-gtid-purged=OFF "$live_database" | gzip > "$ops_dir/database.sql.gz"
+      tar -czf "$ops_dir/storage.tar.gz" storage
+      cp -- .env "$ops_dir/env.backup"
+      if test -d 'data dieu hoa'; then tar -czf "$ops_dir/catalog-source-files.tar.gz" 'data dieu hoa'; fi
+      gzip -t "$ops_dir/database.sql.gz"
+      tar -tzf "$ops_dir/storage.tar.gz" >/dev/null
+      sha256sum "$ops_dir/database.sql.gz" "$ops_dir/storage.tar.gz" "$ops_dir/env.backup" > "$ops_dir/backup-sha256.txt"
+    )
+
+Restore DB và storage vào môi trường riêng; so sánh Product, Catalog, SiteSetting và file nguồn trước khi đi tiếp. Điền kết quả thực tế vào verified-release.json theo mẫu ở mục “Chuẩn bị bản phát hành và bản sao lưu” bên dưới. source_sha là previous-sha.txt; release_sha là SHA tag; local_validation/staging chỉ ghi PASS sau khi kiểm chứng đúng release này. Repository chưa có GitHub Actions, nên không ghi CI PASS thay cho kết quả chạy thật.
+
+### 3. Chạy preflight rồi áp dụng
+
+Khối đầu chỉ kiểm tra. Khi PREFLIGHT=PASS, chạy khối thứ hai. Cả hai dùng --already-in-maintenance vì bước 2 đã bật maintenance.
+
+    (
+      set -euo pipefail
+      app_root=/home/lps_chonmaylanhcom/public_html
+      ops_dir=/home/lps_chonmaylanhcom/release-ops/v1.33.19
+      release_sha=$(git -C "$app_root" rev-parse --verify 'refs/tags/v1.33.19^{commit}')
+      test "$(id -un)" != root
+      test "$(id -un)" = "$(stat -c %U "$app_root")"
+      bash "$ops_dir/deploy.sh" --app-dir "$app_root" --tag v1.33.19 --sha "$release_sha" \
+        --db-backup "$ops_dir/database.sql.gz" --storage-backup "$ops_dir/storage.tar.gz" \
+        --proof "$ops_dir/verified-release.json" --already-in-maintenance --check
+    )
+
+    (
+      set -euo pipefail
+      app_root=/home/lps_chonmaylanhcom/public_html
+      ops_dir=/home/lps_chonmaylanhcom/release-ops/v1.33.19
+      release_sha=$(git -C "$app_root" rev-parse --verify 'refs/tags/v1.33.19^{commit}')
+      test "$(id -un)" != root
+      test "$(id -un)" = "$(stat -c %U "$app_root")"
+      bash "$ops_dir/deploy.sh" --app-dir "$app_root" --tag v1.33.19 --sha "$release_sha" \
+        --db-backup "$ops_dir/database.sql.gz" --storage-backup "$ops_dir/storage.tar.gz" \
+        --proof "$ops_dir/verified-release.json" --already-in-maintenance --apply
+    )
+
+Script giữ maintenance sau khi checkout đúng SHA, cài Composer, kiểm tra platform, chạy migration và đối chiếu fingerprint. Bản sửa Import/Export này không thêm migration. Đọc REPORT được in ra; business-before.json và business-after.json phải khớp. Nếu script FAIL, giữ worker dừng và xử lý theo phần rollback bên dưới.
+
+### 4. Kiểm tra Catalog đích và mở site
+
+Trước khi nhập gói Product Transfer từ Local, kiểm tra read-only rằng Live có nguồn Catalog đáng tin với hai SHA-256: 2da64ed406baf189cef7ef6f33a3e4595b8b9ab805846bcaf24666c141de5e25 và d92a5d41fef7df3f22dce75181e7d97e36b7da630d6cd4bebdaf860394bed2d1. Brand/Category slug và normalized model/SKU cũng phải khớp. Transfer sẽ chặn 22 Product linked nếu nguồn đích thiếu hoặc xung đột. ID nguồn 203/204 trong báo cáo chỉ thuộc Local. Không chạy catalog:verify-source-identity --apply trên Live; lệnh apply chỉ hỗ trợ Local loopback MySQL.
+
+Lệnh sau chỉ đọc CatalogSource trên Live và in số nguồn cùng Brand/Category slug. Mỗi hash phải phân giải đúng một nguồn với phạm vi phù hợp; khi kết quả là 0 hoặc lớn hơn 1, dừng nhập gói linked. Không dùng ID in ra làm khóa Transfer.
+
+    (
+      set -euo pipefail
+      cd /home/lps_chonmaylanhcom/public_html
+      php <<'PHP'
+    <?php
+    require 'vendor/autoload.php';
+    $app = require 'bootstrap/app.php';
+    $app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
+    $hashes = [
+      '2da64ed406baf189cef7ef6f33a3e4595b8b9ab805846bcaf24666c141de5e25',
+      'd92a5d41fef7df3f22dce75181e7d97e36b7da630d6cd4bebdaf860394bed2d1',
+    ];
+    foreach ($hashes as $hash) {
+      $sources = App\Models\CatalogSource::query()
+        ->where('source_sha256', $hash)
+        ->with(['brand:id,slug', 'category:id,slug'])
+        ->withCount('models')->get();
+      echo json_encode([
+        'sha256_prefix' => substr($hash, 0, 12),
+        'matches' => $sources->count(),
+        'sources' => $sources->map(fn ($source) => [
+          'id' => $source->id,
+          'brand_slug' => $source->brand?->slug,
+          'category_slug' => $source->category?->slug,
+          'models' => $source->models_count,
+        ])->all(),
+      ], JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR).PHP_EOL;
+    }
+    PHP
+    )
+
+    (
+      set -euo pipefail
+      cd /home/lps_chonmaylanhcom/public_html
+      test "$(id -un)" != root
+      test "$(id -un)" = "$(stat -c %U .)"
+      git rev-parse HEAD
+      test "$(cat VERSION)" = 1.33.19
+      php artisan migrate:status --no-ansi
+      php artisan products:governance-health --json
+      php artisan ai:queue-health --json
+      test -f public/build/manifest.json
+    )
+
+Ở shell có quyền Supervisor, chạy supervisorctl status rồi khởi động lại đúng worker đã dừng qua process manager hiện có; đối chiếu SHA/heartbeat và queue default/ai_governed. Khi các kiểm tra đạt, owner chạy php artisan up. Kiểm tra /up, /admin/products, một Product detail và log mới. Trên staging, chọn Product, Export Product Transfer rồi preview/import sang DB riêng; đối chiếu technical_capacity_btu, marketing_capacity_btu và specs_json sau lưu. Không nhập thử Product thật trên Live để kiểm tra deploy.
+
+Các mục ghi v1.33.18 bên dưới là hướng dẫn của bản phát hành cũ. Với v1.33.19, dùng bốn bước phía trên và mẫu proof/rollback tương ứng bên dưới.
+
+## Giữ phiên SSH khi chạy lệnh
+
+Chạy `bash deploy.sh ...` để script dùng một shell con. Tránh `source deploy.sh`, `. deploy.sh` hoặc `exec bash deploy.sh`. Các cách này có thể thực thi `exit` trong shell đăng nhập hoặc thay thế shell SSH.
+
+Các khối nhiều lệnh có `set -e` dưới đây được đặt trong cặp `(` và `)`. Sao chép cả khối, gồm hai dấu ngoặc. Khi lệnh kiểm tra thất bại, shell con dừng và hiển thị lỗi, phiên SSH vẫn còn. Biến và thư mục hiện hành của shell con chỉ có hiệu lực trong khối đó. Từng khối sau khai báo lại các biến cần dùng.
+
+Nếu trước đây đã dán `set -euo pipefail` trực tiếp vào shell SSH, mở phiên SSH mới hoặc chạy `set +e; set +u; set +o pipefail` trong shell đó. Script triển khai vẫn tự bật kiểm tra lỗi trong tiến trình riêng.
+
+Khi bị ngắt, giữ lại dòng lỗi cuối và trạng thái `DEPLOYMENT_STATUS`. Nếu đang maintenance, kiểm tra report trước khi tiếp tục. Mất phiên SSH không xác nhận rằng deployment đã hoàn tất.
+
 ## Nâng cấp Import/Export: quy trình live có kiểm chứng
 
 Tag nâng cấp hiện tại là `v1.33.18`, bao gồm các sửa Import/Export của `v1.33.17`. Đối chiếu commit của tag với SHA trong thông báo phát hành. Trên website đang có dữ liệu, dùng quy trình nâng cấp dưới đây. `deploy.sh` mặc định chạy `--check`. Dùng `--apply` sau khi hoàn thành bước kiểm tra và phục hồi thử bản sao lưu.
@@ -51,7 +268,7 @@ Tạo JSON bằng chứng `/private/verified-release.json` sau các kiểm tra t
   "database_restore": "PASS",
   "storage_restore": "PASS",
   "migration_upgrade": "PASS",
-  "ci": "PASS",
+  "local_validation": "PASS",
   "staging": "PASS",
   "workers_drained": true,
   "workers_stopped": true
