@@ -105,6 +105,7 @@ class ProductController extends Controller
             ->firstOrFail();
 
         $relatedProducts = $product->relatedProducts->take(4);
+        $catalogueStatements = app(\App\Services\Catalogue\CatalogueDossierPublicService::class)->rows($product);
 
         // Nếu không có related products thì lấy cùng category
         if ($relatedProducts->isEmpty()) {
@@ -205,7 +206,8 @@ class ProductController extends Controller
             'questions',
             'reviewSettings',
             'questionSettings',
-            'descriptionSettings'
+            'descriptionSettings',
+            'catalogueStatements',
         ));
     }
 }

@@ -121,7 +121,7 @@ class ProductComparisonService
 
         $schemaGrouped = $this->buildSchemaGroupedSpecs($products);
         if ($schemaGrouped !== []) {
-            return $schemaGrouped;
+            return [...$schemaGrouped, ...$this->buildDossierGroupedSpecs($products)];
         }
 
         $productSpecs = [];
@@ -195,7 +195,32 @@ class ProductComparisonService
             $grouped['Thông số khác'] = $ungroupedRows;
         }
 
-        return $grouped;
+        return [...$grouped, ...$this->buildDossierGroupedSpecs($products)];
+    }
+
+    private function buildDossierGroupedSpecs(Collection $products): array
+    {
+        $publicDossier = app(\App\Services\Catalogue\CatalogueDossierPublicService::class);
+        $rowsByKey = [];
+        foreach ($products as $index => $product) {
+            foreach ($publicDossier->rows($product) as $statement) {
+                $key = hash('sha256', implode('|', [
+                    $statement['kind'], $statement['label'], $statement['condition'] ?? '',
+                    $statement['target'] ?? '', (string) ($statement['quantity'] ?? ''),
+                ]));
+                $rowsByKey[$key]['key'] = 'dossier_' . $key;
+                $rowsByKey[$key]['label'] = $statement['label'] . ($statement['condition'] ? ' · ' . $statement['condition'] : '');
+                $rowsByKey[$key]['values'] ??= array_fill(0, $products->count(), '—');
+                $value = trim($statement['model'] . ': ' . ($statement['value'] ?: '—') . ' [' . $statement['source'] . ', tr. ' . $statement['page'] . ']');
+                $previous = $rowsByKey[$key]['values'][$index];
+                $rowsByKey[$key]['values'][$index] = $previous === '—' ? $value : $previous . "\n" . $value;
+            }
+        }
+        $rows = array_values(array_map(function (array $row): array {
+            $row['differs'] = $this->valuesDiffer($row['values']);
+            return $row;
+        }, $rowsByKey));
+        return $rows === [] ? [] : ['Thông tin catalogue đã duyệt' => $rows];
     }
 
     private function buildSchemaGroupedSpecs(Collection $products): array

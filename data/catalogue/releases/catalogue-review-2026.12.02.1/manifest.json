@@ -1,0 +1,331 @@
+{
+    "dataset_version": "catalogue-review-2026.12.02.1",
+    "schema_version": 1,
+    "profile_version": "catalogue-review-v1",
+    "state": "needs_review",
+    "scope": "All current Local dossier rows; no commercial Products",
+    "files": {
+        "dataset.json": "8d4e6d5587956c098752432dc1b15b95fce813e2851ec52f674df6843a21f94b"
+    },
+    "logical_sha256": "6b74fa75cd409ded0288775398724d1557ff01282b2ea2ba0fab1d501965b532",
+    "counts": {
+        "sources": 28,
+        "models": 3243,
+        "statements": 7500,
+        "pages": 1301
+    },
+    "by_brand": {
+        "Mitsubishi Heavy Industries": {
+            "sources": 7,
+            "models": 1252,
+            "statements": 2689,
+            "pages": 600
+        },
+        "Mitsubishi Electric": {
+            "sources": 7,
+            "models": 712,
+            "statements": 1328,
+            "pages": 366
+        },
+        "Toshiba": {
+            "sources": 1,
+            "models": 593,
+            "statements": 1581,
+            "pages": 66
+        },
+        "Panasonic": {
+            "sources": 13,
+            "models": 686,
+            "statements": 1902,
+            "pages": 269
+        }
+    },
+    "dependencies": {
+        "import": [],
+        "public_display": [],
+        "approval": "Exact source PDFs must be provisioned and hash-verified separately; no approval is granted by this package."
+    },
+    "sources": [
+        {
+            "sha256": "81ef39277fe4ea1b8c8104a0e4fd6fde18aa947034725f35e312f7aabbb3cbe1",
+            "brand": "Mitsubishi Heavy Industries",
+            "catalog_title": "KXZ EU – VRF",
+            "filename": "25KX01E KXZ_EU Catalogue 2025.pdf",
+            "market": "EU",
+            "channel": null,
+            "edition": "KXZ EU – VRF",
+            "page_count": 166
+        },
+        {
+            "sha256": "b31e639512ee075b34517710f6869acc8d02eab8bd76ef2db3bccf66f7eb5818",
+            "brand": "Mitsubishi Heavy Industries",
+            "catalog_title": "Multi – 2023",
+            "filename": "Catalog Multi 2023.pdf",
+            "market": "VN",
+            "channel": null,
+            "edition": "Multi – 2023",
+            "page_count": 82
+        },
+        {
+            "sha256": "53b99aa04dd9dcc4249cd2859efa0e8936d140a54ac4e94fade65e34f735edb0",
+            "brand": "Mitsubishi Heavy Industries",
+            "catalog_title": "PAC – một chiều",
+            "filename": "Catalogue Mitsubishi Heavy Indusitres dòng Thương mại 1 chiều lạnh 2026.pdf",
+            "market": "VN",
+            "channel": null,
+            "edition": "PAC – một chiều",
+            "page_count": 46
+        },
+        {
+            "sha256": "879b1a0865b3aa6f32d9c73f767fb25be99ae5e505824c883d7a51ef1e176d59",
+            "brand": "Mitsubishi Heavy Industries",
+            "catalog_title": "PAC – hai chiều",
+            "filename": "Catalogue Mitsubishi Heavy Indusitres dòng Thương mại 2 chiều lạnh - sưởi 2025.pdf",
+            "market": "VN",
+            "channel": null,
+            "edition": "PAC – hai chiều",
+            "page_count": 112
+        },
+        {
+            "sha256": "ff56b83b977e7cd5b2e92090480d4617a62d276758b2dbefe38ceed1716df732",
+            "brand": "Mitsubishi Heavy Industries",
+            "catalog_title": "Điều hòa dân dụng",
+            "filename": "Catalogue Mitsubishi Heavy Indusitres dòng dân dụng 2026.pdf",
+            "market": "VN",
+            "channel": null,
+            "edition": "Điều hòa dân dụng",
+            "page_count": 36
+        },
+        {
+            "sha256": "e0ebc1c15474389d7264e0779065b3a70061d8ade26fee999a5e791d89856efd",
+            "brand": "Mitsubishi Heavy Industries",
+            "catalog_title": "Multi – 2026",
+            "filename": "Catalogue Mitsubishi Heavy Indusitres dòng Đa kết nối - Multi 2026.pdf",
+            "market": "VN",
+            "channel": null,
+            "edition": "Multi – 2026",
+            "page_count": 114
+        },
+        {
+            "sha256": "98707be0e876a8ce315ffd1a45b7e808d03e9e475d384e720bbfc1abc7c86dbc",
+            "brand": "Mitsubishi Heavy Industries",
+            "catalog_title": "PAC – một chiều 2023",
+            "filename": "PAC 1 chieu 20231.pdf",
+            "market": "VN",
+            "channel": null,
+            "edition": "PAC – một chiều 2023",
+            "page_count": 44
+        },
+        {
+            "sha256": "4d588a1d20c0baffbd45a38cfe71cc487c66196f2cfd731472ca729d8d762940",
+            "brand": "Mitsubishi Electric",
+            "catalog_title": "Bơm nhiệt nước nóng 2022",
+            "filename": "catalogue-hwhp-2022-8ad0e2c8-51b9-4fcd-a446-f325b10f6ba3.pdf",
+            "market": "VN",
+            "channel": null,
+            "edition": "Bơm nhiệt nước nóng 2022",
+            "page_count": 20
+        },
+        {
+            "sha256": "c64fd46dacccdea341407ede6a7eefd53369624d263c2744402ac3d38e4af758",
+            "brand": "Mitsubishi Electric",
+            "catalog_title": "Bơm nhiệt nước nóng 2023",
+            "filename": "catalogue-hwhp-2023-60fbbbc5-9121-4ab6-afbc-faab7eab8750.pdf",
+            "market": "VN",
+            "channel": null,
+            "edition": "Bơm nhiệt nước nóng 2023",
+            "page_count": 28
+        },
+        {
+            "sha256": "002c905c3083351c24f7cc92d6d9b3c0406ba9cea8cba19b66fbc0fcb6750568",
+            "brand": "Mitsubishi Electric",
+            "catalog_title": "Điều hòa treo tường",
+            "filename": "catalogue-may-lanh-1164ea02-7620-4c20-9400-f64a74a24082.pdf",
+            "market": "VN",
+            "channel": null,
+            "edition": "Điều hòa treo tường",
+            "page_count": 10
+        },
+        {
+            "sha256": "a6d49d1131a9a709973aa9f557c7bf78a3bb71fc05a572a60040b30e97eba61a",
+            "brand": "Mitsubishi Electric",
+            "catalog_title": "Mr. Slim Inverter",
+            "filename": "mevnmr-slim-edited-by-gp-332022-fda8caa3-179b-4e4f-8f60-f2be739303d8.pdf",
+            "market": "VN",
+            "channel": null,
+            "edition": "Mr. Slim Inverter",
+            "page_count": 14
+        },
+        {
+            "sha256": "bd2d3a82a36a3093a30178a432cc5a62280cba27028a9cdb2ac80f5880f5e71f",
+            "brand": "Mitsubishi Electric",
+            "catalog_title": "CITY MULTI",
+            "filename": "mitsucatalougefinal2024dung-luong-thap-1-bea1e1af-9f98-4901-ba64-1ffa6d481f3b.pdf",
+            "market": "VN",
+            "channel": null,
+            "edition": "CITY MULTI",
+            "page_count": 214
+        },
+        {
+            "sha256": "27e6aaca3b106cee00237b77ea851ff209e2570314701a4f89330035f9f512a5",
+            "brand": "Mitsubishi Electric",
+            "catalog_title": "Mr. Slim R32",
+            "filename": "mrslim32-edited-by-gp-08032022-6e37b4be-e8d7-4b93-94c2-21a9fc69bdbc.pdf",
+            "market": "VN",
+            "channel": null,
+            "edition": "Mr. Slim R32",
+            "page_count": 12
+        },
+        {
+            "sha256": "2638ab6d1fe4dddae8af9534a9eac96a7cf9a2fb607059b1011e7d2a99fa88ce",
+            "brand": "Mitsubishi Electric",
+            "catalog_title": "Residential Multi Split MXY / MXZ",
+            "filename": "r32mxy20240925-a8e8eeac-463c-46b4-84c5-b615e1ae5518.pdf",
+            "market": "Chưa xác định",
+            "channel": null,
+            "edition": "Residential Multi Split MXY / MXZ",
+            "page_count": 68
+        },
+        {
+            "sha256": "5e73a766b10946bfa3e21b6c4d9e2ab3353bac4c4e9c066f6c200c310efb72b3",
+            "brand": "Toshiba",
+            "catalog_title": "SMMS-u",
+            "filename": "smms-u-en.pdf",
+            "market": "Chưa xác định",
+            "channel": null,
+            "edition": "SMMS-u",
+            "page_count": 66
+        },
+        {
+            "sha256": "aafc935100a4031e6040498e0dc6a35f5554948107af06f5b9ffc3a4d83d73f4",
+            "brand": "Panasonic",
+            "catalog_title": "ziaino",
+            "filename": "Ziaino_Catalog_VN_VI.pdf",
+            "market": "VN",
+            "channel": null,
+            "edition": "ziaino",
+            "page_count": 8
+        },
+        {
+            "sha256": "f760bc051ca9b4213281aa3db27372bb5501dfb2858fbe548829fd591cf7287f",
+            "brand": "Panasonic",
+            "catalog_title": "RAC MM/Dự án",
+            "filename": "RAC_Catalogue_2026-MM_(VI).pdf",
+            "market": "VN",
+            "channel": null,
+            "edition": "RAC MM/Dự án",
+            "page_count": 18
+        },
+        {
+            "sha256": "1376c50b4a28cd9f2fc57ae1e050cf39c246aec607d71364a4b68c96e4a97d3e",
+            "brand": "Panasonic",
+            "catalog_title": "RAC WS/ACS/KKE",
+            "filename": "RAC_Catalogue_2026-ACS_(VI).pdf",
+            "market": "VN",
+            "channel": null,
+            "edition": "RAC WS/ACS/KKE",
+            "page_count": 18
+        },
+        {
+            "sha256": "908a556e42ce5ba0040229aac74f80dafc88a74106e05f02526b3529273e68a4",
+            "brand": "Panasonic",
+            "catalog_title": "AC Cloud Solution",
+            "filename": "Panasonic_AC_Cloud_Solution_Catalog.pdf",
+            "market": "Chưa xác định",
+            "channel": null,
+            "edition": "AC Cloud Solution",
+            "page_count": 6
+        },
+        {
+            "sha256": "392b2a04b6848ee70d706071dd550a9d076329dba63b28343a926068e761839c",
+            "brand": "Panasonic",
+            "catalog_title": "FSV",
+            "filename": "FSV 2026 20260922.pdf",
+            "market": "VN",
+            "channel": null,
+            "edition": "FSV",
+            "page_count": 53
+        },
+        {
+            "sha256": "72e84c5ac5b84282ad2ff11689b4bbeef67eb3d7a5b2e7da3fc4647e1ed30871",
+            "brand": "Panasonic",
+            "catalog_title": "Multi-Split hai chiều",
+            "filename": "Heat_Pump_Multi-Split_Inv_2021-22_Catalog_VN_VI.pdf",
+            "market": "VN",
+            "channel": null,
+            "edition": "Multi-Split hai chiều",
+            "page_count": 20
+        },
+        {
+            "sha256": "1275a9c3af66cb718086e316a0bddd82fc983b96a90f2f4c44fa0e1ce16c0ed8",
+            "brand": "Panasonic",
+            "catalog_title": "Multi-Split một chiều",
+            "filename": "Cooling_Only_Multi-Split_R32_Inv_2023-24_Catalog_VN_VI.pdf",
+            "market": "VN",
+            "channel": null,
+            "edition": "Multi-Split một chiều",
+            "page_count": 9
+        },
+        {
+            "sha256": "1db2e62d30ee658094b9f4f26b9a3f2033299f316596f622297b9df02b35a27c",
+            "brand": "Panasonic",
+            "catalog_title": "Air Purifier Collection",
+            "filename": "Air Purifier Collection_Catalog_VN_VI.pdf",
+            "market": "VN",
+            "channel": null,
+            "edition": "Air Purifier Collection",
+            "page_count": 12
+        },
+        {
+            "sha256": "1cf90bd57fd0ab168412ddb5336559c54974a37533b1c7826405aeeb8c62565b",
+            "brand": "Panasonic",
+            "catalog_title": "Air-e",
+            "filename": "Air-e_Catalog_VN_VI.pdf",
+            "market": "VN",
+            "channel": null,
+            "edition": "Air-e",
+            "page_count": 2
+        },
+        {
+            "sha256": "249515026d82ebf107ada9c114c7c2416cf5e9dc079543ea61d7ffc7b408e984",
+            "brand": "Panasonic",
+            "catalog_title": "FS thương mại",
+            "filename": "Catalogue FS 2026_Final.pdf",
+            "market": "VN",
+            "channel": null,
+            "edition": "FS thương mại",
+            "page_count": 26
+        },
+        {
+            "sha256": "b92d0c5b7d16ace34abbe699fa0aed38ff321c35eba996cd9fb1bfcb28c200c4",
+            "brand": "Panasonic",
+            "catalog_title": "Chiller hấp thụ",
+            "filename": "ABS_Full_Line-up_Catalog_2024_VN.pdf",
+            "market": "VN",
+            "channel": null,
+            "edition": "Chiller hấp thụ",
+            "page_count": 20
+        },
+        {
+            "sha256": "a0ce81dcab139e74f2f78ec0f5385aff440498387eee4a20415555bdaa1d757c",
+            "brand": "Panasonic",
+            "catalog_title": "DX-AHU",
+            "filename": "AHU_VN_29.07.2025 (low res).pdf",
+            "market": "VN",
+            "channel": null,
+            "edition": "DX-AHU",
+            "page_count": 24
+        },
+        {
+            "sha256": "c812e9fd340d7fa7f08367e8fa58bdf2a989c3b59864fd06274b9438ce31cea5",
+            "brand": "Panasonic",
+            "catalog_title": "Chưa đối chiếu ấn bản",
+            "filename": "panasonic-vi.pdf",
+            "market": "Chưa xác định",
+            "channel": null,
+            "edition": null,
+            "page_count": 53
+        }
+    ],
+    "coverage": "PARTIAL: reference facts and unresolved candidates; not a complete extraction of every PDF table."
+}

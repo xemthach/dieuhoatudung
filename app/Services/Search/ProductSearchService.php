@@ -281,6 +281,34 @@ class ProductSearchService
             ];
         }
 
+        $catalogueLookup = mb_strtolower((string) preg_replace('/[^\pL\pN]+/u', '', $q));
+        if (mb_strlen($catalogueLookup) >= self::MIN_QUERY_LENGTH && \Illuminate\Support\Facades\Schema::hasTable('catalog_dossier_models')) {
+            $catalogueModels = \App\Models\CatalogDossierModel::query()
+                ->where('review_state', 'approved')
+                ->where('lookup_key', 'like', '%' . addcslashes($catalogueLookup, '%_\\') . '%')
+                ->whereHas('approvedStatements')
+                ->whereHas('product', fn ($query) => $query->where('is_active', true))
+                ->with(['product.brand', 'product.category'])
+                ->limit(100)
+                ->get();
+            foreach ($catalogueModels as $catalogueModel) {
+                $product = $catalogueModel->product;
+                if (! $product) continue;
+                $score = $catalogueModel->lookup_key === $catalogueLookup ? 95 : (str_starts_with($catalogueModel->lookup_key, $catalogueLookup) ? 80 : 65);
+                $existingIndex = collect($scored)->search(fn (array $item) => $item['id'] === $product->id);
+                $item = [
+                    'id' => $product->id, 'name' => $product->name, 'model' => $product->model_code,
+                    'sku' => $product->sku, 'brand' => $product->brand?->name ?? '',
+                    'btu' => $product->technical_capacity_btu, 'category' => $product->category?->name ?? '',
+                    'image' => $product->main_image_url, 'url' => route('product.show', $product->slug),
+                    'price' => $product->sale_price ?? $product->regular_price, 'score' => $score,
+                    'catalogue_model' => $catalogueModel->model_raw,
+                ];
+                if ($existingIndex === false) $scored[] = $item;
+                elseif ($scored[$existingIndex]['score'] < $score) $scored[$existingIndex] = $item;
+            }
+        }
+
         // Sort by score desc, then sort_order
         usort($scored, function ($a, $b) {
             return $b['score'] <=> $a['score'];

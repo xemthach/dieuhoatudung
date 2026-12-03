@@ -2,6 +2,17 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.33.21] - 2026-12-03
+
+Bản code và dataset review. Chưa chứng nhận đã trích toàn bộ mọi bảng PDF hoặc toàn bộ dữ liệu đủ điều kiện công bố; chi tiết độ phủ trong `docs/audits/catalogue-pdf-coverage.md`.
+
+- Thêm kho hồ sơ nguồn, model, thông số, quan hệ, tính năng, chỉ mục trang và lịch sử duyệt riêng trong module Sản phẩm.
+- Thêm trang `/admin/catalogue-dossier`, preview/import/export CSV/XLSX/JSON và kiểm tra checksum; liên kết Product và duyệt thông tin yêu cầu quyền riêng.
+- Hiển thị thông tin đã duyệt trên chi tiết, tra cứu và so sánh sản phẩm; giữ các phát biểu từ nhiều nguồn song song.
+- Thêm migration bảng/quyền/receipt catalogue. Đã backup và restore MySQL Local, migrate và đối chiếu nguyên vẹn dữ liệu Product/Catalog/SiteSetting; sửa 503 do bảng dossier chưa có.
+- Thêm gói review `catalogue-review-2026.12.02.1` từ MySQL Local, manifest theo hãng/checksum/fingerprint và lệnh `catalogue:dataset check|dry-run|apply|verify`. Đã kiểm chứng trên MySQL sạch và bản restore legacy, nhập lại không nhân bản.
+- Deploy tự chạy check/dry-run/apply/verify dataset sau kiểm tra schema; đối soát dữ liệu nghiệp vụ lần nữa sau apply. Không suy diễn số ứng viên model thành số SKU. Chứng cứ QA/clone được ghi riêng trong báo cáo.
+
 ## [1.33.20] - 2026-12-02
 
 ### Fixed

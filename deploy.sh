@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Upgrade an existing installation. Run --check first; never installs or seeds data.
+# Upgrade an existing installation. Run --check first; applies the versioned review dataset.
 if [[ "${BASH_SOURCE[0]}" != "$0" ]]; then
     printf 'Run this script with bash deploy.sh ... instead of source or dot.\n' >&2
     return 2
@@ -170,6 +170,14 @@ php artisan route:cache
 php artisan view:cache
 fingerprint > "$report_dir/business-after.json"
 cmp -- "$report_dir/business-before.json" "$report_dir/business-after.json"
+# Catalogue dataset owns only dossier tables. Keep the schema parity checkpoint above.
+dataset_dir=data/catalogue/releases/catalogue-review-2026.12.02.1
+php artisan catalogue:dataset check "$dataset_dir" > "$report_dir/catalogue-check.json"
+php artisan catalogue:dataset dry-run "$dataset_dir" > "$report_dir/catalogue-preview.json"
+php artisan catalogue:dataset apply "$dataset_dir" > "$report_dir/catalogue-apply.json"
+php artisan catalogue:dataset verify "$dataset_dir" > "$report_dir/catalogue-verify.json"
+fingerprint > "$report_dir/business-after-dataset.json"
+cmp -- "$report_dir/business-before.json" "$report_dir/business-after-dataset.json"
 php artisan products:governance-health --json > "$report_dir/product-governance-health.json"
 php artisan ai:queue-health --json > "$report_dir/ai-queue-health.json"
 php artisan about --no-ansi > "$report_dir/about.txt"

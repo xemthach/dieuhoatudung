@@ -32,7 +32,7 @@ class SearchController extends Controller
 
         // Strip internal fields for API response
         $data = array_map(function ($item) {
-            return [
+            $result = [
                 'id'       => $item['id'],
                 'name'     => $item['name'],
                 'model'    => $item['model'] ?? '',
@@ -42,6 +42,8 @@ class SearchController extends Controller
                 'image'    => $item['image'],
                 'url'      => $item['url'],
             ];
+            if (isset($item['catalogue_model'])) $result['catalogue_model'] = $item['catalogue_model'];
+            return $result;
         }, $results);
 
         return response()->json(['data' => $data]);

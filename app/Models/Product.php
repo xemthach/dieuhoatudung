@@ -132,6 +132,11 @@ class Product extends Model
         return $this->belongsTo(CatalogModel::class);
     }
 
+    public function dossierModels(): HasMany
+    {
+        return $this->hasMany(CatalogDossierModel::class);
+    }
+
     public function tags(): MorphToMany
     {
         return $this->morphToMany(Tag::class, 'taggable');

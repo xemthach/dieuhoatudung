@@ -290,6 +290,28 @@
                         @endforeach
                     </table>
                 </div>
+                @if(count($catalogueStatements))
+                    <section class="mt-8" aria-labelledby="catalogue-evidence-heading">
+                        <h3 id="catalogue-evidence-heading" class="text-lg font-semibold text-surface-900">Thông tin theo catalogue đã duyệt</h3>
+                        <div class="mt-3 overflow-x-auto rounded-xl border border-surface-200">
+                            <table class="w-full min-w-[640px] text-sm">
+                                <thead class="bg-surface-50 text-left text-surface-600">
+                                    <tr><th class="px-4 py-3">Model / vai trò</th><th class="px-4 py-3">Thông tin</th><th class="px-4 py-3">Giá trị / cấu hình</th><th class="px-4 py-3">Nguồn</th></tr>
+                                </thead>
+                                <tbody class="divide-y divide-surface-100">
+                                    @foreach($catalogueStatements as $statement)
+                                        <tr>
+                                            <td class="px-4 py-3"><div class="font-medium">{{ $statement['model'] }}</div><div class="text-xs text-surface-500">{{ $statement['role'] }}</div></td>
+                                            <th scope="row" class="px-4 py-3 text-left font-medium">{{ $statement['label'] }}</th>
+                                            <td class="px-4 py-3">{{ $statement['value'] ?: '—' }}@if($statement['condition'])<div class="mt-1 text-xs text-surface-500">{{ $statement['condition'] }}</div>@endif</td>
+                                            <td class="px-4 py-3 text-xs text-surface-500">{{ $statement['source'] }} · tr. {{ $statement['page'] }}</td>
+                                        </tr>
+                                    @endforeach
+                                </tbody>
+                            </table>
+                        </div>
+                    </section>
+                @endif
             </div>
 
             {{-- Tab: Bảo hành --}}

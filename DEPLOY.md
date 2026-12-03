@@ -1,5 +1,23 @@
 # Triển khai Điều Hòa Tủ Đứng
 
+## Cập nhật v1.33.21 — code và dataset catalogue review
+
+**Dùng hướng dẫn mới [docs/deploy-v1.33.21.md](docs/deploy-v1.33.21.md).** Nó thay thế các khối chọn tag v1.33.20 bên dưới cho lần nâng cấp này. Dataset đã nằm cùng code; `deploy.sh` tự nạp DB sau migration và kiểm tra dữ liệu nghiệp vụ, không chỉ checkout file. Waiver v1.33.20 không áp dụng cho bản này. Chưa có thao tác triển khai Live bởi agent.
+
+## Catalogue dossier: migration và vận hành
+
+Gói dữ liệu review theo prompt v2 và các lệnh check/dry-run/apply/verify được ghi tại [runbook dataset](docs/catalogue-dataset-release.md). Gói nằm trong `data/catalogue/releases/catalogue-review-2026.12.02.1/`; phải phát hành cùng code và migration. Nó chứa hồ sơ chờ duyệt, chưa phải danh mục sản phẩm đã công bố.
+
+Catalogue dossier là kho bằng chứng riêng, không phải Product import. Migration `2026_12_02_000001_create_catalog_dossier_tables` chỉ tạo bảng mới. Trước khi chạy trên Live, sao lưu database và storage theo quy trình bên dưới, thử restore bản sao, rồi mới chạy `php artisan migrate --force`. Migration không nạp catalogue mẫu, không tạo/sửa Product. Không dùng `migrate:fresh`, `migrate:refresh` hoặc seed dữ liệu catalogue trên Live.
+
+Sau migration, trang `/admin/catalogue-dossier` cho phép tải CSV/XLSX/JSON, xem preview checksum/schema/tham chiếu/xung đột rồi nhập nguyên lô. Mỗi lần import chỉ thêm bản ghi chưa có; xung đột sẽ dừng cả lô. Import không chuyển liên kết Product nội bộ hoặc quyết định duyệt giữa môi trường. Dữ liệu nhập mới luôn ở `needs_review`.
+
+Chỉ SuperAdmin hoặc tài khoản được cấp riêng các quyền `catalogue_dossier.view`, `.import`, `.export`, `.review` mới vào được trang/tác vụ tương ứng. Muốn công bố một fact: đặt đúng PDF ở đường dẫn nguồn private, xác minh SHA-256 bằng manifest, chọn Product đích thủ công, lưu lý do review, duyệt liên kết và duyệt từng statement. Thiếu PDF hoặc hash không khớp thì giữ `needs_review`; không đổi trạng thái để vượt qua kiểm tra.
+
+CSV, XLSX và JSON dùng `schema_version=1`, manifest `content_sha256` trên các bản ghi canonical và checksum tệp được lưu trong receipt import. Có thể kiểm tra tệp không ghi DB bằng `php artisan catalogue:dossier-validate /path/to/file` ở Local/Testing. `catalogue:dossier-ingest` và `catalogue:dossier-export` cũng chỉ chạy ở Local/Testing; không chạy các lệnh này trên Live.
+
+Migration rollback cố ý từ chối xóa bảng dossier nếu bất kỳ bảng nào có dữ liệu. Nếu cần gỡ tính năng sau khi đã nhập, giữ dữ liệu và dùng migration forward/di chuyển đã được kiểm chứng; không drop bảng bằng tay.
+
 ## Nâng cấp Live lên v1.33.20 — R2 / Media / CDN
 
 v1.33.20 bao gồm v1.33.19 và bản sửa R2. Có migration 2026_11_30_000001_add_r2_sync_operation_diagnostics. Người dùng đã chấp nhận phát hành khi chưa thử PUT/GET/DELETE/CDN trên bucket R2 riêng. Điều này được ghi bằng WAIVED_BY_OPERATOR trong proof; không điền PASS cho phép kiểm tra chưa chạy. Agent chỉ push GitHub và viết hướng dẫn, không đổi dữ liệu hoặc cấu hình Live.

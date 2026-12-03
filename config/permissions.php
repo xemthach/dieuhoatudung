@@ -12,6 +12,9 @@
  */
 
 return [
+    'catalogue_dossier' => ['label' => 'Hồ sơ catalogue', 'icon' => 'heroicon-o-book-open', 'permissions' => [
+        'view' => 'Xem hồ sơ', 'import' => 'Nhập hồ sơ', 'export' => 'Xuất hồ sơ', 'review' => 'Duyệt bằng chứng',
+    ]],
     'dealer' => ['label'=>'Đại lý','icon'=>'heroicon-o-building-storefront','permissions'=>[
         'view'=>'Xem đại lý','create'=>'Thêm đại lý','edit'=>'Sửa đại lý','delete'=>'Xóa đại lý',
     ]],
