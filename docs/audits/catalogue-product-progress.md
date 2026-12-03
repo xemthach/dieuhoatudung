@@ -1,5 +1,7 @@
 # Catalogue dossier — tiến độ kiểm chứng 02-12-2026
 
+**Cập nhật 03-12-2026:** trạng thái phát hành, push và clone remote mới nhất ở [catalogue-release-v1.33.21.md](catalogue-release-v1.33.21.md). Các mục chưa push/chưa clone dưới đây là lịch sử vòng trước.
+
 ## Cập nhật v2 — thay thế blocker backup/503 cũ bên dưới
 
 - Backup MySQL: `storage/app/private/catalogue-backups/local-before-v2-20261202.sql`, 387.723.378 bytes; SHA-256 `d6abe3ed0f700334098db13ed11e13f3c45e966e0d2994026dd6d9e6d83e78a5`. Restore thử thành công vào DB riêng `codex_catalogue_restore_20261202`.
