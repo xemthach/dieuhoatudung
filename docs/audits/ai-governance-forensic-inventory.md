@@ -48,4 +48,3 @@ Các bằng chứng sửa chính nằm ở `app/Services/AI/SingleOperatorContro
 - Disposable MySQL integration passed 79 tests and 328 assertions. The initial failure exposed output field ordering in MySQL JSON. Idempotency now hashes the sorted field set, and a dedicated regression covers key reordering.
 
 The full AI certification gate remains PARTIAL because the actual worker heartbeat is OFFLINE on Local, the active provider was not called, and Dealer/Marketing end-to-end coverage is incomplete.
-
