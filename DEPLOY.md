@@ -1,5 +1,9 @@
 # Triển khai Điều Hòa Tủ Đứng
 
+## Nâng cấp v1.33.24 — Blog AI và catalogue UI
+
+Chạy theo [docs/deploy-v1.33.24.md](docs/deploy-v1.33.24.md). Bản này sửa pagination catalogue, kiểm soát Blog AI và quyền ở shared AI form. Không có migration mới so v1.33.23. Bản build mới phải được tải theo Vite manifest để nhận style đúng. Preview video campaign còn finding riêng, xem docs/audits/ui-css-responsive-audit.md. Agent chưa triển khai Live.
+
 ## Nâng cấp v1.33.23 — AI Governance
 
 Hướng dẫn chi tiết tại [docs/deploy-v1.33.23.md](docs/deploy-v1.33.23.md). Bản sửa AI này không có migration hoặc quyền mới. Audit toàn bộ vẫn PARTIAL, xem docs/audits/ai-implementation-regression.md. Operator phải xác minh staging/worker/provider phù hợp trước khi áp dụng Live.

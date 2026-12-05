@@ -2,6 +2,14 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.33.24] - 2026-12-06 — Blog AI và catalogue pagination
+
+- Catalogue dùng pagination Filament, sửa icon phân trang phóng to do utility của Livewire vendor view thiếu trong theme Admin. Kiểm chứng 375/768/1024/1440/1920 px và chuyển trang.
+- Blog AI quality sử dụng AiGuardPolicy. Blocked technical claims tiếp tục chặn pipeline. Job terminal Cancelled/Blocked/Failed không được thực thi lại khi queue phát lại.
+- Blog worker tái kiểm tra quyền actor trước provider. Shared AI form enforce create/edit theo resource và chỉ nhận các field đã công bố.
+- PHPUnit 829 passed/1 skipped, MySQL 31 passed, browser AI 3 passed và 50 route/viewport smoke PASS. Preview video campaign còn lỗi riêng; cross-browser và Live chưa kiểm chứng. Audit toàn hệ thống tiếp tục PARTIAL.
+- Hướng dẫn cập nhật docs/deploy-v1.33.24.md. Không có migration mới so v1.33.23.
+
 ## [1.33.23] - 2026-12-05 — AI Governance remediation
 
 - Bổ sung phân loại blocker, inspector điều kiện tạo Product AI, policy rollout fail-closed và snapshot policy rõ nguồn.
