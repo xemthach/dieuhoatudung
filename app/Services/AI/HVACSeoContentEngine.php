@@ -82,19 +82,23 @@ class HVACSeoContentEngine
                 $output['model'] = $result['model'] ?? null;
                 $output['tokens_used'] = $result['tokens_used'] ?? 0;
                 $output['latency_ms'] = $result['latency_ms'] ?? 0;
+                $policy = app(AiGuardPolicy::class);
+                $diagnostics = [];
+                $warnings = [];
+                foreach ($output['warnings'] as $warning) {
+                    $decision = $policy->evaluate((string) $warning);
+                    $diagnostics[] = $decision + ['issue' => $warning];
+                    if ($decision['effect'] === AiGuardPolicy::BLOCK) {
+                        $output['blocked_claims'][] = $warning;
+                    } elseif ($decision['effect'] === AiGuardPolicy::WARN) {
+                        $warnings[] = $warning;
+                    }
+                }
+                $output['warnings'] = $warnings;
+                $output['guard_diagnostics'] = $diagnostics;
 
                 if ($output['blocked_claims'] !== []) {
-                    // Only throw for critical safety issues (code leaks, XSS, mojibake)
-                    $hasCritical = $this->hasCriticalBlock($output['blocked_claims']);
-                    if ($hasCritical) {
-                        throw new RuntimeException('AI output bi chan fact-check: '.implode(', ', $output['blocked_claims']));
-                    }
-                    // Non-critical: convert blocked_claims to warnings and continue
-                    $output['warnings'] = IssueList::normalize(
-                        $output['warnings'],
-                        array_map(fn ($c) => 'rewritten_blocked_claim:'.$c, $output['blocked_claims'])
-                    );
-                    $output['blocked_claims'] = [];
+                    throw new RuntimeException('AI output bi chan fact-check: '.implode(', ', array_unique($output['blocked_claims'])));
                 }
 
                 return $output;
@@ -177,9 +181,6 @@ class HVACSeoContentEngine
 
         $faq = $this->normalizeFaq(Arr::get($json, 'faq', []));
         $qualityIssues = $this->validateContentQuality($content, $faq);
-        if ($qualityIssues !== []) {
-            throw new RuntimeException('AI output chưa đạt chuẩn: '.implode('; ', $qualityIssues));
-        }
 
         $seoTitle = trim((string) Arr::get($json, 'seo_title', '')) ?: Str::limit($title, 65, '');
         $metaDescription = trim((string) Arr::get($json, 'meta_description', '')) ?: Str::limit($excerpt, 160, '');
@@ -199,7 +200,7 @@ class HVACSeoContentEngine
             'faq' => $faq,
             'internal_links' => $this->normalizeLinks(Arr::get($json, 'internal_links', []), $input),
             'used_facts' => $guardFields['used_facts'],
-            'warnings' => $guardFields['warnings'],
+            'warnings' => IssueList::normalize($guardFields['warnings'], $qualityIssues),
             'blocked_claims' => $guardFields['blocked_claims'],
         ];
 
@@ -361,29 +362,29 @@ PROMPT;
         $asciiContent = Str::ascii(Str::lower($content));
 
         if ($wordCount < 1000) {
-            $issues[] = "content quá ngắn ({$wordCount}/1000 từ)";
+            $issues[] = "content_too_short:{$wordCount}/1000";
         }
 
         if (substr_count(Str::lower($content), '<h2') < 3) {
-            $issues[] = 'thiếu cấu trúc H2 rõ ràng';
+            $issues[] = 'missing_h2_h3';
         }
 
         if (! str_contains(Str::lower($content), '<h3')) {
-            $issues[] = 'thiếu H3';
+            $issues[] = 'missing_h2_h3';
         }
 
         foreach (['khi nao nen dung', 'sai lam thuong gap', 'goi y giai phap thuc te'] as $requiredSection) {
             if (! str_contains($asciiContent, $requiredSection)) {
-                $issues[] = "thiếu section {$requiredSection}";
+                $issues[] = "editorial_section_missing:{$requiredSection}";
             }
         }
 
         if (str_starts_with($asciiText, 'dieu hoa la mot trong nhung')) {
-            $issues[] = 'mở bài dùng mẫu câu bị cấm';
+            $issues[] = 'editorial_opening_needs_rewrite';
         }
 
         if (count($faq) < 3) {
-            $issues[] = 'FAQ phải có ít nhất 3 câu hỏi';
+            $issues[] = 'missing_faq';
         }
 
         return $issues;
@@ -515,26 +516,4 @@ PROMPT;
             ->all();
     }
 
-    /**
-     * Check if blocked claims contain critical safety issues that must hard-block.
-     */
-    private function hasCriticalBlock(array $blockedClaims): bool
-    {
-        $criticalPrefixes = [
-            'code_leak:', 'unsafe_html:', 'broken_utf8', 'mojibake_detected',
-            'content_safety:code_leak', 'content_safety:unsafe_html',
-            'content_safety:broken_utf8', 'content_safety:mojibake',
-            'internal_language_detected:namespace', 'internal_language_detected:method_signature',
-        ];
-
-        foreach ($blockedClaims as $claim) {
-            foreach ($criticalPrefixes as $prefix) {
-                if (str_starts_with($claim, $prefix) || $claim === $prefix) {
-                    return true;
-                }
-            }
-        }
-
-        return false;
-    }
 }

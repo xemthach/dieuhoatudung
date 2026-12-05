@@ -171,6 +171,21 @@ class AiContentWorkflowConsolidationTest extends TestCase
         app(PostAiWorkflowService::class)->createForPost($post, ['title' => $post->title], $user);
     }
 
+    public function test_worker_rechecks_generation_permission_before_provider_call(): void
+    {
+        Bus::fake();
+        $actor = $this->actor(['post.edit', 'ai_content_job.create']);
+        $post = Post::factory()->create();
+        $job = app(PostAiWorkflowService::class)->createForPost($post, [], $actor)['job'];
+        $actor->revokePermissionTo('ai_content_job.create');
+        $manager = \Mockery::mock(\App\Services\AI\AIManager::class);
+        $manager->shouldNotReceive('generate');
+        (new GenerateBlogDraftJob($job->id))->handle($manager, app(\App\Services\AI\HVACSeoContentEngine::class));
+        $this->assertSame(AIContentJobStatus::Blocked, $job->fresh()->status);
+        $this->assertSame('BLOCKED_PERMISSION_REVOKED', $job->fresh()->last_error_code);
+        $this->assertSame($post->content, $post->fresh()->content);
+    }
+
     private function postJob(Post $post, int $userId, AIContentJobStatus $status = AIContentJobStatus::CompletedVerified)
     {
         return \App\Models\AiContentJob::create([

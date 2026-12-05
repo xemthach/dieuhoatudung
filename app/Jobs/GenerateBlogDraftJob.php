@@ -43,8 +43,31 @@ class GenerateBlogDraftJob implements ShouldQueue
             AIContentJobStatus::CompletedVerified,
             AIContentJobStatus::CompletedWithWarnings,
             AIContentJobStatus::Reviewed,
+            AIContentJobStatus::Cancelled,
+            AIContentJobStatus::Blocked,
+            AIContentJobStatus::Failed,
         ], true)) {
             return;
+        }
+
+        if ($job->created_by) {
+            $actor = \App\Models\User::find($job->created_by);
+            $targetId = (int) data_get($job->input_payload, 'target_post_id');
+            $targetPermission = (string) data_get($job->input_payload, 'required_target_permission', 'post.edit');
+            $allowed = $actor?->is_active && $actor->can('ai_content_job.create')
+                && (! $targetId || (in_array($targetPermission, ['post.create', 'post.edit'], true)
+                    && $actor->can($targetPermission)));
+            if (! $allowed) {
+                $job->update([
+                    'status' => AIContentJobStatus::Blocked,
+                    'failed_reason' => 'BLOCKED_PERMISSION_REVOKED',
+                    'last_error_code' => 'BLOCKED_PERMISSION_REVOKED',
+                    'last_error_message' => 'Actor is inactive or generation permission was revoked.',
+                    'finished_at' => now(),
+                ]);
+                $technicalLogger->event('ai_blog', 'job_blocked', 'Generation permission revoked before execution.', [], $job, 'warning');
+                return;
+            }
         }
 
         if (! app(AIProviderPool::class)->hasAvailableProviders()) {
@@ -119,6 +142,7 @@ class GenerateBlogDraftJob implements ShouldQueue
                         'warnings' => $output['warnings'] ?? [],
                         'blocked_claims' => $output['blocked_claims'] ?? [],
                         'fact_check' => $output['fact_check'] ?? null,
+                        'guard_diagnostics' => $output['guard_diagnostics'] ?? [],
                     ],
                 ],
                 'output_faq' => $output['faq'],

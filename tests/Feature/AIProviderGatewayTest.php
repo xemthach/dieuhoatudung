@@ -243,6 +243,62 @@ class AIProviderGatewayTest extends TestCase
         $this->assertNotEmpty($contentJob->output_internal_links);
     }
 
+    public function test_cancelled_blog_job_does_not_call_provider_or_reopen_history(): void
+    {
+        $job = AiContentJob::create(['topic' => 'Cancelled', 'status' => AIContentJobStatus::Cancelled]);
+        $manager = Mockery::mock(AIManager::class);
+        $manager->shouldNotReceive('generate');
+        (new GenerateBlogDraftJob($job->id))->handle($manager, app(HVACSeoContentEngine::class));
+        $this->assertSame(AIContentJobStatus::Cancelled, $job->fresh()->status);
+    }
+
+    public function test_blog_editorial_issues_honour_ignore_and_warn_without_provider_retries(): void
+    {
+        foreach (['IGNORE', 'WARN'] as $mode) {
+            foreach (['CONTENT_TOO_SHORT', 'MISSING_H2_H3', 'MISSING_FAQ'] as $code) {
+                app(\App\Services\Settings\SettingService::class)->set($code, $mode, 'ai_guard_policy');
+            }
+            $job = AiContentJob::create(['topic' => 'Hướng dẫn HVAC', 'status' => AIContentJobStatus::Queued]);
+            $payload = $this->validHvacOutput();
+            $payload['content'] = '<p>Tư vấn chọn giải pháp điều hòa theo nhu cầu của công trình.</p>';
+            $payload['faq'] = [];
+            $manager = Mockery::mock(AIManager::class);
+            $manager->shouldReceive('generate')->once()->andReturn(['json' => $payload]);
+            $result = app(HVACSeoContentEngine::class)->generate($manager, $job, 'quality-'.$mode);
+            foreach (['CONTENT_TOO_SHORT', 'MISSING_H2_H3', 'MISSING_FAQ'] as $code) {
+                $this->assertSame($mode === 'WARN', collect($result['warnings'])->contains(fn ($issue) => str_starts_with(strtoupper($issue), $code)));
+            }
+            $this->assertSame([], $result['blocked_claims']);
+        }
+    }
+
+    public function test_blog_technical_fact_block_cannot_be_converted_to_warning(): void
+    {
+        $job = AiContentJob::create(['topic' => 'Hướng dẫn HVAC', 'status' => AIContentJobStatus::Queued]);
+        $payload = $this->validHvacOutput();
+        $governance = Mockery::mock(\App\Services\AI\AIContentGovernance::class)->makePartial();
+        $governance->shouldReceive('buildBlogContext')->andReturn([]);
+        $governance->shouldReceive('publicContext')->andReturn([]);
+        $governance->shouldReceive('validatePayload')->andReturn(['blocked_claims' => ['contradicted_technical_capacity:fixture'], 'warnings' => [], 'used_facts' => []]);
+        $engine = new HVACSeoContentEngine($governance);
+        $manager = Mockery::mock(AIManager::class);
+        $manager->shouldReceive('generate')->once()->andReturn(['json' => $payload]);
+        $this->expectExceptionMessage('fact-check');
+        $engine->generate($manager, $job, 'technical-hard-block');
+    }
+
+    public function test_blog_quality_block_setting_stops_draft_without_retrying_provider(): void
+    {
+        app(\App\Services\Settings\SettingService::class)->set('CONTENT_TOO_SHORT', 'BLOCK', 'ai_guard_policy');
+        $job = AiContentJob::create(['topic' => 'Hướng dẫn HVAC', 'status' => AIContentJobStatus::Queued]);
+        $payload = $this->validHvacOutput();
+        $payload['content'] = '<p>Tư vấn giải pháp điều hòa cho công trình.</p>';
+        $manager = Mockery::mock(AIManager::class);
+        $manager->shouldReceive('generate')->once()->andReturn(['json' => $payload]);
+        $this->expectExceptionMessage('content_too_short');
+        app(HVACSeoContentEngine::class)->generate($manager, $job, 'quality-block');
+    }
+
     public function test_blog_ai_e2e_via_provider_generates_utf8_content(): void
     {
         Http::fake([

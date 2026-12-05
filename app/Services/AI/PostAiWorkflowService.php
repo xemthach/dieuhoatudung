@@ -48,6 +48,7 @@ final class PostAiWorkflowService
             'operation' => filled($post->content) ? 'regenerate' : 'generate',
             'requested_fields' => array_values((array) (data_get($formState, 'ai_requested_fields') ?: array_keys(self::OUTPUTS))),
             'current_content_hash' => hash('sha256', (string) $post->content),
+            'required_target_permission' => $newlyCreated ? 'post.create' : 'post.edit',
         ];
         $payload['requested_fields_hash'] = $this->targetHash($post, $payload['requested_fields']);
 

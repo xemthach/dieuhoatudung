@@ -62,6 +62,9 @@ class AdminContentAutomation
     ): Actions {
         return Actions::make([
             Action::make('generate_ai_content')
+                ->authorize(function (?\Illuminate\Database\Eloquent\Model $record) use ($module): bool {
+                    return (bool) auth()->user()?->can($module.'.'.($record?->exists ? 'edit' : 'create'));
+                })
                 ->label('✨ Generate bằng AI')
                 ->icon('heroicon-o-sparkles')
                 ->color('primary')
@@ -90,14 +93,15 @@ class AdminContentAutomation
                         ->default('fill_empty')
                         ->required(),
                 ])
-                ->action(function (array $data, Set $set, Get $get) use ($module, $inputFields, $fieldMap): void {
+                ->action(function (array $data, Set $set, Get $get, ?\Illuminate\Database\Eloquent\Model $record) use ($module, $inputFields, $fieldMap, $fieldOptions): void {
+                    abort_unless(auth()->user()?->can($module.'.'.($record?->exists ? 'edit' : 'create')), 403);
                     try {
                         $input = [];
                         foreach ($inputFields as $key => $field) {
                             $input[$key] = is_callable($field) ? $field($get) : $get($field);
                         }
 
-                        $selectedFields = array_values((array) ($data['fields'] ?? []));
+                        $selectedFields = array_values(array_intersect((array) ($data['fields'] ?? []), array_keys($fieldOptions)));
                         $generated = app(AISeoContentGenerator::class)->generate(
                             $module,
                             $input,
