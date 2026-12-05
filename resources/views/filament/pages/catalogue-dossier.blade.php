@@ -34,7 +34,7 @@
                     @foreach($this->dossierModels() as $model)
                         <article class="rounded-xl border border-gray-200 p-4 dark:border-gray-700">
                             <div class="flex flex-wrap items-start justify-between gap-3">
-                                <div>
+                                <div class="min-w-0 break-words">
                                     <div class="font-semibold">{{ $model->model_raw }} <span class="font-normal text-gray-500">· {{ $model->role }} · {{ $model->source?->source_code }}</span></div>
                                     <div class="mt-1 text-xs text-gray-500">{{ $model->source?->filename }} · {{ $model->statements->count() }} thông tin · trạng thái {{ $model->review_state }} · Product: {{ $model->product?->name ?? 'chưa liên kết' }}</div>
                                 </div>
@@ -56,7 +56,7 @@
                         </article>
                     @endforeach
                 </div>
-                {{ $this->dossierModels()->links() }}
+                <x-filament::pagination :paginator="$this->dossierModels()" />
             @else
                 <p class="text-sm text-gray-500">Tài khoản chỉ có quyền xem; thao tác gắn Product và duyệt cần catalogue_dossier.review.</p>
             @endif
