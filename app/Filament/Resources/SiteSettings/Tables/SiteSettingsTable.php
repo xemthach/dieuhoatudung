@@ -37,7 +37,7 @@ class SiteSettingsTable
             ])
             ->toolbarActions([
                 BulkActionGroup::make([
-                    DeleteBulkAction::make(),
+                    DeleteBulkAction::make()->fetchSelectedRecords(),
                 ]),
             ]);
     }

@@ -81,6 +81,8 @@ class UploadSettingService
 
     public function temporaryFileUploadMaxSizeKb(): int
     {
+        // The dedicated catalogue dossier accepts files up to 10 MB, regardless
+        // of smaller ordinary media limits.
         return max(
             $this->imageMaxSizeKb(),
             $this->fileMaxSizeKb(),
@@ -89,6 +91,10 @@ class UploadSettingService
             $this->productImageMaxSizeKb(),
             $this->brandLogoMaxSizeKb(),
             $this->documentMaxSizeKb(),
+            // Hero video and the dedicated import contracts have independent limits.
+            51200,
+            10240,
+            \App\Services\DataTransfer\DataImportService::maxFileSizeKb(),
         );
     }
 
@@ -129,6 +135,32 @@ class UploadSettingService
         $mb = round($kb / 1024, 1);
 
         return $mb >= 1 ? "{$mb} MB" : "{$kb} KB";
+    }
+
+    /** Runtime diagnostics are for the current PHP process; proxies are unknown. */
+    public function imageDiagnostics(): array
+    {
+        $global = $this->imageMaxSizeKb();
+        $phpFile = $this->iniSizeKb((string) ini_get('upload_max_filesize'));
+        $phpPost = $this->iniSizeKb((string) ini_get('post_max_size'));
+        $temporary = $this->temporaryFileUploadMaxSizeKb();
+        $known = array_filter([$global, $temporary, $phpFile, $phpPost], static fn ($value) => $value !== null && $value > 0);
+
+        return ['global_kb' => $global, 'temporary_kb' => $temporary,
+            'php_upload_kb' => $phpFile, 'php_post_kb' => $phpPost,
+            'known_ceiling_kb' => min($known), 'proxy' => 'unknown'];
+    }
+
+    private function iniSizeKb(string $raw): ?int
+    {
+        $raw = trim($raw);
+        if (! preg_match('/^(\d+(?:\.\d+)?)\s*([kmgt]?)$/i', $raw, $matches)) return null;
+        $value = (float) $matches[1];
+        if ($value <= 0) return null;
+        $bytes = $value * match (strtolower($matches[2])) {
+            'k' => 1024, 'm' => 1024 ** 2, 'g' => 1024 ** 3, 't' => 1024 ** 4, default => 1,
+        };
+        return max(1, (int) floor($bytes / 1024));
     }
 
     private function integerSetting(string $key, int $default): int

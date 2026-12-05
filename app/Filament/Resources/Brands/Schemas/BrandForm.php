@@ -77,7 +77,10 @@ class BrandForm
                                 ->label('Logo thương hiệu')
                                 ->image()
                                 ->disk(fn () => app(MediaDiskService::class)->getUploadDisk())
-                                ->directory('brands'),
+                                ->directory('brands')
+                                ->maxSize(fn () => app(\App\Services\Settings\UploadSettingService::class)->brandLogoMaxSizeKb())
+                                ->acceptedFileTypes(fn () => app(\App\Services\Settings\UploadSettingService::class)->allowedImageTypes())
+                                ->helperText(fn () => 'Giới hạn logo: '.app(\App\Services\Settings\UploadSettingService::class)->formatMb(app(\App\Services\Settings\UploadSettingService::class)->brandLogoMaxSizeKb()).'.'),
                         ]),
 
                         Section::make('Trạng thái')->schema([

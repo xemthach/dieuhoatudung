@@ -691,51 +691,61 @@ class ManageSiteSettings extends Page
 
                         \Filament\Schemas\Components\Section::make('Giới hạn Upload File / Hình ảnh')
                             ->icon('heroicon-o-arrow-up-tray')
-                            ->description('Quản lý tập trung dung lượng và loại file upload cho toàn bộ hệ thống. Đơn vị: KB (1 MB = 1024 KB).')
+                            ->description('Giới hạn theo từng loại; một số chức năng có chính sách riêng. Đơn vị: KB (1 MB = 1024 KB). Máy chủ hoặc proxy có thể giới hạn thấp hơn.')
                             ->schema([
+                                Placeholder::make('upload_runtime_diagnostics')
+                                    ->label('Giới hạn ảnh chung đang áp dụng')
+                                    ->content(function (): string {
+                                        $uploads = app(\App\Services\Settings\UploadSettingService::class);
+                                        $d = $uploads->imageDiagnostics();
+                                        $limit = fn ($kb) => $kb === null ? 'không xác định' : $uploads->formatMb($kb);
+                                        return 'Cấu hình: '.$limit($d['global_kb']).'; Livewire tạm: '.$limit($d['temporary_kb'])
+                                            .'; PHP upload: '.$limit($d['php_upload_kb']).'; PHP POST: '.$limit($d['php_post_kb'])
+                                            .'; mức tối đa đã biết: '.$limit($d['known_ceiling_kb']).'. Proxy/Nginx/CDN: chưa xác minh.';
+                                    }),
                                 \Filament\Schemas\Components\Grid::make(['default' => 1, 'md' => 3])->schema([
                                     TextInput::make('upload__image_max_size_kb')
                                         ->label('Ảnh chung (KB)')
-                                        ->numeric()
+                                        ->integer()->minValue(1)
                                         ->suffix('KB')
                                         ->helperText('Mặc định: 5120 (5 MB)'),
                                     TextInput::make('upload__avatar_max_size_kb')
                                         ->label('Avatar user (KB)')
-                                        ->numeric()
+                                        ->integer()->minValue(1)
                                         ->suffix('KB')
                                         ->helperText('Mặc định: 2048 (2 MB)'),
                                     TextInput::make('upload__product_image_max_size_kb')
                                         ->label('Ảnh sản phẩm (KB)')
-                                        ->numeric()
+                                        ->integer()->minValue(1)
                                         ->suffix('KB')
                                         ->helperText('Mặc định: 5120 (5 MB)'),
                                 ]),
                                 \Filament\Schemas\Components\Grid::make(['default' => 1, 'md' => 3])->schema([
                                     TextInput::make('upload__review_image_max_size_kb')
                                         ->label('Ảnh đánh giá (KB)')
-                                        ->numeric()
+                                        ->integer()->minValue(1)
                                         ->suffix('KB')
                                         ->helperText('Mặc định: 3072 (3 MB)'),
                                     TextInput::make('upload__brand_logo_max_size_kb')
                                         ->label('Logo thương hiệu (KB)')
-                                        ->numeric()
+                                        ->integer()->minValue(1)
                                         ->suffix('KB')
                                         ->helperText('Mặc định: 2048 (2 MB)'),
                                     TextInput::make('upload__document_max_size_kb')
                                         ->label('Tài liệu (KB)')
-                                        ->numeric()
+                                        ->integer()->minValue(1)
                                         ->suffix('KB')
                                         ->helperText('Mặc định: 51200 (50 MB)'),
                                 ]),
                                 \Filament\Schemas\Components\Grid::make(['default' => 1, 'md' => 3])->schema([
                                     TextInput::make('upload__file_max_size_kb')
                                         ->label('File chung (KB)')
-                                        ->numeric()
+                                        ->integer()->minValue(1)
                                         ->suffix('KB')
                                         ->helperText('Mặc định: 51200 (50 MB)'),
                                     TextInput::make('upload__max_images_per_upload')
                                         ->label('Số ảnh tối đa / lần upload')
-                                        ->numeric()
+                                        ->integer()->minValue(1)
                                         ->helperText('Mặc định: 10'),
                                 ]),
                                 Textarea::make('upload__allowed_image_types')
@@ -789,14 +799,16 @@ class ManageSiteSettings extends Page
                                     ->numeric()
                                     ->default(3),
                                 TextInput::make('product_detail__review_max_image_size_mb')
-                                    ->label('Dung lượng ảnh tối đa (MB)')
+                                    ->label('Dung lượng ảnh cũ (MB)')
                                     ->numeric()
                                     ->default(3)
-                                    ->helperText('Giới hạn dung lượng mỗi ảnh (MB)'),
+                                    ->disabled()->dehydrated(false)
+                                    ->helperText('Giá trị cũ được giữ lại. Giới hạn hiện hành đặt tại Upload → Ảnh đánh giá (KB).'),
                                 TextInput::make('product_detail__review_allowed_image_types')
-                                    ->label('Định dạng ảnh cho phép')
+                                    ->label('Định dạng ảnh cũ')
                                     ->default('jpg,jpeg,png,webp')
-                                    ->helperText('Phân cách bằng dấu phẩy, ví dụ: jpg,jpeg,png,webp'),
+                                    ->disabled()->dehydrated(false)
+                                    ->helperText('Giá trị cũ được giữ lại. Định dạng hiện hành lấy từ MIME ảnh trong Upload.'),
                                 Toggle::make('product_detail__review_show_verified_badge')
                                     ->label('Hiện badge "Đã mua hàng"')
                                     ->default(true),

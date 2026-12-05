@@ -32,33 +32,38 @@ class SettingService
                 return $default;
             }
 
-            $cacheKey = "site_setting_{$group}_{$key}";
-
-            return Cache::rememberForever($cacheKey, function () use ($group, $key, $default) {
+            // Cache the source record, never a caller's fallback. The old key
+            // held decoded values/defaults, so use a new namespace for upgrades.
+            $cacheKey = "site_setting_record_v2_{$group}_{$key}";
+            $loadRecord = function () use ($group, $key) {
                 $setting = SiteSetting::where('group', $group)->where('key', $key)->first();
-
                 if (! $setting) {
+                    return ['exists' => false];
+                }
+                return ['exists' => true, 'value' => $setting->value,
+                    'encrypted' => (bool) $setting->is_encrypted, 'type' => $setting->type];
+            };
+            // Never publish uncommitted settings to a cache shared by requests.
+            $record = \Illuminate\Support\Facades\DB::transactionLevel() > 0
+                ? $loadRecord()
+                : Cache::rememberForever($cacheKey, $loadRecord);
+
+            if (! $record['exists']) return $default;
+            $value = $record['value'];
+            if ($record['encrypted'] && $value !== null && $value !== '') {
+                try {
+                    $value = Crypt::decryptString($value);
+                } catch (\Throwable $e) {
                     return $default;
                 }
-
-                $value = $setting->value;
-
-                if ($setting->is_encrypted && ! empty($value)) {
-                    try {
-                        $value = Crypt::decryptString($value);
-                    } catch (\Throwable $e) {
-                        return $default; // APP_KEY changed or value corrupted
-                    }
-                }
-
-                return match ($setting->type) {
-                    'boolean' => filter_var($value, FILTER_VALIDATE_BOOLEAN),
-                    'integer' => (int) $value,
-                    'float'   => (float) $value,
-                    'json'    => (! empty($value)) ? json_decode($value, true) : $default,
-                    default   => $value ?? $default,
-                };
-            });
+            }
+            return match ($record['type']) {
+                'boolean' => filter_var($value, FILTER_VALIDATE_BOOLEAN),
+                'integer' => (int) $value,
+                'float' => (float) $value,
+                'json' => ($value !== null && $value !== '') ? json_decode($value, true) : $default,
+                default => $value ?? $default,
+            };
         } catch (\Throwable $e) {
             return $default;
         }
@@ -145,6 +150,13 @@ class SettingService
             [$group, $key] = explode('.', $key, 2);
         }
         Cache::forget("site_setting_{$group}_{$key}");
+        Cache::forget("site_setting_record_v2_{$group}_{$key}");
+        if (\Illuminate\Support\Facades\DB::transactionLevel() > 0) {
+            \Illuminate\Support\Facades\DB::afterCommit(static function () use ($group, $key): void {
+                Cache::forget("site_setting_{$group}_{$key}");
+                Cache::forget("site_setting_record_v2_{$group}_{$key}");
+            });
+        }
     }
 
     /**
@@ -154,7 +166,7 @@ class SettingService
     {
         try {
             SiteSetting::all()->each(function ($s) {
-                Cache::forget("site_setting_{$s->group}_{$s->key}");
+                $this->forgetCache($s->key, $s->group);
             });
         } catch (\Throwable $e) {
             // ignore

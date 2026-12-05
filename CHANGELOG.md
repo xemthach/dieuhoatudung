@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.33.22] - 2026-12-05 — Sửa một phần Global Settings
+
+- Hero Slide dùng giới hạn/MIME ảnh chung; Brand logo dùng giới hạn logo. Admin hiển thị giới hạn PHP/Livewire và proxy chưa xác minh.
+- Cache settings không lưu fallback của caller và invalidate khi model Setting tạo/sửa/đổi key/xóa. Hai trường review legacy chỉ đọc, giữ dữ liệu.
+- Tổng thể audit PARTIAL: xem docs/audits/global-settings-consistency.md và system-settings-functional-audit.md.
+- Không có migration mới cho Settings. Trước Live phải backup/restore thử, kiểm thử bản sao và làm theo docs/deploy-v1.33.22.md. PHP web và giới hạn proxy/Live chưa được xác minh.
+
 ## [1.33.21] - 2026-12-03
 
 Bản code và dataset review. Chưa chứng nhận đã trích toàn bộ mọi bảng PDF hoặc toàn bộ dữ liệu đủ điều kiện công bố; chi tiết độ phủ trong `docs/audits/catalogue-pdf-coverage.md`.

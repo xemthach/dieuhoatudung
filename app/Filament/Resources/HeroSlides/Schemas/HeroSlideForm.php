@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\HeroSlides\Schemas;
 
 use App\Services\Media\MediaDiskService;
+use App\Services\Settings\UploadSettingService;
 use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
@@ -113,8 +114,9 @@ class HeroSlideForm
                                 ->imageEditor()
                                 ->disk(fn () => app(MediaDiskService::class)->getUploadDisk())
                                 ->directory('hero-slides')
-                                ->acceptedFileTypes(['image/jpeg', 'image/png', 'image/webp', 'image/avif'])
-                                ->maxSize(5120)
+                                ->acceptedFileTypes(fn () => app(UploadSettingService::class)->allowedImageTypes())
+                                ->maxSize(fn () => app(UploadSettingService::class)->imageMaxSizeKb())
+                                ->helperText(fn () => 'Giới hạn ảnh chung: ' . app(UploadSettingService::class)->formatMb(app(UploadSettingService::class)->imageMaxSizeKb()) . '. Giới hạn máy chủ có thể thấp hơn.')
                                 ->visible(fn ($get) => $get('background_type') === 'image'),
 
                             // Video upload

@@ -1,0 +1,489 @@
+# Settings: chỉ mục truy cập tĩnh
+
+Chỉ mục từ mã nguồn, không chứa giá trị DB hay secrets. Chỉ bắt literal; gọi động, writers, seed và alias cần đối chiếu thủ công. Một match không chứng minh chức năng hoạt động.
+
+## setting — 156 mẫu
+
+- `ai.gemini_api_key` (1): `app/Services/Gemini/GeminiService.php:19`
+- `ai.gemini_model` (1): `app/Services/Gemini/GeminiService.php:20`
+- `branding.apple_touch_icon` (3): `resources/views/layouts/app.blade.php:58`, `resources/views/layouts/app.blade.php:59`, `resources/views/components/layouts/app.blade.php:49`
+- `branding.favicon` (3): `resources/views/layouts/app.blade.php:53`, `resources/views/layouts/app.blade.php:54`, `resources/views/components/layouts/app.blade.php:41`
+- `branding.footer_logo_mode` (1): `resources/views/components/site-logo.blade.php:26`
+- `branding.footer_show_slogan` (1): `resources/views/partials/footer.blade.php:12`
+- `branding.header_logo_mode` (1): `resources/views/components/site-logo.blade.php:22`
+- `branding.logo_alt_text` (1): `resources/views/components/site-logo.blade.php:49`
+- `branding.logo_display_mode` (1): `resources/views/components/site-logo.blade.php:18`
+- `branding.logo_height_max` (1): `resources/views/components/site-logo.blade.php:57`
+- `branding.logo_image` (5): `app/Services/Schema/SchemaService.php:24`, `app/Services/Schema/SchemaService.php:24`, `app/Services/Schema/SchemaService.php:110`, `app/Services/Schema/SchemaService.php:110`, `resources/views/components/layouts/app.blade.php:79`
+- `branding.logo_text` (1): `resources/views/components/site-logo.blade.php:53`
+- `branding.logo_text_color` (1): `resources/views/components/site-logo.blade.php:62`
+- `branding.logo_width_desktop` (1): `resources/views/components/site-logo.blade.php:58`
+- `branding.logo_width_mobile` (1): `resources/views/components/site-logo.blade.php:59`
+- `contact.contact_address` (4): `app/Services/Schema/SchemaService.php:105`, `resources/views/pages/contact.blade.php:38`, `resources/views/partials/footer.blade.php:53`, `resources/views/partials/footer.blade.php:56`
+- `contact.email` (7): `app/Services/Schema/SchemaService.php:22`, `app/Services/Schema/SchemaService.php:102`, `resources/views/pages/contact.blade.php:30`, `resources/views/pages/contact.blade.php:30`, `resources/views/partials/footer.blade.php:65`, `resources/views/partials/footer.blade.php:68`, `resources/views/partials/footer.blade.php:68`
+- `contact.facebook_link` (2): `resources/views/partials/footer.blade.php:18`, `resources/views/partials/footer.blade.php:19`
+- `contact.hotline` (32): `app/Services/Schema/SchemaService.php:21`, `app/Services/Schema/SchemaService.php:101`, `resources/views/components/btu-calculator.blade.php:369`, `resources/views/pages/contact.blade.php:22`, `resources/views/pages/contact.blade.php:22`, `resources/views/pages/price-list.blade.php:388`, `resources/views/pages/price-list.blade.php:389`, `resources/views/pages/price-list.blade.php:391`, `resources/views/pages/quote.blade.php:51`, `resources/views/pages/quote.blade.php:52`, `resources/views/pages/quote.blade.php:55`, `resources/views/pages/quote.blade.php:170`, `resources/views/pages/quote.blade.php:171`, `resources/views/pages/quote.blade.php:174`, `resources/views/partials/footer.blade.php:59`, `resources/views/partials/footer.blade.php:62`, `resources/views/partials/footer.blade.php:62`, `resources/views/partials/header.blade.php:12`, `resources/views/partials/header.blade.php:14`, `resources/views/partials/sticky-cta.blade.php:5`, `resources/views/policy-pages/show.blade.php:70`, `resources/views/policy-pages/show.blade.php:71`, `resources/views/policy-pages/show.blade.php:73`, `resources/views/products/show.blade.php:222`, `resources/views/pages/case-studies/index.blade.php:115`, `resources/views/pages/case-studies/index.blade.php:116`, `resources/views/pages/case-studies/index.blade.php:117`, `resources/views/pages/case-studies/show.blade.php:177`, `resources/views/pages/case-studies/show.blade.php:178`, `resources/views/pages/home-sections/cta.blade.php:11`, `resources/views/pages/home-sections/cta.blade.php:12`, `resources/views/components/layouts/app.blade.php:82`
+- `contact.hotline_display` (1): `resources/views/pages/case-studies/index.blade.php:117`
+- `contact.youtube_link` (2): `resources/views/partials/footer.blade.php:23`, `resources/views/partials/footer.blade.php:24`
+- `contact.zalo_link` (3): `resources/views/partials/sticky-cta.blade.php:13`, `resources/views/pages/case-studies/index.blade.php:110`, `resources/views/pages/case-studies/index.blade.php:111`
+- `contact.{$key}` (1): `app/Services/Schema/SchemaService.php:34`
+- `cta.global_cta_text` (3): `resources/views/partials/header.blade.php:47`, `resources/views/partials/header.blade.php:69`, `resources/views/pages/home-sections/cta.blade.php:9`
+- `cta.mobile_bar_call_enabled` (1): `resources/views/partials/sticky-cta.blade.php:4`
+- `cta.mobile_bar_quote_enabled` (1): `resources/views/partials/sticky-cta.blade.php:20`
+- `cta.mobile_bar_zalo_enabled` (1): `resources/views/partials/sticky-cta.blade.php:12`
+- `cta.phone_cta_text` (4): `resources/views/components/btu-calculator.blade.php:371`, `resources/views/partials/sticky-cta.blade.php:7`, `resources/views/pages/case-studies/index.blade.php:117`, `resources/views/pages/home-sections/cta.blade.php:14`
+- `cta.quote_cta_link` (1): `app/Services/Navigation/SiteProductScope.php:32`
+- `cta.quote_cta_text` (5): `app/Http/Controllers/QuoteController.php:71`, `resources/views/pages/compare.blade.php:198`, `resources/views/pages/price-list.blade.php:386`, `resources/views/pages/quote.blade.php:143`, `resources/views/partials/sticky-cta.blade.php:23`
+- `cta.zalo_cta_text` (2): `resources/views/partials/sticky-cta.blade.php:15`, `resources/views/pages/case-studies/index.blade.php:112`
+- `display.dealer_` (2): `app/Services/Dealer/DealerHomepageService.php:62`, `app/Services/Dealer/DealerHomepageService.php:69`
+- `display.homepage_dealers_default_province` (1): `app/Services/Dealer/DealerHomepageService.php:101`
+- `display.homepage_dealers_enabled` (3): `app/Services/Navigation/HomepageLayout.php:52`, `app/Http/Middleware/SecurityResponseHeaders.php:19`, `resources/views/layouts/app.blade.php:69`
+- `display.homepage_dealers_geolocation` (2): `app/Http/Controllers/PageController.php:60`, `app/Http/Middleware/SecurityResponseHeaders.php:20`
+- `display.homepage_dealers_limit` (1): `app/Services/Dealer/DealerHomepageService.php:18`
+- `display.homepage_dealers_manual` (1): `app/Services/Dealer/DealerHomepageService.php:89`
+- `display.homepage_dealers_mode` (1): `app/Services/Dealer/DealerHomepageService.php:79`
+- `display.homepage_dealers_radius_km` (1): `app/Http/Controllers/PageController.php:64`
+- `display.homepage_dealers_show_address` (1): `app/Services/Dealer/DealerHomepageService.php:25`
+- `display.homepage_dealers_show_brands` (1): `app/Services/Dealer/DealerHomepageService.php:32`
+- `display.homepage_dealers_show_categories` (1): `app/Services/Dealer/DealerHomepageService.php:33`
+- `display.homepage_dealers_show_contact` (1): `app/Services/Dealer/DealerHomepageService.php:26`
+- `display.homepage_dealers_show_distance` (1): `app/Services/Dealer/DealerHomepageService.php:29`
+- `display.homepage_dealers_show_logo` (1): `app/Services/Dealer/DealerHomepageService.php:27`
+- `display.homepage_dealers_show_phone` (1): `app/Services/Dealer/DealerHomepageService.php:35`
+- `display.homepage_dealers_show_rating` (1): `app/Services/Dealer/DealerHomepageService.php:30`
+- `display.homepage_dealers_show_review_count` (1): `app/Services/Dealer/DealerHomepageService.php:31`
+- `display.homepage_dealers_show_services` (1): `app/Services/Dealer/DealerHomepageService.php:34`
+- `display.homepage_dealers_show_verified` (1): `app/Services/Dealer/DealerHomepageService.php:28`
+- `display.homepage_dealers_subtitle` (1): `app/Http/Controllers/PageController.php:62`
+- `display.homepage_dealers_title` (1): `app/Http/Controllers/PageController.php:61`
+- `display.homepage_section_order` (1): `app/Services/Navigation/HomepageLayout.php:15`
+- `display.products_per_page` (4): `app/Http/Controllers/BrandController.php:35`, `app/Http/Controllers/PriceListController.php:17`, `app/Http/Controllers/ProductController.php:18`, `app/Http/Controllers/ProductController.php:58`
+- `general.company_address` (3): `app/Services/Schema/SchemaService.php:23`, `app/Services/Schema/SchemaService.php:105`, `resources/views/components/layouts/app.blade.php:89`
+- `general.company_name` (4): `app/Services/Schema/SchemaService.php:99`, `resources/views/partials/footer.blade.php:80`, `resources/views/policy-pages/index.blade.php:3`, `resources/views/components/layouts/app.blade.php:77`
+- `general.site_name` (33): `app/Services/Merchant/MerchantFeedService.php:23`, `app/Services/Product/ProductComparisonService.php:563`, `app/Services/Schema/SchemaService.php:18`, `app/Services/Schema/SchemaService.php:92`, `app/Services/Seo/SeoManager.php:31`, `app/Services/Seo/SeoManager.php:78`, `app/Services/Mail/Providers/BrevoMailProvider.php:46`, `app/Services/Mail/Providers/MailgunMailProvider.php:51`, `app/Services/Mail/Providers/SendGridMailProvider.php:46`, `app/Services/Mail/Providers/SmtpMailProvider.php:65`, `app/Filament/Pages/ManageSiteSettings.php:1176`, `app/Filament/Pages/ManageSiteSettings.php:1180`, `config/schema.php:78`, `config/seo.php:12`, `config/seo.php:27`, `database/seeders/HeroSlideSeeder.php:19`, `resources/views/blog/index.blade.php:2`, `resources/views/brands/index.blade.php:2`, `resources/views/brands/index.blade.php:13`, `resources/views/components/site-logo.blade.php:50`, `resources/views/components/site-logo.blade.php:54`, `resources/views/pages/home.blade.php:2`, `resources/views/partials/footer.blade.php:80`, `resources/views/partials/header.blade.php:32`, `resources/views/policy-pages/index.blade.php:2`, `resources/views/policy-pages/show.blade.php:2`, `resources/views/products/index.blade.php:2`, `resources/views/pages/case-studies/show.blade.php:19`, `resources/views/emails/layouts/base.blade.php:33`, `resources/views/components/home/hero-slider.blade.php:165`, `resources/views/components/layouts/app.blade.php:33`, `resources/views/components/layouts/app.blade.php:95`, `resources/views/components/product/question-section.blade.php:117`
+- `general.site_slogan` (2): `resources/views/partials/footer.blade.php:14`, `resources/views/partials/footer.blade.php:81`
+- `general.working_hours` (4): `app/Services/Schema/SchemaService.php:109`, `resources/views/pages/quote.blade.php:177`, `resources/views/pages/quote.blade.php:178`, `resources/views/partials/header.blade.php:17`
+- `import_export.csv_utf8_bom` (1): `app/Services/DataTransfer/DataExportService.php:426`
+- `import_export.export_chunk_size` (1): `app/Services/DataTransfer/DataExportService.php:261`
+- `import_export.import_chunk_size` (1): `app/Services/DataTransfer/DataImportService.php:281`
+- `import_export.keep_files_days` (1): `app/Services/DataTransfer/DataExportService.php:117`
+- `import_export.max_file_size_mb` (1): `app/Services/DataTransfer/DataImportService.php:921`
+- `integrations.bing_webmaster_api_key` (1): `app/Services/Marketing/BingWebmasterClient.php:34`
+- `integrations.ga4_access_token` (1): `app/Services/Marketing/GA4DataClient.php:27`
+- `integrations.google_ads_access_token` (1): `app/Services/Marketing/GoogleAdsConversionUploadClient.php:36`
+- `integrations.google_ads_conversion_action_id` (1): `app/Services/Marketing/GoogleAdsOfflineConversionService.php:166`
+- `integrations.google_ads_conversion_action_resource_name` (1): `app/Services/Marketing/GoogleAdsOfflineConversionService.php:160`
+- `integrations.google_ads_customer_id` (2): `app/Services/Marketing/GoogleAdsConversionUploadClient.php:64`, `app/Services/Marketing/GoogleAdsOfflineConversionService.php:177`
+- `integrations.google_ads_developer_token` (1): `app/Services/Marketing/GoogleAdsConversionUploadClient.php:37`
+- `integrations.google_ads_login_customer_id` (1): `app/Services/Marketing/GoogleAdsConversionUploadClient.php:48`
+- `integrations.google_search_console_access_token` (1): `app/Services/Marketing/GoogleSearchConsoleClient.php:48`
+- `integrations.indexnow_key` (1): `app/Services/Marketing/IndexNowClient.php:12`
+- `integrations.indexnow_key_location` (1): `app/Services/Marketing/IndexNowClient.php:24`
+- `lead.lead_notify_email` (7): `app/Services/Mail/MailDispatchService.php:21`, `app/Http/Controllers/BtuCalculatorController.php:231`, `app/Http/Controllers/LandingController.php:245`, `app/Http/Controllers/ProductInteractionController.php:130`, `app/Http/Controllers/ProductInteractionController.php:201`, `app/Http/Controllers/QuoteController.php:207`, `app/Http/Controllers/QuoteController.php:549`
+- `mail.mail_encryption` (1): `app/Providers/AppServiceProvider.php:115`
+- `mail.mail_from_address` (1): `app/Providers/AppServiceProvider.php:118`
+- `mail.mail_from_name` (1): `app/Providers/AppServiceProvider.php:119`
+- `mail.mail_host` (1): `app/Providers/AppServiceProvider.php:113`
+- `mail.mail_mailer` (1): `app/Providers/AppServiceProvider.php:110`
+- `mail.mail_password` (1): `app/Providers/AppServiceProvider.php:117`
+- `mail.mail_port` (1): `app/Providers/AppServiceProvider.php:114`
+- `mail.mail_username` (1): `app/Providers/AppServiceProvider.php:116`
+- `mail_notify.question_notify_email` (1): `app/Http/Controllers/ProductInteractionController.php:201`
+- `mail_notify.quote_notify_email` (2): `app/Http/Controllers/QuoteController.php:207`, `app/Http/Controllers/QuoteController.php:549`
+- `mail_notify.review_notify_email` (1): `app/Http/Controllers/ProductInteractionController.php:130`
+- `navigation.{$location}` (1): `app/Services/Navigation/PublicNavigationResolver.php:40`
+- `product_detail.default_product_image` (5): `app/Services/Media/ProductMediaResolver.php:14`, `resources/views/components/btu-calculator.blade.php:391`, `resources/views/components/btu-calculator.blade.php:391`, `resources/views/pages/quote.blade.php:79`, `resources/views/pages/quote.blade.php:79`
+- `product_detail.description_collapsed_height` (1): `app/Http/Controllers/ProductController.php:188`
+- `product_detail.enable_collapsible_description` (1): `app/Http/Controllers/ProductController.php:187`
+- `product_detail.enable_questions` (2): `app/Http/Controllers/ProductController.php:159`, `app/Http/Controllers/ProductInteractionController.php:146`
+- `product_detail.enable_reviews` (2): `app/Http/Controllers/ProductController.php:121`, `app/Http/Controllers/ProductInteractionController.php:30`
+- `product_detail.question_auto_approve` (1): `app/Http/Controllers/ProductInteractionController.php:175`
+- `product_detail.question_require_phone` (2): `app/Http/Controllers/ProductController.php:183`, `app/Http/Controllers/ProductInteractionController.php:157`
+- `product_detail.question_show_only_answered` (1): `app/Http/Controllers/ProductController.php:165`
+- `product_detail.review_allow_images` (2): `app/Http/Controllers/ProductController.php:176`, `app/Http/Controllers/ProductInteractionController.php:44`
+- `product_detail.review_auto_approve` (1): `app/Http/Controllers/ProductInteractionController.php:49`
+- `product_detail.review_max_images` (2): `app/Http/Controllers/ProductController.php:177`, `app/Http/Controllers/ProductInteractionController.php:45`
+- `product_detail.review_require_phone` (2): `app/Http/Controllers/ProductController.php:175`, `app/Http/Controllers/ProductInteractionController.php:43`
+- `product_detail.review_show_verified_badge` (1): `app/Http/Controllers/ProductController.php:178`
+- `product_detail.show_read_more_button` (1): `app/Http/Controllers/ProductController.php:189`
+- `r2_storage.r2_default_folder` (3): `app/Support/helpers.php:62`, `app/Console/Commands/MediaAudit.php:247`, `app/Console/Commands/MediaRepairPaths.php:234`
+- `r2_storage.r2_enabled` (4): `app/Support/helpers.php:60`, `app/Filament/Pages/R2SyncManager.php:357`, `app/Filament/Pages/R2SyncManager.php:417`, `app/Console/Commands/MediaAudit.php:115`
+- `r2_storage.r2_old_base_urls` (1): `app/Console/Commands/MediaRepairPaths.php:241`
+- `r2_storage.r2_public_url` (4): `app/Support/helpers.php:61`, `app/Console/Commands/MediaAudit.php:116`, `app/Console/Commands/MediaAudit.php:244`, `app/Console/Commands/MediaRepairPaths.php:229`
+- `r2_storage.r2_sync_enabled` (3): `app/Filament/Pages/R2SyncManager.php:108`, `app/Filament/Pages/R2SyncManager.php:155`, `app/Filament/Pages/R2SyncManager.php:277`
+- `r2_storage.r2_sync_replace_urls_enabled` (4): `app/Filament/Pages/R2SyncManager.php:112`, `app/Filament/Pages/R2SyncManager.php:159`, `app/Filament/Pages/R2SyncManager.php:352`, `app/Filament/Pages/R2SyncManager.php:412`
+- `robots.robots_content` (1): `app/Http/Controllers/RobotsController.php:11`
+- `robots.robots_disallow_admin` (1): `app/Http/Controllers/RobotsController.php:16`
+- `robots.robots_disallow_filter_urls` (1): `app/Http/Controllers/RobotsController.php:25`
+- `robots.robots_disallow_search` (1): `app/Http/Controllers/RobotsController.php:20`
+- `schema_organization.organization_address` (2): `app/Services/Schema/SchemaService.php:23`, `resources/views/components/layouts/app.blade.php:89`
+- `schema_organization.organization_email` (1): `app/Services/Schema/SchemaService.php:22`
+- `schema_organization.organization_logo` (1): `resources/views/components/layouts/app.blade.php:79`
+- `schema_organization.organization_name` (3): `app/Services/Schema/SchemaService.php:20`, `config/seo.php:40`, `resources/views/components/layouts/app.blade.php:77`
+- `schema_organization.organization_phone` (2): `app/Services/Schema/SchemaService.php:21`, `resources/views/components/layouts/app.blade.php:82`
+- `schema_organization.organization_same_as` (1): `app/Services/Schema/SchemaService.php:28`
+- `schema_organization.organization_url` (1): `resources/views/components/layouts/app.blade.php:78`
+- `seo.bing_site_verification` (2): `resources/views/layouts/app.blade.php:20`, `resources/views/layouts/app.blade.php:21`
+- `seo.canonical_base_url` (11): `app/Services/Merchant/MerchantFeedService.php:24`, `app/Services/Schema/SchemaService.php:19`, `app/Services/Schema/SchemaService.php:93`, `app/Services/Schema/SchemaService.php:119`, `app/Services/Schema/SchemaService.php:256`, `app/Services/Schema/SchemaService.php:304`, `app/Services/Schema/SchemaService.php:329`, `app/Services/Seo/SeoManager.php:135`, `app/Http/Controllers/RobotsController.php:30`, `resources/views/components/layouts/app.blade.php:96`, `resources/views/components/layouts/app.blade.php:101`
+- `seo.default_meta_description` (5): `app/Services/Seo/SeoManager.php:85`, `app/Services/Seo/SeoManager.php:129`, `resources/views/pages/home.blade.php:3`, `resources/views/components/layouts/app.blade.php:22`, `resources/views/components/layouts/app.blade.php:31`
+- `seo.default_og_image` (1): `app/Services/Seo/SeoManager.php:150`
+- `seo.default_robots` (8): `app/Services/Seo/SeoManager.php:54`, `app/Services/Seo/SeoManager.php:87`, `app/Services/Seo/SeoManager.php:141`, `app/Http/Controllers/PriceListController.php:83`, `resources/views/brands/show.blade.php:5`, `resources/views/products/category.blade.php:5`, `resources/views/products/index.blade.php:5`, `resources/views/components/layouts/app.blade.php:23`
+- `seo.default_seo_title` (4): `app/Services/Seo/SeoManager.php:124`, `resources/views/pages/home.blade.php:2`, `resources/views/components/layouts/app.blade.php:21`, `resources/views/components/layouts/app.blade.php:30`
+- `seo.enable_breadcrumb_schema` (1): `resources/views/components/breadcrumb.blade.php:33`
+- `seo.enable_faq_schema` (2): `resources/views/components/faq-section.blade.php:20`, `resources/views/products/show.blade.php:518`
+- `seo.enable_schema` (6): `resources/views/components/breadcrumb.blade.php:33`, `resources/views/components/faq-section.blade.php:20`, `resources/views/layouts/app.blade.php:94`, `resources/views/products/show.blade.php:481`, `resources/views/products/show.blade.php:518`, `resources/views/components/layouts/app.blade.php:67`
+- `seo.google_site_verification` (2): `resources/views/layouts/app.blade.php:17`, `resources/views/layouts/app.blade.php:18`
+- `site.` (2): `app/Services/Navigation/SiteProductScope.php:39`, `app/Services/Navigation/SiteProductScope.php:42`
+- `site.compare_description` (1): `app/Services/Navigation/SiteProductScope.php:64`
+- `site.compare_title` (1): `app/Services/Navigation/SiteProductScope.php:49`
+- `site.consultation_description` (1): `app/Services/Navigation/SiteProductScope.php:69`
+- `site.consultation_title` (1): `app/Services/Navigation/SiteProductScope.php:76`
+- `site.primary_product_category_id` (1): `app/Services/Navigation/SiteProductScope.php:15`
+- `site.product_cta_label` (1): `app/Services/Navigation/SiteProductScope.php:59`
+- `site.product_label` (1): `app/Services/Navigation/SiteProductScope.php:54`
+- `site.product_scope` (1): `app/Services/Navigation/SiteProductScope.php:11`
+- `sitemap.sitemap_cache_minutes` (1): `app/Http/Controllers/SitemapController.php:63`
+- `sitemap.sitemap_enabled` (1): `app/Services/Sitemap/SitemapService.php:27`
+- `sitemap.sitemap_exclude_noindex` (2): `app/Services/Sitemap/SitemapService.php:74`, `app/Services/Sitemap/SitemapService.php:94`
+- `sitemap.sitemap_include_case_studies` (1): `app/Services/Sitemap/SitemapService.php:58`
+- `sitemap.sitemap_include_categories` (1): `app/Services/Sitemap/SitemapService.php:38`
+- `sitemap.sitemap_include_posts` (1): `app/Services/Sitemap/SitemapService.php:44`
+- `sitemap.sitemap_include_products` (1): `app/Services/Sitemap/SitemapService.php:32`
+- `tracking.custom_body_scripts` (3): `resources/views/layouts/app.blade.php:110`, `resources/views/layouts/app.blade.php:111`, `resources/views/components/layouts/app.blade.php:195`
+- `tracking.custom_footer_scripts` (3): `resources/views/layouts/app.blade.php:145`, `resources/views/layouts/app.blade.php:146`, `resources/views/components/layouts/app.blade.php:196`
+- `tracking.custom_head_scripts` (3): `resources/views/layouts/app.blade.php:90`, `resources/views/layouts/app.blade.php:91`, `resources/views/components/layouts/app.blade.php:153`
+- `tracking.enable_consent_mode` (1): `resources/views/layouts/app.blade.php:25`
+- `tracking.facebook_pixel_id` (6): `app/Services/Marketing/MarketingIntegrationHealthService.php:200`, `resources/views/layouts/app.blade.php:85`, `resources/views/layouts/app.blade.php:86`, `resources/views/components/layouts/app.blade.php:131`, `resources/views/components/layouts/app.blade.php:142`, `resources/views/components/layouts/app.blade.php:147`
+- `tracking.google_ads_conversion_id` (5): `app/Services/Marketing/MarketingIntegrationHealthService.php:110`, `resources/views/pages/quote.blade.php:121`, `resources/views/pages/quote.blade.php:124`, `resources/views/partials/tracking-events.blade.php:4`, `resources/views/partials/tracking-events.blade.php:9`
+- `tracking.google_ads_default_conversion_value` (1): `app/Services/Marketing/GoogleAdsOfflineConversionService.php:188`
+- `tracking.google_ads_phone_label` (2): `resources/views/partials/tracking-events.blade.php:53`, `resources/views/partials/tracking-events.blade.php:55`
+- `tracking.google_ads_quote_label` (2): `resources/views/pages/quote.blade.php:121`, `resources/views/pages/quote.blade.php:124`
+- `tracking.google_analytics_id` (7): `app/Services/Marketing/MarketingIntegrationHealthService.php:199`, `resources/views/layouts/app.blade.php:79`, `resources/views/layouts/app.blade.php:80`, `resources/views/layouts/app.blade.php:81`, `resources/views/components/layouts/app.blade.php:110`, `resources/views/components/layouts/app.blade.php:112`, `resources/views/components/layouts/app.blade.php:117`
+- `tracking.google_tag_manager_id` (10): `app/Services/Marketing/MarketingIntegrationHealthService.php:198`, `resources/views/layouts/app.blade.php:74`, `resources/views/layouts/app.blade.php:75`, `resources/views/layouts/app.blade.php:79`, `resources/views/layouts/app.blade.php:105`, `resources/views/layouts/app.blade.php:106`, `resources/views/components/layouts/app.blade.php:121`, `resources/views/components/layouts/app.blade.php:127`, `resources/views/components/layouts/app.blade.php:158`, `resources/views/components/layouts/app.blade.php:160`
+
+## config — 132 mẫu
+
+- `ai.alerts.cooldown_seconds` (1): `app/Services/AI/AIRuntimeAlertService.php:32`
+- `ai.default_provider` (1): `app/Services/AI/BulkRuntimeTokenEnvelopeService.php:49`
+- `ai.governed_queue` (55): `app/Jobs/AIManagedWorkerHealthCheckJob.php:40`, `app/Jobs/AIManagedWorkerHealthCheckJob.php:49`, `app/Jobs/AiProductContentBatchJob.php:68`, `app/Jobs/AiProductContentBatchJob.php:77`, `app/Jobs/AiProductContentBatchJob.php:161`, `app/Jobs/AiProductContentBatchJob.php:174`, `app/Jobs/AiProductContentSingleJob.php:139`, `app/Jobs/AiProductContentSingleJob.php:149`, `app/Jobs/GenerateBlogDraftJob.php:57`, `app/Jobs/GenerateBlogDraftJob.php:69`, `app/Jobs/GenerateBlogDraftJob.php:78`, `app/Jobs/GenerateBlogDraftJob.php:157`, `app/Jobs/GenerateBlogDraftJob.php:165`, `app/Services/AI/AiProductIntegrityAuditor.php:100`, `app/Services/AI/AiProductLifecycleService.php:128`, `app/Services/AI/AiProductLifecycleService.php:134`, `app/Services/AI/AiProductLifecycleService.php:206`, `app/Services/AI/AIQueueMonitor.php:24`, `app/Services/AI/AIQueueMonitor.php:78`, `app/Services/AI/AIQueueMonitor.php:234`, `app/Services/AI/AIQueueMonitor.php:265`, `app/Services/AI/AIRuntimePolicyService.php:23`, `app/Services/AI/AIWorkerDesiredStateService.php:80`, `app/Services/AI/AIWorkerRuntimeIdentityService.php:20`, `app/Services/AI/AIWorkerSelfTestService.php:37`, `app/Services/AI/AIWorkerSelfTestService.php:46`, `app/Services/AI/BulkFieldRetryService.php:59`, `app/Services/AI/BulkRuntimeObservabilityService.php:15`, `app/Services/AI/PostAiWorkflowService.php:63`, `app/Services/AI/PostAiWorkflowService.php:72`, `app/Services/AI/ProductAiBulkWorkflowService.php:359`, `app/Services/AI/ProductAiBulkWorkflowService.php:375`, `app/Services/Operations/SystemHealthService.php:111`, `app/Filament/Resources/Products/Pages/EditProduct.php:599`, `app/Filament/Resources/Products/Pages/ListProducts.php:230`, `app/Filament/Resources/Products/Pages/ListProducts.php:248`, `app/Filament/Resources/Products/Tables/ProductsTable.php:825`, `app/Filament/Resources/Products/Tables/ProductsTable.php:838`, `app/Filament/Resources/Products/Tables/ProductsTable.php:1247`, `app/Filament/Resources/AiProductJobs/Pages/EditAiProductJob.php:57`, `app/Filament/Resources/AiContentJobs/Pages/CreateAiContentJob.php:35`, `app/Filament/Resources/AiContentJobs/Pages/CreateAiContentJob.php:46`, `app/Filament/Resources/AiContentJobs/Pages/EditAiContentJob.php:65`, `app/Filament/Resources/AiContentJobs/Pages/EditAiContentJob.php:95`, `app/Console/Commands/AIJobsCancelCurrent.php:76`, `app/Console/Commands/AIManagedWorker.php:29`, `app/Console/Commands/AIManagedWorkerHealthCheck.php:18`, `app/Console/Commands/AIWorkerWatchdog.php:22`, `app/Console/Commands/GenerateBlogDraft.php:73`, `tests/browser/ai-product-action-matrix-fixture.php:47`, `tests/browser/ai-product-bulk-real-provider-probe.php:135`, `tests/browser/ai-product-bulk-real-provider-probe.php:147`, `tests/Feature/AiContentLiveStatusUxTest.php:151`, `tests/Feature/AIWorkerAdminControlTest.php:167`, `tests/Feature/ProductAiStatusEndpointTest.php:68`
+- `ai.hard_budget_default_max_output_tokens` (2): `app/Services/AI/BulkRuntimeTokenEnvelopeService.php:27`, `app/Services/AI/Adapters/OpenAIAdapter.php:66`
+- `ai.managed_state_directory` (2): `app/Services/AI/AIWorkerDesiredStateService.php:84`, `tests/Feature/AIWorkerIntegrationReadinessTest.php:41`
+- `ai.production` (1): `app/Services/AI/AIRuntimePolicyService.php:12`
+- `ai.production.allow_fallback` (1): `app/Services/AI/AIManager.php:31`
+- `ai.production.connect_timeout_seconds` (1): `app/Services/AI/Adapters/OpenAIAdapter.php:78`
+- `ai.production.max_attempts` (1): `app/Services/AI/AIManager.php:32`
+- `ai.production.request_timeout_seconds` (1): `app/Services/AI/Adapters/OpenAIAdapter.php:79`
+- `ai.single_operator` (1): `app/Services/AI/SingleOperatorControlledRolloutPolicy.php:21`
+- `ai.single_operator.auto_apply` (1): `app/Services/AI/AIRuntimePolicyService.php:28`
+- `ai.single_operator.auto_approve` (1): `app/Services/AI/AIRuntimePolicyService.php:27`
+- `ai.single_operator.enabled` (1): `app/Services/AI/AIRuntimePolicyService.php:26`
+- `ai.single_operator.enforce_in_testing` (1): `app/Services/AI/SingleOperatorControlledRolloutPolicy.php:42`
+- `ai.single_operator.operator_user_id` (2): `tests/browser/comprehensive-fixture.php:45`, `tests/browser/comprehensive-fixture.php:65`
+- `ai.single_operator.policy` (1): `app/Services/AI/AIRuntimePolicyService.php:25`
+- `ai.token_estimator_bytes_per_token` (1): `app/Services/AI/BulkRuntimeTokenEnvelopeService.php:33`
+- `ai.worker_desired_state_path` (4): `app/Services/AI/AIWorkerDesiredStateService.php:75`, `tests/browser/ai-product-action-matrix-fixture.php:23`, `tests/browser/ai-product-action-matrix-fixture.php:36`, `tests/browser/ai-product-action-matrix-fixture.php:125`
+- `ai_claim_rules.claims` (4): `app/Services/AI/AIContentGovernance.php:187`, `app/Services/AI/AIContentGovernance.php:248`, `app/Services/AI/Governance/ForbiddenClaimEngine.php:18`, `app/Services/AI/Governance/ForbiddenClaimEngine.php:67`
+- `ai_claim_rules.claims.` (3): `app/Services/AI/AIContentGovernance.php:915`, `app/Services/Product/AIProductContentSystem.php:1474`, `app/Services/AI/Governance/BusinessClaimValidator.php:212`
+- `ai_product_allowed_fields.blocked_product_data_fields` (8): `app/Services/AI/AIContentGovernance.php:198`, `app/Services/Product/AIProductContentSystem.php:1355`, `tests/Feature/AIGovernanceRuleEngineTest.php:137`, `tests/Feature/AIGovernanceRuleEngineTest.php:138`, `tests/Feature/AIGovernanceRuleEngineTest.php:139`, `tests/Feature/AIGovernanceRuleEngineTest.php:140`, `tests/Feature/AIGovernanceThreeLayerTest.php:147`, `tests/Feature/AIGovernanceThreeLayerTest.php:151`
+- `ai_product_allowed_fields.content_layer_fields` (2): `app/Services/Product/AIProductContentSystem.php:1234`, `tests/Feature/AIGovernanceRuleEngineTest.php:136`
+- `ai_product_allowed_fields.schema_version` (3): `app/Jobs/AiProductContentSingleJob.php:209`, `app/Services/AI/AIManager.php:114`, `app/Services/Product/AIProductContentSystem.php:298`
+- `app.build_id` (1): `app/Services/AI/AIWorkerRuntimeIdentityService.php:37`
+- `app.debug` (1): `app/Services/Operations/SystemHealthService.php:72`
+- `app.env` (2): `app/Services/Operations/SystemHealthService.php:71`, `tests/browser/compare-scope-fixture.php:13`
+- `app.key` (4): `app/Services/Dealer/DealerReviewService.php:17`, `app/Services/Search/ProductSearchService.php:466`, `app/Http/Controllers/SiteCampaignEventController.php:42`, `app/Console/Commands/AppInstall.php:41`
+- `app.name` (15): `app/Services/AI/AISeoContentGenerator.php:107`, `app/Services/Mail/MailDispatchService.php:174`, `app/Services/Mail/MailDispatchService.php:186`, `app/Services/Merchant/MerchantFeedService.php:23`, `app/Services/Product/ProductComparisonService.php:563`, `app/Services/Schema/SchemaService.php:18`, `app/Services/Schema/SchemaService.php:92`, `app/Services/Seo/SeoManager.php:31`, `app/Services/Seo/SeoManager.php:78`, `app/Services/Seo/SeoManager.php:124`, `app/Filament/Pages/ManageSiteSettings.php:1176`, `app/Filament/Resources/MailLogs/MailLogResource.php:273`, `resources/views/pages/case-studies/show.blade.php:19`, `resources/views/emails/layouts/base.blade.php:33`, `resources/views/emails/layouts/base.blade.php:53`
+- `app.url` (31): `app/Services/Mail/MailDispatchService.php:176`, `app/Services/Mail/MailDispatchService.php:177`, `app/Services/Mail/MailTemplateRenderer.php:315`, `app/Services/Mail/MailTemplateRenderer.php:316`, `app/Services/Mail/MailTemplateRenderer.php:332`, `app/Services/Mail/MailTemplateRenderer.php:335`, `app/Services/Media/MediaDiskService.php:134`, `app/Services/Merchant/MerchantFeedService.php:24`, `app/Services/Navigation/PublicNavigationResolver.php:128`, `app/Services/Product/ProductComparisonService.php:564`, `app/Services/Schema/SchemaService.php:19`, `app/Services/Schema/SchemaService.php:93`, `app/Services/Schema/SchemaService.php:119`, `app/Services/Schema/SchemaService.php:256`, `app/Services/Schema/SchemaService.php:304`, `app/Services/Schema/SchemaService.php:329`, `app/Services/Seo/SeoManager.php:135`, `app/Services/Sitemap/SitemapService.php:23`, `app/Http/Controllers/RobotsController.php:30`, `app/Filament/Resources/MailLogs/MailLogResource.php:275`, `app/Filament/Resources/MailLogs/MailLogResource.php:276`, `app/Console/Commands/AppInstall.php:111`, `app/Console/Commands/MediaRepairPaths.php:223`, `resources/views/landing/index.blade.php:28`, `resources/views/pages/home.blade.php:4`, `resources/views/emails/layouts/base.blade.php:54`, `resources/views/emails/layouts/base.blade.php:54`, `resources/views/components/layouts/app.blade.php:78`, `resources/views/components/layouts/app.blade.php:79`, `resources/views/components/layouts/app.blade.php:96`, `resources/views/components/layouts/app.blade.php:101`
+- `cache.default` (1): `app/Services/Operations/SystemHealthService.php:65`
+- `catalog_evidence.coverage_path` (3): `app/Services/Product/MarketingCapacityFinalGateService.php:76`, `app/Services/Product/ProductGovernanceHealth.php:20`, `app/Services/Product/ProductTaxonomyAuditService.php:279`
+- `catalog_evidence.gree_sections_path` (2): `app/Services/Product/ProductGovernanceHealth.php:21`, `app/Services/Product/ProductTaxonomyAuditService.php:292`
+- `catalogue.source_root` (2): `app/Filament/Pages/CatalogueDossierPage.php:197`, `app/Console/Commands/CheckCatalogueSources.php:15`
+- `database.connections.` (4): `app/Services/AI/AIWorkerDesiredStateService.php:81`, `app/Console/Commands/VerifyCatalogSourceIdentity.php:41`, `tests/browser/ai-product-bulk-real-provider-probe.php:67`, `tests/Feature/AIWorkerIntegrationReadinessTest.php:53`
+- `database.connections.mysql` (1): `tests/scripts/mysql-product-transfer.php:11`
+- `database.connections.mysql.database` (3): `app/Console/Commands/ApplyCorrectionBatchCommand.php:123`, `app/Console/Commands/RollbackCorrectionBatchCommand.php:45`, `tests/scripts/mysql-product-transfer.php:41`
+- `database.connections.sqlite.database` (12): `tests/worker-import-smoke.php:8`, `tests/worker-import-smoke.php:11`, `tests/browser/ai-product-action-matrix-fixture.php:22`, `tests/browser/compare-scope-fixture.php:14`, `tests/browser/comprehensive-fixture.php:9`, `tests/browser/configure-http-runtime.php:9`, `tests/browser/dealer-fixture.php:17`, `tests/browser/hero-upload-settings-fixture.php:15`, `tests/browser/isolated-database-seeder.php:19`, `tests/browser/product-bulk-technical-fixture.php:8`, `tests/browser/product-data-governance-fixture.php:18`, `tests/browser/product-export-selection-fixture.php:13`
+- `database.connections.{$databaseConnection}.database` (1): `app/Services/AI/AIWorkerRuntimeIdentityService.php:24`
+- `database.connections.{$databaseConnection}.host` (1): `app/Services/AI/AIWorkerRuntimeIdentityService.php:22`
+- `database.connections.{$databaseConnection}.port` (1): `app/Services/AI/AIWorkerRuntimeIdentityService.php:23`
+- `database.default` (23): `app/Services/AI/AIWorkerDesiredStateService.php:81`, `app/Services/AI/AIWorkerRuntimeIdentityService.php:11`, `app/Services/AI/PilotRuntimeGuard.php:14`, `app/Console/Commands/VerifyCatalogSourceIdentity.php:41`, `app/Console/Commands/VerifyCatalogSourceIdentity.php:42`, `tests/worker-import-smoke.php:7`, `tests/browser/ai-product-action-matrix-fixture.php:21`, `tests/browser/ai-product-bulk-real-provider-probe.php:66`, `tests/browser/ai-product-bulk-real-provider-probe.php:67`, `tests/browser/compare-scope-fixture.php:13`, `tests/browser/comprehensive-fixture.php:8`, `tests/browser/configure-http-runtime.php:8`, `tests/browser/dealer-fixture.php:17`, `tests/browser/hero-upload-settings-fixture.php:14`, `tests/browser/isolated-database-seeder.php:20`, `tests/browser/isolated-database-seeder.php:22`, `tests/browser/product-bulk-technical-fixture.php:8`, `tests/browser/product-data-governance-fixture.php:19`, `tests/browser/product-export-selection-fixture.php:12`, `tests/Feature/AIWorkerIntegrationReadinessTest.php:52`, `tests/Feature/AIWorkerIntegrationReadinessTest.php:53`, `tests/scripts/mysql-product-transfer.php:12`, `tests/scripts/mysql-product-transfer.php:41`
+- `dealers.` (10): `app/Services/Dealer/DealerDirectoryService.php:38`, `app/Services/Dealer/DealerDirectoryService.php:86`, `app/Services/Dealer/DealerValidation.php:46`, `app/Http/Controllers/DealerController.php:34`, `app/Http/Controllers/DealerController.php:91`, `app/Http/Controllers/DealerController.php:94`, `app/Filament/Resources/Dealers/DealerResource.php:60`, `app/Filament/Resources/Dealers/DealerResource.php:69`, `app/Console/Commands/ImportDealerLocations.php:26`, `tests/browser/dealer-fixture.php:34`
+- `dealers.current_version` (6): `app/Services/Dealer/DealerHomepageService.php:103`, `app/Filament/Pages/ManageSiteSettings.php:635`, `tests/browser/comprehensive-fixture.php:52`, `tests/browser/comprehensive-fixture.php:57`, `tests/Feature/ComprehensiveUxTest.php:19`, `tests/Feature/ComprehensiveUxTest.php:20`
+- `dealers.master_path` (1): `app/Console/Commands/ImportDealerLocations.php:18`
+- `dealers.radii` (3): `app/Filament/Pages/ManageSiteSettings.php:631`, `resources/views/dealers/homepage.blade.php:49`, `resources/views/dealers/index.blade.php:21`
+- `dealers.tile_attribution` (1): `resources/views/components/dealer-map.blade.php:3`
+- `dealers.tile_url` (1): `resources/views/components/dealer-map.blade.php:3`
+- `dealers.{$scheme}_version` (1): `tests/Feature/DealerModuleTest.php:37`
+- `filament.default_filesystem_disk` (3): `app/Services/Media/R2ConnectionService.php:201`, `tests/Feature/R2ConsistencyRegressionTest.php:119`, `tests/Feature/R2ConsistencyRegressionTest.php:157`
+- `filesystems.default` (4): `app/Services/Media/R2ConnectionService.php:195`, `app/Services/Operations/SystemHealthService.php:125`, `tests/Feature/R2ConsistencyRegressionTest.php:118`, `tests/Feature/R2ConsistencyRegressionTest.php:156`
+- `gemini.api_key` (1): `app/Services/Gemini/GeminiService.php:19`
+- `gemini.endpoint` (1): `app/Services/Gemini/GeminiService.php:21`
+- `gemini.generation` (1): `app/Services/Gemini/GeminiService.php:22`
+- `gemini.model` (1): `app/Services/Gemini/GeminiService.php:20`
+- `gemini.prompts.blog_draft` (1): `app/Services/Gemini/GeminiService.php:90`
+- `gemini.prompts.blog_faq` (1): `app/Services/Gemini/GeminiService.php:124`
+- `gemini.prompts.blog_internal_links` (1): `app/Services/Gemini/GeminiService.php:148`
+- `gemini.prompts.blog_meta` (1): `app/Services/Gemini/GeminiService.php:136`
+- `gemini.prompts.blog_outline` (1): `app/Services/Gemini/GeminiService.php:76`
+- `gemini.prompts.tag_suggestions` (1): `app/Services/Gemini/GeminiService.php:105`
+- `hvac.btu.area_ranges` (1): `app/Services/Calculator/BtuCalculatorService.php:554`
+- `hvac.btu.baseline_ceiling_m` (2): `app/Services/Calculator/BtuCalculatorService.php:132`, `app/Services/Calculator/CalculatorRuleSetResolver.php:35`
+- `hvac.btu.btu_per_hp` (1): `app/Services/Calculator/BtuCalculatorService.php:566`
+- `hvac.btu.extra_person_btu` (2): `app/Services/Calculator/BtuCalculatorService.php:166`, `app/Services/Calculator/Methods/VolumeCalculationMethod.php:53`
+- `hvac.btu.faq` (2): `app/Http/Controllers/BtuCalculatorController.php:43`, `tests/Feature/BtuCalculatorGovernanceTest.php:114`
+- `hvac.btu.heat_equipment_multiplier` (2): `app/Services/Calculator/BtuCalculatorService.php:156`, `app/Services/Calculator/Methods/VolumeCalculationMethod.php:45`
+- `hvac.btu.input_bounds` (1): `app/Services/Calculator/BtuCalculatorService.php:514`
+- `hvac.btu.people_included_in_base` (2): `app/Services/Calculator/BtuCalculatorService.php:165`, `app/Services/Calculator/Methods/VolumeCalculationMethod.php:52`
+- `hvac.btu.standard_tiers` (1): `app/Services/Calculator/BtuCalculatorService.php:61`
+- `hvac.btu.sunlight_multiplier` (2): `app/Services/Calculator/BtuCalculatorService.php:145`, `app/Services/Calculator/Methods/VolumeCalculationMethod.php:36`
+- `hvac.btu.w_to_btu` (2): `app/Services/Calculator/BtuCalculatorService.php:561`, `app/Services/Calculator/Methods/VolumeCalculationMethod.php:25`
+- `hvac_calculator_rules.active.{$method->value}` (1): `app/Services/Calculator/CalculatorRuleSetResolver.php:82`
+- `hvac_calculator_rules.rules.{$areaVersion}` (1): `app/Services/Calculator/CalculatorRuleSetResolver.php:28`
+- `hvac_calculator_rules.rules.{$version}` (1): `app/Services/Calculator/CalculatorRuleSetResolver.php:19`
+- `hvac_calculator_rules.space_types` (2): `app/Services/Calculator/CalculatorRuleSetResolver.php:36`, `tests/Feature/BtuCalculatorV2ActivationTest.php:113`
+- `hvac_equipment_types.model_max_oversize_delta_btu` (1): `app/Services/Calculator/EquipmentTypeRecommendationService.php:193`
+- `hvac_equipment_types.types` (4): `app/Services/Calculator/EquipmentTypeRecommendationService.php:24`, `app/Services/Calculator/EquipmentTypeRecommendationService.php:42`, `app/Services/Calculator/EquipmentTypeRecommendationService.php:128`, `app/Services/Calculator/EquipmentTypeRecommendationService.php:228`
+- `hvac_equipment_types.types.{$this->value}.label` (1): `app/Enums/EquipmentType.php:16`
+- `import-export.allowed_import_types` (1): `app/Services/DataTransfer/SpreadsheetFileGuard.php:31`
+- `import-export.limits.` (1): `app/Services/DataTransfer/SpreadsheetFileGuard.php:143`
+- `import-export.limits.max_file_size_mb` (2): `app/Services/DataTransfer/DataImportService.php:921`, `app/Services/DataTransfer/DataImportService.php:922`
+- `import-export.queue_threshold` (1): `app/Services/DataTransfer/DataImportService.php:192`
+- `livewire.temporary_file_upload.rules` (1): `tests/Feature/UploadSettingServiceTest.php:109`
+- `mail.from.address` (5): `app/Providers/AppServiceProvider.php:118`, `app/Services/Mail/Providers/BrevoMailProvider.php:45`, `app/Services/Mail/Providers/MailgunMailProvider.php:50`, `app/Services/Mail/Providers/SendGridMailProvider.php:45`, `app/Services/Mail/Providers/SmtpMailProvider.php:64`
+- `mail.from.name` (1): `app/Providers/AppServiceProvider.php:119`
+- `marketing_integrations` (1): `app/Services/Marketing/MarketingIntegrationHealthService.php:260`
+- `marketing_integrations.bing_webmaster.api_key` (1): `app/Services/Marketing/BingWebmasterClient.php:34`
+- `marketing_integrations.ga4.access_token` (1): `app/Services/Marketing/GA4DataClient.php:27`
+- `marketing_integrations.google_ads.access_token` (1): `app/Services/Marketing/GoogleAdsConversionUploadClient.php:36`
+- `marketing_integrations.google_ads.api_version` (1): `app/Services/Marketing/GoogleAdsConversionUploadClient.php:22`
+- `marketing_integrations.google_ads.conversion_action_id` (1): `app/Services/Marketing/GoogleAdsOfflineConversionService.php:166`
+- `marketing_integrations.google_ads.conversion_action_resource_name` (1): `app/Services/Marketing/GoogleAdsOfflineConversionService.php:160`
+- `marketing_integrations.google_ads.customer_id` (2): `app/Services/Marketing/GoogleAdsConversionUploadClient.php:64`, `app/Services/Marketing/GoogleAdsOfflineConversionService.php:177`
+- `marketing_integrations.google_ads.default_currency_code` (1): `app/Services/Marketing/GoogleAdsOfflineConversionService.php:45`
+- `marketing_integrations.google_ads.developer_token` (1): `app/Services/Marketing/GoogleAdsConversionUploadClient.php:37`
+- `marketing_integrations.google_ads.login_customer_id` (1): `app/Services/Marketing/GoogleAdsConversionUploadClient.php:48`
+- `marketing_integrations.google_search_console.access_token` (1): `app/Services/Marketing/GoogleSearchConsoleClient.php:48`
+- `marketing_integrations.indexnow.key` (1): `app/Services/Marketing/IndexNowClient.php:12`
+- `marketing_integrations.indexnow.key_location` (1): `app/Services/Marketing/IndexNowClient.php:24`
+- `media.directories.images` (1): `config/media.php:38`
+- `media.disk` (1): `app/Services/Media/R2ConnectionService.php:196`
+- `media.folders.blog` (2): `app/Filament/Resources/Posts/Schemas/PostForm.php:64`, `app/Filament/Resources/Posts/Schemas/PostForm.php:73`
+- `media.folders.products` (2): `app/Filament/Resources/Products/Schemas/ProductForm.php:258`, `app/Filament/Resources/Products/Schemas/ProductForm.php:271`
+- `media.folders.products_gallery` (1): `app/Filament/Resources/Products/Schemas/ProductForm.php:280`
+- `permission.cache.key` (1): `database/migrations/2026_05_06_143244_create_permission_tables.php:119`
+- `permission.cache.store` (2): `database/migrations/2026_05_06_143244_create_permission_tables.php:118`, `database/migrations/2026_05_06_143244_create_permission_tables.php:118`
+- `permission.column_names` (1): `database/migrations/2026_05_06_143244_create_permission_tables.php:16`
+- `permission.table_names` (2): `database/migrations/2026_05_06_143244_create_permission_tables.php:15`, `database/migrations/2026_05_06_143244_create_permission_tables.php:127`
+- `permission.teams` (1): `database/migrations/2026_05_06_143244_create_permission_tables.php:14`
+- `permission.testing` (2): `database/migrations/2026_05_06_143244_create_permission_tables.php:40`, `database/migrations/2026_05_06_143244_create_permission_tables.php:47`
+- `permissions` (7): `app/Filament/Resources/Users/RoleResource.php:66`, `app/Filament/Resources/Users/Pages/CreateRole.php:24`, `app/Filament/Resources/Users/Pages/EditRole.php:33`, `app/Filament/Resources/Users/Pages/EditRole.php:64`, `app/Console/Commands/SyncPermissions.php:116`, `tests/Feature/AuditFixesTest.php:12`, `tests/Feature/ImportGovernanceTest.php:70`
+- `permissions.ai_worker.permissions.manage` (1): `tests/Feature/AIWorkerAdminControlTest.php:147`
+- `permissions.{$module}.permissions` (1): `tests/Feature/ImportGovernanceTest.php:71`
+- `queue.connections.database.retry_after` (1): `tests/Feature/AIWorkerIntegrationReadinessTest.php:55`
+- `queue.connections.{$connection}.connection` (1): `app/Services/AI/AIWorkerRuntimeIdentityService.php:11`
+- `queue.default` (6): `app/Services/AI/AIQueueMonitor.php:97`, `app/Services/AI/AIWorkerRuntimeIdentityService.php:10`, `app/Services/DataTransfer/DataImportService.php:192`, `app/Console/Commands/AIManagedChildWorker.php:26`, `app/Console/Commands/AIManagedWorker.php:38`, `tests/Feature/AIWorkerIntegrationReadinessTest.php:50`
+- `seo.defaults.meta_description` (3): `resources/views/layouts/app.blade.php:9`, `resources/views/layouts/app.blade.php:10`, `resources/views/components/layouts/app.blade.php:22`
+- `seo.defaults.robots` (1): `resources/views/layouts/app.blade.php:11`
+- `seo.defaults.title` (1): `resources/views/components/layouts/app.blade.php:21`
+- `seo.defaults.title_suffix` (7): `resources/views/blog/index.blade.php:2`, `resources/views/blog/show.blade.php:2`, `resources/views/brands/index.blade.php:2`, `resources/views/brands/show.blade.php:2`, `resources/views/pages/contact.blade.php:2`, `resources/views/products/category.blade.php:2`, `resources/views/products/show.blade.php:2`
+- `seo.og.image` (1): `app/Services/Seo/SeoManager.php:150`
+- `seo.og.locale` (2): `resources/views/layouts/app.blade.php:39`, `resources/views/components/layouts/app.blade.php:34`
+- `seo.og.site_name` (6): `resources/views/blog/show.blade.php:159`, `resources/views/landing/index.blade.php:27`, `resources/views/layouts/app.blade.php:38`, `resources/views/components/layouts/app.blade.php:33`, `resources/views/components/layouts/app.blade.php:77`, `resources/views/components/layouts/app.blade.php:95`
+- `seo.og.type` (2): `resources/views/layouts/app.blade.php:34`, `resources/views/components/layouts/app.blade.php:29`
+- `seo.sitemap.base_url` (1): `app/Services/Sitemap/SitemapService.php:23`
+- `seo.sitemap.categories_changefreq` (1): `app/Services/Sitemap/SitemapService.php:101`
+- `seo.sitemap.categories_priority` (1): `app/Services/Sitemap/SitemapService.php:102`
+- `seo.sitemap.posts_changefreq` (1): `app/Services/Sitemap/SitemapService.php:121`
+- `seo.sitemap.posts_priority` (1): `app/Services/Sitemap/SitemapService.php:122`
+- `seo.sitemap.products_changefreq` (1): `app/Services/Sitemap/SitemapService.php:81`
+- `seo.sitemap.products_priority` (1): `app/Services/Sitemap/SitemapService.php:82`
+
+## env — 180 mẫu
+
+- `ADMIN_EMAIL` (2): `app/Console/Commands/AppInstall.php:112`, `database/seeders/AdminUserSeeder.php:30`
+- `ADMIN_NAME` (1): `database/seeders/AdminUserSeeder.php:29`
+- `ADMIN_PASSWORD` (5): `database/seeders/AdminUserSeeder.php:31`, `tests/browser/ai-guard-real-provider-fixture.php:89`, `tests/browser/ai-product-action-matrix-fixture.php:152`, `tests/browser/comprehensive-fixture.php:46`, `tests/browser/comprehensive-fixture.php:66`
+- `AI_ALERT_COOLDOWN_SECONDS` (1): `config/ai.php:40`
+- `AI_GOVERNED_QUEUE` (1): `config/ai.php:5`
+- `AI_HARD_BUDGET_MAX_OUTPUT_TOKENS` (1): `config/ai.php:11`
+- `AI_JOBS_LOG_DAYS` (1): `config/logging.php:80`
+- `AI_JOBS_LOG_LEVEL` (1): `config/logging.php:79`
+- `AI_PRODUCTION_ALLOW_FALLBACK` (1): `config/ai.php:22`
+- `AI_PRODUCTION_CONNECT_TIMEOUT` (1): `config/ai.php:19`
+- `AI_PRODUCTION_GOVERNANCE_VERSION` (1): `config/ai.php:17`
+- `AI_PRODUCTION_MAX_ATTEMPTS` (1): `config/ai.php:20`
+- `AI_PRODUCTION_MAX_RETRIES` (1): `config/ai.php:21`
+- `AI_PRODUCTION_MODEL` (1): `config/ai.php:15`
+- `AI_PRODUCTION_PROMPT_VERSION` (1): `config/ai.php:16`
+- `AI_PRODUCTION_PROVIDER` (1): `config/ai.php:14`
+- `AI_PRODUCTION_REQUEST_TIMEOUT` (1): `config/ai.php:18`
+- `AI_SINGLE_OPERATOR_ENABLED` (1): `config/ai.php:28`
+- `AI_SINGLE_OPERATOR_ENFORCE_IN_TESTING` (1): `config/ai.php:32`
+- `AI_SINGLE_OPERATOR_SUPER_ADMIN_EXCEPTION` (1): `config/ai.php:31`
+- `AI_SINGLE_OPERATOR_USER_ID` (1): `config/ai.php:29`
+- `APP_BUILD_ID` (1): `config/app.php:32`
+- `APP_DEBUG` (1): `config/app.php:45`
+- `APP_ENV` (1): `config/app.php:29`
+- `APP_FAKER_LOCALE` (1): `config/app.php:88`
+- `APP_FALLBACK_LOCALE` (1): `config/app.php:86`
+- `APP_KEY` (1): `config/app.php:103`
+- `APP_LOCALE` (1): `config/app.php:84`
+- `APP_MAINTENANCE_DRIVER` (1): `config/app.php:125`
+- `APP_MAINTENANCE_STORE` (1): `config/app.php:126`
+- `APP_NAME` (6): `config/app.php:16`, `config/cache.php:115`, `config/database.php:152`, `config/logging.php:87`, `config/mail.php:115`, `config/session.php:132`
+- `APP_PREVIOUS_KEYS` (1): `config/app.php:107`
+- `APP_URL` (8): `config/app.php:58`, `config/filesystems.php:44`, `config/mail.php:49`, `config/seo.php:17`, `config/seo.php:41`, `config/seo.php:66`, `database/seeders/SiteSettingSeeder.php:54`, `database/seeders/SiteSettingSeeder.php:63`
+- `AUTH_GUARD` (1): `config/auth.php:19`
+- `AUTH_MODEL` (1): `config/auth.php:67`
+- `AUTH_PASSWORD_BROKER` (1): `config/auth.php:20`
+- `AUTH_PASSWORD_RESET_TOKEN_TABLE` (1): `config/auth.php:98`
+- `AUTH_PASSWORD_TIMEOUT` (1): `config/auth.php:115`
+- `AWS_ACCESS_KEY_ID` (4): `config/cache.php:83`, `config/filesystems.php:51`, `config/queue.php:60`, `config/services.php:26`
+- `AWS_BUCKET` (1): `config/filesystems.php:54`
+- `AWS_DEFAULT_REGION` (4): `config/cache.php:85`, `config/filesystems.php:53`, `config/queue.php:65`, `config/services.php:28`
+- `AWS_ENDPOINT` (1): `config/filesystems.php:56`
+- `AWS_SECRET_ACCESS_KEY` (4): `config/cache.php:84`, `config/filesystems.php:52`, `config/queue.php:61`, `config/services.php:27`
+- `AWS_URL` (1): `config/filesystems.php:55`
+- `AWS_USE_PATH_STYLE_ENDPOINT` (1): `config/filesystems.php:57`
+- `BEANSTALKD_QUEUE` (1): `config/queue.php:52`
+- `BEANSTALKD_QUEUE_HOST` (1): `config/queue.php:51`
+- `BEANSTALKD_QUEUE_RETRY_AFTER` (1): `config/queue.php:53`
+- `BING_WEBMASTER_API_KEY` (1): `config/marketing_integrations.php:31`
+- `BING_WEBMASTER_SITE_URL` (1): `config/marketing_integrations.php:32`
+- `CACHE_PREFIX` (1): `config/cache.php:115`
+- `CACHE_STORE` (1): `config/cache.php:18`
+- `CATALOGUE_SOURCE_ROOT` (1): `config/catalogue.php:5`
+- `CLOUDFLARE_R2_ACCESS_KEY_ID` (2): `config/filesystems.php:64`, `config/media.php:65`
+- `CLOUDFLARE_R2_BUCKET` (2): `config/filesystems.php:67`, `config/media.php:67`
+- `CLOUDFLARE_R2_ENDPOINT` (2): `config/filesystems.php:69`, `config/media.php:68`
+- `CLOUDFLARE_R2_SECRET_ACCESS_KEY` (2): `config/filesystems.php:65`, `config/media.php:66`
+- `CLOUDFLARE_R2_URL` (2): `config/filesystems.php:68`, `config/media.php:69`
+- `DB_CACHE_CONNECTION` (1): `config/cache.php:44`
+- `DB_CACHE_LOCK_CONNECTION` (1): `config/cache.php:46`
+- `DB_CACHE_LOCK_TABLE` (1): `config/cache.php:47`
+- `DB_CACHE_TABLE` (1): `config/cache.php:45`
+- `DB_CHARSET` (4): `config/database.php:56`, `config/database.php:76`, `config/database.php:95`, `config/database.php:110`
+- `DB_COLLATION` (2): `config/database.php:57`, `config/database.php:77`
+- `DB_CONNECTION` (3): `config/database.php:20`, `config/queue.php:108`, `config/queue.php:127`
+- `DB_DATABASE` (5): `config/database.php:38`, `config/database.php:52`, `config/database.php:72`, `config/database.php:92`, `config/database.php:107`
+- `DB_ENCRYPT` (1): `config/database.php:113`
+- `DB_FOREIGN_KEYS` (1): `config/database.php:40`
+- `DB_HOST` (4): `config/database.php:50`, `config/database.php:70`, `config/database.php:90`, `config/database.php:105`
+- `DB_PASSWORD` (4): `config/database.php:54`, `config/database.php:74`, `config/database.php:94`, `config/database.php:109`
+- `DB_PORT` (4): `config/database.php:51`, `config/database.php:71`, `config/database.php:91`, `config/database.php:106`
+- `DB_QUEUE` (1): `config/queue.php:42`
+- `DB_QUEUE_CONNECTION` (1): `config/queue.php:40`
+- `DB_QUEUE_RETRY_AFTER` (1): `config/queue.php:45`
+- `DB_QUEUE_TABLE` (1): `config/queue.php:41`
+- `DB_SOCKET` (2): `config/database.php:55`, `config/database.php:75`
+- `DB_SSLMODE` (1): `config/database.php:99`
+- `DB_TRUST_SERVER_CERTIFICATE` (1): `config/database.php:114`
+- `DB_URL` (5): `config/database.php:37`, `config/database.php:49`, `config/database.php:69`, `config/database.php:89`, `config/database.php:104`
+- `DB_USERNAME` (4): `config/database.php:53`, `config/database.php:73`, `config/database.php:93`, `config/database.php:108`
+- `DEALER_TILE_ATTRIBUTION` (1): `config/dealers.php:4`
+- `DEALER_TILE_URL` (1): `config/dealers.php:5`
+- `DYNAMODB_CACHE_TABLE` (1): `config/cache.php:86`
+- `DYNAMODB_ENDPOINT` (1): `config/cache.php:87`
+- `FILESYSTEM_DISK` (1): `config/filesystems.php:16`
+- `GA4_ACCESS_TOKEN` (1): `config/marketing_integrations.php:15`
+- `GA4_PROPERTY_ID` (1): `config/marketing_integrations.php:14`
+- `GEMINI_API_KEY` (1): `config/gemini.php:11`
+- `GEMINI_MODEL` (1): `config/gemini.php:13`
+- `GOOGLE_ADS_ACCESS_TOKEN` (1): `config/marketing_integrations.php:24`
+- `GOOGLE_ADS_API_VERSION` (1): `config/marketing_integrations.php:20`
+- `GOOGLE_ADS_CONVERSION_ACTION_ID` (1): `config/marketing_integrations.php:26`
+- `GOOGLE_ADS_CONVERSION_ACTION_RESOURCE_NAME` (1): `config/marketing_integrations.php:25`
+- `GOOGLE_ADS_CUSTOMER_ID` (1): `config/marketing_integrations.php:22`
+- `GOOGLE_ADS_DEFAULT_CURRENCY_CODE` (1): `config/marketing_integrations.php:27`
+- `GOOGLE_ADS_DEVELOPER_TOKEN` (1): `config/marketing_integrations.php:21`
+- `GOOGLE_ADS_LOGIN_CUSTOMER_ID` (1): `config/marketing_integrations.php:23`
+- `GOOGLE_SEARCH_CONSOLE_ACCESS_TOKEN` (1): `config/marketing_integrations.php:5`
+- `GOOGLE_SEARCH_CONSOLE_SITE_URL` (1): `config/marketing_integrations.php:6`
+- `INDEXNOW_KEY` (1): `config/marketing_integrations.php:36`
+- `INDEXNOW_KEY_LOCATION` (1): `config/marketing_integrations.php:37`
+- `LOG_CHANNEL` (1): `config/logging.php:21`
+- `LOG_DAILY_DAYS` (1): `config/logging.php:72`
+- `LOG_DEPRECATIONS_CHANNEL` (1): `config/logging.php:35`
+- `LOG_DEPRECATIONS_TRACE` (1): `config/logging.php:36`
+- `LOG_LEVEL` (8): `config/logging.php:64`, `config/logging.php:71`, `config/logging.php:79`, `config/logging.php:89`, `config/logging.php:95`, `config/logging.php:107`, `config/logging.php:118`, `config/logging.php:125`
+- `LOG_PAPERTRAIL_HANDLER` (1): `config/logging.php:96`
+- `LOG_SLACK_EMOJI` (1): `config/logging.php:88`
+- `LOG_SLACK_USERNAME` (1): `config/logging.php:87`
+- `LOG_SLACK_WEBHOOK_URL` (1): `config/logging.php:86`
+- `LOG_STACK` (1): `config/logging.php:57`
+- `LOG_STDERR_FORMATTER` (1): `config/logging.php:112`
+- `LOG_SYSLOG_FACILITY` (1): `config/logging.php:119`
+- `MAIL_EHLO_DOMAIN` (2): `app/Services/Mail/Providers/SmtpMailProvider.php:105`, `config/mail.php:49`
+- `MAIL_FROM_ADDRESS` (6): `config/mail.php:114`, `database/seeders/SiteSettingSeeder.php:19`, `database/seeders/SiteSettingSeeder.php:27`, `database/seeders/SiteSettingSeeder.php:66`, `database/seeders/SiteSettingSeeder.php:107`, `database/seeders/SiteSettingSeeder.php:114`
+- `MAIL_FROM_NAME` (1): `config/mail.php:115`
+- `MAIL_HOST` (1): `config/mail.php:44`
+- `MAIL_LOG_CHANNEL` (1): `config/mail.php:75`
+- `MAIL_MAILER` (1): `config/mail.php:17`
+- `MAIL_PASSWORD` (1): `config/mail.php:47`
+- `MAIL_PORT` (1): `config/mail.php:45`
+- `MAIL_SCHEME` (1): `config/mail.php:42`
+- `MAIL_SENDMAIL_PATH` (1): `config/mail.php:70`
+- `MAIL_URL` (1): `config/mail.php:43`
+- `MAIL_USERNAME` (1): `config/mail.php:46`
+- `MEDIA_DISK` (1): `config/media.php:15`
+- `MEMCACHED_HOST` (1): `config/cache.php:68`
+- `MEMCACHED_PASSWORD` (1): `config/cache.php:61`
+- `MEMCACHED_PERSISTENT_ID` (1): `config/cache.php:58`
+- `MEMCACHED_PORT` (1): `config/cache.php:69`
+- `MEMCACHED_USERNAME` (1): `config/cache.php:60`
+- `MYSQL_ATTR_SSL_CA` (2): `config/database.php:63`, `config/database.php:83`
+- `PAPERTRAIL_PORT` (2): `config/logging.php:99`, `config/logging.php:100`
+- `PAPERTRAIL_URL` (2): `config/logging.php:98`, `config/logging.php:100`
+- `POSTMARK_API_KEY` (1): `config/services.php:18`
+- `POSTMARK_MESSAGE_STREAM_ID` (1): `config/mail.php:58`
+- `QUEUE_CONNECTION` (1): `config/queue.php:16`
+- `QUEUE_FAILED_DRIVER` (1): `config/queue.php:126`
+- `REDIS_BACKOFF_ALGORITHM` (2): `config/database.php:164`, `config/database.php:177`
+- `REDIS_BACKOFF_BASE` (2): `config/database.php:165`, `config/database.php:178`
+- `REDIS_BACKOFF_CAP` (2): `config/database.php:166`, `config/database.php:179`
+- `REDIS_CACHE_CONNECTION` (1): `config/cache.php:77`
+- `REDIS_CACHE_DB` (1): `config/database.php:175`
+- `REDIS_CACHE_LOCK_CONNECTION` (1): `config/cache.php:78`
+- `REDIS_CLIENT` (1): `config/database.php:148`
+- `REDIS_CLUSTER` (1): `config/database.php:151`
+- `REDIS_DB` (1): `config/database.php:162`
+- `REDIS_HOST` (2): `config/database.php:158`, `config/database.php:171`
+- `REDIS_MAX_RETRIES` (2): `config/database.php:163`, `config/database.php:176`
+- `REDIS_PASSWORD` (2): `config/database.php:160`, `config/database.php:173`
+- `REDIS_PERSISTENT` (1): `config/database.php:153`
+- `REDIS_PORT` (2): `config/database.php:161`, `config/database.php:174`
+- `REDIS_PREFIX` (1): `config/database.php:152`
+- `REDIS_QUEUE` (1): `config/queue.php:72`
+- `REDIS_QUEUE_CONNECTION` (1): `config/queue.php:71`
+- `REDIS_QUEUE_RETRY_AFTER` (1): `config/queue.php:73`
+- `REDIS_URL` (2): `config/database.php:157`, `config/database.php:170`
+- `REDIS_USERNAME` (2): `config/database.php:159`, `config/database.php:172`
+- `RESEND_API_KEY` (1): `config/services.php:22`
+- `SESSION_CONNECTION` (1): `config/session.php:76`
+- `SESSION_DOMAIN` (1): `config/session.php:159`
+- `SESSION_DRIVER` (1): `config/session.php:21`
+- `SESSION_ENCRYPT` (1): `config/session.php:50`
+- `SESSION_EXPIRE_ON_CLOSE` (1): `config/session.php:37`
+- `SESSION_HTTP_ONLY` (1): `config/session.php:185`
+- `SESSION_LIFETIME` (1): `config/session.php:35`
+- `SESSION_PARTITIONED_COOKIE` (1): `config/session.php:215`
+- `SESSION_PATH` (1): `config/session.php:146`
+- `SESSION_SAME_SITE` (1): `config/session.php:202`
+- `SESSION_SECURE_COOKIE` (1): `config/session.php:172`
+- `SESSION_STORE` (1): `config/session.php:104`
+- `SESSION_TABLE` (1): `config/session.php:89`
+- `SLACK_BOT_USER_DEFAULT_CHANNEL` (1): `config/services.php:34`
+- `SLACK_BOT_USER_OAUTH_TOKEN` (1): `config/services.php:33`
+- `SQS_PREFIX` (1): `config/queue.php:62`
+- `SQS_QUEUE` (1): `config/queue.php:63`
+- `SQS_SUFFIX` (1): `config/queue.php:64`
+- `STAFF_EMAIL` (1): `database/seeders/AdminUserSeeder.php:61`
+- `STAFF_NAME` (1): `database/seeders/AdminUserSeeder.php:68`
+- `STAFF_PASSWORD` (1): `database/seeders/AdminUserSeeder.php:62`
+
+## upload — 6 mẫu
+
+- `FileUpload::make(` (31): `app/Filament/Pages/DataTransferPage.php:229`, `app/Filament/Pages/ManageSiteSettings.php:203`, `app/Filament/Pages/ManageSiteSettings.php:210`, `app/Filament/Pages/ManageSiteSettings.php:217`, `app/Filament/Pages/ManageSiteSettings.php:232`, `app/Filament/Pages/ManageSiteSettings.php:239`, `app/Filament/Pages/ManageSiteSettings.php:682`, `app/Filament/Traits/HasDataTransferActions.php:312`, `app/Filament/Resources/Dealers/DealerResource.php:114`, `app/Filament/Resources/Dealers/DealerResource.php:115`, `app/Filament/Resources/Users/UserResource.php:120`, `app/Filament/Resources/Testimonials/Schemas/TestimonialForm.php:61`, `app/Filament/Resources/Testimonials/Schemas/TestimonialForm.php:67`, `app/Filament/Resources/SiteCampaigns/Schemas/SiteCampaignForm.php:80`, `app/Filament/Resources/QuoteCommitments/Schemas/QuoteCommitmentBlockForm.php:97`, `app/Filament/Resources/Products/RelationManagers/ProductDocumentsRelationManager.php:35`, `app/Filament/Resources/Products/Schemas/ProductForm.php:267`, `app/Filament/Resources/Products/Schemas/ProductForm.php:275`, `app/Filament/Resources/Products/Schemas/ProductForm.php:289`, `app/Filament/Resources/Products/Schemas/ProductForm.php:349`, `app/Filament/Resources/ProductReviews/Schemas/ProductReviewForm.php:88`, `app/Filament/Resources/ProductCategories/Schemas/ProductCategoryForm.php:222`, `app/Filament/Resources/Posts/Schemas/PostForm.php:69`, `app/Filament/Resources/Posts/Schemas/PostForm.php:130`, `app/Filament/Resources/HomeBenefitItems/Schemas/HomeBenefitItemForm.php:63`, `app/Filament/Resources/HeroSlides/Schemas/HeroSlideForm.php:111`, `app/Filament/Resources/HeroSlides/Schemas/HeroSlideForm.php:123`, `app/Filament/Resources/CaseStudies/Schemas/CaseStudyForm.php:68`, `app/Filament/Resources/CaseStudies/Schemas/CaseStudyForm.php:72`, `app/Filament/Resources/CaseStudies/Schemas/CaseStudyForm.php:86`, `app/Filament/Resources/Brands/Schemas/BrandForm.php:76`
+- `UploadedFile` (14): `app/Services/Media/MediaDiskService.php:188`, `app/Services/Media/MediaDiskService.php:193`, `app/Filament/Pages/DataTransferPage.php:23`, `app/Filament/Pages/DataTransferPage.php:246`, `app/Filament/Pages/DataTransferPage.php:272`, `app/Filament/Pages/ManageSiteSettings.php:1204`, `app/Filament/Traits/HasDataTransferActions.php:20`, `app/Filament/Traits/HasDataTransferActions.php:333`, `app/Filament/Traits/HasDataTransferActions.php:357`, `app/Filament/Resources/Products/RelationManagers/ProductDocumentsRelationManager.php:13`, `app/Filament/Resources/Products/RelationManagers/ProductDocumentsRelationManager.php:46`, `tests/Feature/R2ConsistencyRegressionTest.php:135`, `tests/Feature/R2ConsistencyRegressionTest.php:137`, `tests/Feature/UploadSettingServiceTest.php:79`
+- `acceptedFileTypes(` (15): `app/Filament/Pages/DataTransferPage.php:232`, `app/Filament/Pages/ManageSiteSettings.php:209`, `app/Filament/Pages/ManageSiteSettings.php:688`, `app/Filament/Traits/HasDataTransferActions.php:315`, `app/Filament/Resources/SiteCampaigns/Schemas/SiteCampaignForm.php:84`, `app/Filament/Resources/QuoteCommitments/Schemas/QuoteCommitmentBlockForm.php:101`, `app/Filament/Resources/Products/RelationManagers/ProductDocumentsRelationManager.php:40`, `app/Filament/Resources/Products/Schemas/ProductForm.php:274`, `app/Filament/Resources/Products/Schemas/ProductForm.php:285`, `app/Filament/Resources/Products/Schemas/ProductForm.php:292`, `app/Filament/Resources/ProductReviews/Schemas/ProductReviewForm.php:97`, `app/Filament/Resources/HomeBenefitItems/Schemas/HomeBenefitItemForm.php:67`, `app/Filament/Resources/HeroSlides/Schemas/HeroSlideForm.php:117`, `app/Filament/Resources/HeroSlides/Schemas/HeroSlideForm.php:127`, `app/Filament/Resources/Brands/Schemas/BrandForm.php:82`
+- `hasFile(` (1): `app/Http/Controllers/ProductInteractionController.php:80`
+- `maxFiles(` (2): `app/Filament/Resources/Products/Schemas/ProductForm.php:284`, `app/Filament/Resources/ProductReviews/Schemas/ProductReviewForm.php:95`
+- `maxSize(` (23): `app/Services/Settings/UploadSettingService.php:9`, `app/Filament/Pages/DataTransferPage.php:233`, `app/Filament/Pages/ManageSiteSettings.php:208`, `app/Filament/Pages/ManageSiteSettings.php:215`, `app/Filament/Pages/ManageSiteSettings.php:222`, `app/Filament/Pages/ManageSiteSettings.php:237`, `app/Filament/Pages/ManageSiteSettings.php:244`, `app/Filament/Pages/ManageSiteSettings.php:687`, `app/Filament/Traits/HasDataTransferActions.php:316`, `app/Filament/Resources/Dealers/DealerResource.php:114`, `app/Filament/Resources/Dealers/DealerResource.php:115`, `app/Filament/Resources/Users/UserResource.php:127`, `app/Filament/Resources/SiteCampaigns/Schemas/SiteCampaignForm.php:85`, `app/Filament/Resources/QuoteCommitments/Schemas/QuoteCommitmentBlockForm.php:102`, `app/Filament/Resources/Products/RelationManagers/ProductDocumentsRelationManager.php:41`, `app/Filament/Resources/Products/Schemas/ProductForm.php:273`, `app/Filament/Resources/Products/Schemas/ProductForm.php:283`, `app/Filament/Resources/Products/Schemas/ProductForm.php:293`, `app/Filament/Resources/ProductReviews/Schemas/ProductReviewForm.php:96`, `app/Filament/Resources/HomeBenefitItems/Schemas/HomeBenefitItemForm.php:68`, `app/Filament/Resources/HeroSlides/Schemas/HeroSlideForm.php:118`, `app/Filament/Resources/HeroSlides/Schemas/HeroSlideForm.php:128`, `app/Filament/Resources/Brands/Schemas/BrandForm.php:81`

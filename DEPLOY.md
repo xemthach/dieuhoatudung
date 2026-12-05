@@ -1,5 +1,9 @@
 # Triển khai Điều Hòa Tủ Đứng
 
+## Nâng cấp Live lên v1.33.22 — Global Settings
+
+Thực hiện [hướng dẫn v1.33.22](docs/deploy-v1.33.22.md). Đây là bản sửa một phần: audit toàn hệ thống còn PARTIAL, PHP web/proxy Live và staging chưa được agent xác minh. Không điền PASS cho kiểm tra chưa chạy; operator phải hoàn thành backup/restore và kiểm tra bản sao trước khi deploy. Không seed/reset SiteSetting. Xem docs/audits/global-settings-consistency.md.
+
 ## Cập nhật v1.33.21 — code và dataset catalogue review
 
 **Dùng hướng dẫn mới [docs/deploy-v1.33.21.md](docs/deploy-v1.33.21.md).** Nó thay thế các khối chọn tag v1.33.20 bên dưới cho lần nâng cấp này. Dataset đã nằm cùng code; `deploy.sh` tự nạp DB sau migration và kiểm tra dữ liệu nghiệp vụ, không chỉ checkout file. Waiver v1.33.20 không áp dụng cho bản này. Chưa có thao tác triển khai Live bởi agent.
