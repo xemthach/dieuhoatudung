@@ -112,6 +112,9 @@ final class AiContentStatusPresenter
             'duplicate_in_progress' => 'Sản phẩm đang có yêu cầu AI trùng đang xử lý.',
             'blocked_permission_revoked' => 'Quyền AI của người tạo không còn hợp lệ.',
             'stale_technical_context' => 'Dữ liệu kỹ thuật đã thay đổi, cần tạo lại yêu cầu.',
+            'single_operator_configuration_invalid' => 'Cấu hình rollout AI chưa hợp lệ. Quản trị vận hành cần kiểm tra operator và chế độ duyệt thủ công.',
+            'single_operator_operator_mismatch' => 'Rollout hiện chỉ cho operator được chỉ định thực hiện thao tác này.',
+            'super_admin_break_glass_only' => 'Rollout yêu cầu operator được ủy quyền. Chính sách hiện tại giới hạn tài khoản Super Admin.',
         ];
         $normalizedCode = strtolower((string) $code);
         if (isset($governanceReasons[$normalizedCode])) {

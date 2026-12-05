@@ -33,7 +33,8 @@ class AIProductContentSystemTest extends TestCase
 
     public function test_single_job_duplicate_guard_records_reason_and_finishes_parent_job(): void
     {
-        $product = $this->product();
+        // Queue workers hydrate persisted decimal/JSON values from the DB.
+        $product = $this->product()->refresh();
         $config = $this->config(['operation_generation' => 'duplicate-guard-regression']);
         $idempotency = app(AIProductIdempotencyService::class);
 
@@ -57,7 +58,7 @@ class AIProductContentSystemTest extends TestCase
 
         $item->refresh();
         $job->refresh();
-        $this->assertSame('blocked', $item->status);
+        $this->assertSame('blocked', $item->status, json_encode($item->only(['last_error_code', 'last_error_message', 'status_reason'])));
         $this->assertSame('DUPLICATE_IN_PROGRESS', $item->status_reason);
         $this->assertSame('blocked', $job->status);
         $this->assertSame('BLOCKED', $job->canonical_status);
@@ -68,6 +69,16 @@ class AIProductContentSystemTest extends TestCase
             'event' => 'item_blocked',
             'ai_job_id' => $item->id,
         ]);
+    }
+
+    public function test_idempotency_key_preserves_identity_when_mysql_reorders_json_object_keys(): void
+    {
+        $product = $this->product()->refresh();
+        $config = $this->config(['operation_generation' => 'same-operation']);
+        $reordered = $config;
+        $reordered['outputs'] = array_reverse($config['outputs'], true);
+        $service = app(AIProductIdempotencyService::class);
+        $this->assertSame($service->key($product, $config), $service->key($product, $reordered));
     }
 
     public function test_queue_delivery_cannot_reopen_terminal_failed_item(): void
@@ -556,6 +567,29 @@ class AIProductContentSystemTest extends TestCase
 
         $this->assertNotContains('content_too_short:459/800', $result['payload']['warnings']);
         $this->assertContains('IGNORE', array_column($result['payload']['guard_diagnostics'], 'effect'));
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('editorialSettings')]
+    public function test_requested_faq_count_and_missing_headings_follow_the_editorial_setting(string $mode): void
+    {
+        $product = $this->product();
+        $settings = app(\App\Services\Settings\SettingService::class);
+        foreach (['MISSING_H2_H3', 'MISSING_FAQ'] as $key) {
+            $settings->set($key, $mode, 'ai_guard_policy');
+        }
+        $payload = $this->validPayload(content: str_replace(['<h2>', '</h2>', '<h3>', '</h3>'], ['<p>', '</p>', '<p>', '</p>'], $this->content(850)));
+        $payload['faq'] = array_slice($payload['faq'], 0, 1);
+        $result = $this->serviceReturning($payload)->generate($product, $this->config());
+        foreach (['missing_h2_h3', 'missing_faq'] as $issue) {
+            $this->assertSame($mode === 'WARN', in_array($issue, $result['payload']['warnings'], true));
+            $this->assertSame($mode === 'BLOCK', in_array($issue, $result['payload']['blocked_claims'], true));
+        }
+        $this->assertNull($product->fresh()->long_description);
+    }
+
+    public static function editorialSettings(): array
+    {
+        return [['IGNORE'], ['WARN'], ['BLOCK']];
     }
 
     public function test_editorial_guard_block_mode_preserves_evidence_and_blocks_review(): void

@@ -113,6 +113,26 @@ class AiContentWorkflowConsolidationTest extends TestCase
             ->assertSee('Chờ duyệt');
     }
 
+    public function test_seo_only_apply_detects_a_manual_seo_edit_after_submission(): void
+    {
+        Bus::fake();
+        $actor = $this->actor(['post.edit', 'ai_content_job.create', 'ai_content_job.view']);
+        $post = Post::factory()->create(['seo_title' => 'Original']);
+        $workflow = app(PostAiWorkflowService::class);
+        $job = $workflow->createForPost($post, ['ai_requested_fields' => ['seo']], $actor)['job'];
+        $job->update(['status' => AIContentJobStatus::Completed, 'output_meta' => ['seo_title' => 'Suggested']]);
+        $workflow->approve($post, $job, $actor);
+        $post->update(['seo_title' => 'Manual edit']);
+        try {
+            $workflow->apply($post, $job, $actor);
+            $this->fail('A later manual SEO edit must be preserved.');
+        } catch (\RuntimeException $error) {
+            $this->assertSame('AI_POST_TARGET_CONTENT_CHANGED', $error->getMessage());
+        }
+        $this->assertSame('Manual edit', $post->fresh()->seo_title);
+        $this->assertNull(data_get($job->fresh()->input_payload, 'applied_at'));
+    }
+
     public function test_provider_readiness_is_honest_about_connectivity_and_quota(): void
     {
         $provider = AiProvider::create([

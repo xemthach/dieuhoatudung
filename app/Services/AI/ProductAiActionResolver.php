@@ -27,13 +27,13 @@ final class ProductAiActionResolver
         $applyBlocked = $state === 'APPROVED' && $resolved['approved_unapplied'] && ! $apply['can_apply'];
         $blocked = $state === 'INVARIANT_BLOCKED' || $applyBlocked;
         $available = $state === 'AVAILABLE' && in_array('GENERATE', $nextActions, true);
-        $warnings = array_values(array_filter(array_map('strval', (array) ($draft?->warnings_json ?? []))));
+        $warnings = array_column($apply['soft_warnings'], 'code');
 
         $direct = match (true) {
             $available => ['generate'],
             $active => ['processing_status'],
             $state === 'APPLYING' => ['processing_status'],
-            $review => ['preview', 'approve'],
+            $review => $apply['hard_blockers'] === [] ? ['preview', 'approve'] : ['preview', 'block_reason'],
             $approved => ['preview', 'apply'],
             $blocked => ['block_reason'],
             default => [],

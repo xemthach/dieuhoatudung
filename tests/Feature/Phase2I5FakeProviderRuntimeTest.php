@@ -52,7 +52,7 @@ class Phase2I5FakeProviderRuntimeTest extends TestCase
         }
     }
 
-    public function test_fake_missing_structure_is_terminal_and_does_not_persist_draft(): void
+    public function test_worker_persists_draft_with_editorial_warning_for_missing_subheading(): void
     {
         $product = Product::factory()->create();
         $job = AiProductJob::create([
@@ -82,8 +82,8 @@ class Phase2I5FakeProviderRuntimeTest extends TestCase
 
         (new AiProductContentSingleJob($product->id, $job->id, $item->id))->handle(app(\App\Services\Product\AIProductContentSystem::class));
 
-        $this->assertSame('failed', $item->refresh()->status);
-        $this->assertNull($item->draft_id);
-        $this->assertSame('content_structure_failed', $item->last_error_code);
+        $this->assertSame('needs_review', $item->refresh()->status);
+        $this->assertContains('missing_h2_h3', $item->draft->warnings_json);
+        $this->assertNull($item->draft->applied_at);
     }
 }

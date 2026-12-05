@@ -65,8 +65,11 @@ class AiProductContentSingleJob implements ShouldQueue
             $manifest = is_array($job->target_manifest_json) ? $job->target_manifest_json : [];
             $permitted = (array) data_get($manifest, 'permission_snapshot.permitted_product_ids', []);
             $allowed = $actor && ($actor->can('bulk_ai_generate') || $actor->can('product.ai_generate'));
-            if (! $allowed || ($permitted !== [] && ! in_array((int) $product->id, array_map('intval', $permitted), true))) {
-                $this->updateItem($item, ['status' => 'blocked', 'canonical_status' => AIJobStateMachine::BLOCKED, 'status_reason' => 'BLOCKED_PERMISSION_REVOKED', 'last_error_code' => 'BLOCKED_PERMISSION_REVOKED', 'finished_at' => now()]);
+            $denial = ! $allowed || ($permitted !== [] && ! in_array((int) $product->id, array_map('intval', $permitted), true))
+                ? 'BLOCKED_PERMISSION_REVOKED'
+                : app(\App\Services\AI\SingleOperatorControlledRolloutPolicy::class)->denialFor($actor, 'GENERATE');
+            if ($denial !== null) {
+                $this->updateItem($item, ['status' => 'blocked', 'canonical_status' => AIJobStateMachine::BLOCKED, 'status_reason' => $denial, 'last_error_code' => $denial, 'finished_at' => now()]);
                 $this->logTerminalOutcome($technicalLogger, $item?->refresh(), $job, $product);
                 if ($job) $lifecycle->reconcile($job->refresh());
                 return;

@@ -25,10 +25,12 @@ final class AIProductIdempotencyService
 
     public function key(Product $product, array $config, string $operation = 'product_content', ?array $fields = null): string
     {
+        $fields = array_values(array_unique($fields ?? array_keys(array_filter((array) ($config['outputs'] ?? [])))));
+        sort($fields, SORT_STRING);
         $normalized = [
             'product_id' => $product->id,
             'operation' => $config['operation'] ?? $operation,
-            'fields' => $fields ?? array_keys(array_filter((array) ($config['outputs'] ?? []))),
+            'fields' => $fields,
             'technical_context_hash' => $this->contextHash($product),
             'prompt_version' => AIContentGovernance::PROMPT_VERSION,
             'provider_policy' => $config['provider_policy'] ?? 'default',

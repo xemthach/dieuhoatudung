@@ -8,6 +8,7 @@ use App\Models\Product;
 use App\Models\User;
 use App\Services\AI\AIContentGovernance;
 use App\Services\AI\AIManager;
+use App\Services\AI\AiGuardPolicy;
 use App\Services\AI\BulkRuntimeBatchService;
 use App\Services\AI\BulkRuntimeLeaseService;
 use App\Services\AI\BulkRuntimeSlotService;
@@ -102,10 +103,22 @@ class AiProductFieldRetryJob implements ShouldQueue
             if ($value === null) throw new RuntimeException('FIELD_PAYLOAD_MISSING');
             $audit = ['warnings' => []];
             if (in_array($field, ['content', 'content_html'], true)) {
+                if (! is_string($value) || trim(strip_tags($value)) === '') {
+                    throw new RuntimeException('FIELD_PAYLOAD_MISSING');
+                }
                 $wordCount = preg_match_all('/\p{L}+[\p{L}\p{M}\d-]*/u', trim(strip_tags((string) $value))) ?: 0;
-                if ($wordCount < 800) throw new RuntimeException("FIELD_CONTENT_TOO_SHORT:{$wordCount}/800");
                 $audit = $governance->validateText((string) $value, $context);
                 if (($audit['blocked_claims'] ?? []) !== []) throw new RuntimeException('FIELD_FACT_CHECK_BLOCKED:'.implode('|', $audit['blocked_claims']));
+                if ($wordCount < 800) {
+                    $issue = "content_too_short:{$wordCount}/800";
+                    $effect = app(AiGuardPolicy::class)->evaluate($issue)['effect'];
+                    if ($effect === AiGuardPolicy::BLOCK) {
+                        throw new RuntimeException("FIELD_CONTENT_TOO_SHORT:{$wordCount}/800");
+                    }
+                    if ($effect === AiGuardPolicy::WARN) {
+                        $audit['warnings'][] = $issue;
+                    }
+                }
             }
             $tokens = (int) ($result['tokens_used'] ?? 0);
             $draft = $item->draft_id ? AiProductDraft::find($item->draft_id) : null;
@@ -126,7 +139,9 @@ class AiProductFieldRetryJob implements ShouldQueue
                     'token_usage_json' => ['provider' => $result['provider'] ?? null, 'model' => $result['model'] ?? null, 'tokens_total' => $tokens, 'field' => $field],
                 ]);
             } else {
-                $draft->update(['normalized_output_json' => $draftPayload, 'field_status_json' => array_merge((array) ($draft->field_status_json ?? []), [$field => 'REVIEW_REQUIRED']), 'status' => 'needs_review', 'approval_status' => 'REVIEW_REQUIRED']);
+                $draft->update(['normalized_output_json' => $draftPayload, 'field_status_json' => array_merge((array) ($draft->field_status_json ?? []), [$field => 'REVIEW_REQUIRED']), 'status' => 'needs_review', 'approval_status' => 'REVIEW_REQUIRED',
+                    'warnings_json' => array_values(array_unique(array_merge((array) $draft->warnings_json, $audit['warnings'] ?? []))),
+                ]);
             }
             $item->update(['draft_id' => $draft->id, 'generated_payload_json' => array_merge((array) ($item->generated_payload_json ?? []), [$field => $value]), 'status' => 'needs_review', 'canonical_status' => 'REVIEW_REQUIRED', 'status_reason' => 'FIELD_RETRY_REVIEW_REQUIRED']);
             DB::table('ai_bulk_field_operations')->where('id', $operation->id)->update(['status' => 'DONE', 'tokens_consumed' => $tokens, 'input_tokens' => $tokens, 'output_tokens' => 0, 'provider' => $result['provider'] ?? null, 'model' => $result['model'] ?? null, 'latency_ms' => (int) ((microtime(true) - $started) * 1000), 'updated_at' => now()]);

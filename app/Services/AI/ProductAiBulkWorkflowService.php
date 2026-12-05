@@ -91,6 +91,7 @@ final class ProductAiBulkWorkflowService
             $resolved = $resolvedStates->get($id);
             $state = $this->normalizeState((string) $resolved['status']);
             $draft = $resolved['draft'];
+            $draft?->setRelation('product', $product);
             $historyItem = $resolved['latest_history']['item'];
             $payload = (array) ($draft?->normalized_output_json ?? []);
             $warningSet = $draft
@@ -407,6 +408,14 @@ final class ProductAiBulkWorkflowService
             self::ACTION_APPLY => $authorization->requireApply($actor),
             default => throw new RuntimeException('UNSUPPORTED_BULK_ACTION'),
         };
+        $transition = match ($action) {
+            self::ACTION_REGENERATE => 'GENERATE',
+            self::ACTION_APPLY => 'APPLY',
+            self::ACTION_APPROVE => 'APPROVE',
+            default => 'REVIEW',
+        };
+        $denial = app(SingleOperatorControlledRolloutPolicy::class)->denialFor($actor, $transition);
+        if ($denial !== null) throw new RuntimeException($denial);
     }
 
     private function createOperation(string $action, array $ids, User $actor, string $selectionMode, array $filters, array $preflight): ProductBulkOperation

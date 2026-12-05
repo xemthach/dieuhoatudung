@@ -172,7 +172,9 @@ class EditProduct extends EditRecord
                         ->options(fn () => $this->latestAiDraftItem()?->draft ? array_map(fn ($change) => $change['label'], app(AIProductDraftApplyService::class)->reviewChanges($this->latestAiDraftItem()->draft)) : [])
                         ->default(fn () => $this->latestAiDraftItem()?->draft ? array_keys(app(AIProductDraftApplyService::class)->reviewChanges($this->latestAiDraftItem()->draft)) : [])
                         ->required(),
-                    \Filament\Forms\Components\Toggle::make('warning_override')->label('Tôi đã đọc và chấp nhận các cảnh báo nội dung')->required(),
+                    \Filament\Forms\Components\Toggle::make('warning_override')->label('Tôi đã đọc và chấp nhận các cảnh báo nội dung')
+                        ->visible(fn (): bool => $this->latestDraftWarnings() !== [])
+                        ->accepted(fn (): bool => $this->latestDraftWarnings() !== []),
                     Textarea::make('review_note')->label('Ghi chú duyệt')->maxLength(2000),
                     TextInput::make('apply_confirmation')->label('Mã xác nhận áp dụng')
                         ->helperText(fn () => $this->latestApplyReadiness()['confirmation'] ?? 'Không yêu cầu mã với policy hiện tại.')
@@ -214,7 +216,7 @@ class EditProduct extends EditRecord
                         return;
                     }
                     try {
-                        $warnings = (array) ($draft->warnings_json ?? []);
+                        $warnings = $this->latestDraftWarnings();
                         $note = $warnings === []
                             ? 'Approved from Product review UI'
                             : '[WARNING_OVERRIDE] Approved with warnings: '.implode(', ', $warnings);
@@ -284,6 +286,16 @@ class EditProduct extends EditRecord
                     }
                 }),
             ActionGroup::make([
+                Action::make('inspect_ai_generation')
+                    ->label('Điều kiện tạo nội dung AI')
+                    ->authorize(fn (): bool => auth()->user()?->can('product.ai_generate') ?? false)
+                    ->modalSubmitAction(false)
+                    ->modalCancelActionLabel('Đóng')
+                    ->modalContent(fn () => view('filament.ai-generation-inspector', [
+                        'decision' => app(ProductAiGenerationReadiness::class)->inspectGeneration(
+                            $this->record, auth()->user(), \App\Services\Product\ProductContentEligibilityPolicy::LONG_DESCRIPTION,
+                        ),
+                    ])),
                 $this->generateNewAiAction(),
                 $this->regenerateAiAction(),
                 $this->viewAiJobAction(),
@@ -345,23 +357,7 @@ class EditProduct extends EditRecord
 
     private function canRunAiMutation(string $action): bool
     {
-        $actor = auth()->user();
-        if (! $actor) {
-            return false;
-        }
-
-        $rollout = app(SingleOperatorControlledRolloutPolicy::class);
-        if (! $rollout->active()) {
-            return true;
-        }
-
-        try {
-            $rollout->assertAction($actor, $action);
-
-            return true;
-        } catch (\RuntimeException) {
-            return false;
-        }
+        return app(SingleOperatorControlledRolloutPolicy::class)->denialFor(auth()->user(), $action) === null;
     }
 
     /** @return array<string,mixed> */
@@ -540,20 +536,19 @@ class EditProduct extends EditRecord
     /** @return array<int,string> */
     private function latestDraftWarnings(): array
     {
-        $draft = app(AiProductContentStateResolver::class)->reviewableDraft($this->record);
-
-        return array_values(array_filter(array_map('strval', (array) ($draft?->warnings_json ?? []))));
+        return array_column($this->latestApplyReadiness()['soft_warnings'], 'code');
     }
 
     private function queueAiGeneration(array $data, ?AiProductDraft $supersededDraft = null): ?AiProductJob
     {
         if (! $supersededDraft) {
-            $readiness = app(ProductAiGenerationReadiness::class)->resolve(
+            $readiness = app(ProductAiGenerationReadiness::class)->inspectGeneration(
                 $this->record->fresh(['brand', 'category']),
+                auth()->user(),
                 \App\Services\Product\ProductContentEligibilityPolicy::LONG_DESCRIPTION,
             );
-            if (! $readiness['can_generate']) {
-                $blockers = $readiness['mandatory_blockers'] ?: [['message' => 'AI chưa sẵn sàng.', 'code' => 'NOT_READY']];
+            if ($readiness['decision'] === 'BLOCK') {
+                $blockers = $readiness['blockers'];
                 app(\App\Services\AI\AITechnicalLogger::class)->event(
                     'ai_product_preflight',
                     'generation_preflight_blocked',
@@ -562,7 +557,9 @@ class EditProduct extends EditRecord
                         'product_id' => $this->record->id,
                         'actor_id' => auth()->id(),
                         'guard_codes' => array_values(array_column($blockers, 'code')),
-                        'next_actions' => $readiness['next_actions'] ?? [],
+                        'next_actions' => array_column($blockers, 'next_action'),
+                        'first_blocker' => $readiness['first_blocker']['code'],
+                        'guard_policy_version' => $readiness['policy_version'],
                         'provider_called' => false,
                     ],
                 );

@@ -43,12 +43,9 @@ final class SingleOperatorControlledRolloutPolicy
             return false;
         }
 
-        $snapshot = $this->snapshot();
-        return $snapshot['enabled']
-            && $snapshot['operator_user_id'] > 0
-            && $snapshot['policy'] === self::NAME
-            && $snapshot['auto_approve'] === false
-            && $snapshot['auto_apply'] === false;
+        // An enabled but invalid policy must remain active so that callers
+        // cannot silently bypass it by treating a configuration error as OFF.
+        return $this->snapshot()['enabled'];
     }
 
     public function assertOperator(User $actor): void
@@ -57,12 +54,22 @@ final class SingleOperatorControlledRolloutPolicy
             throw new RuntimeException('SINGLE_OPERATOR_POLICY_INACTIVE');
         }
         $snapshot = $this->snapshot();
+        if (! $this->configurationValid()) {
+            throw new RuntimeException('SINGLE_OPERATOR_CONFIGURATION_INVALID');
+        }
         if (! $actor->is_active || (int) $actor->getKey() !== $snapshot['operator_user_id']) {
             throw new RuntimeException('SINGLE_OPERATOR_OPERATOR_MISMATCH');
         }
         if ($actor->isSuperAdmin() && ! $snapshot['super_admin_exception']) {
             throw new RuntimeException('SUPER_ADMIN_BREAK_GLASS_ONLY');
         }
+    }
+
+    public function configurationValid(): bool
+    {
+        $snapshot = $this->snapshot();
+        return $snapshot['operator_user_id'] > 0 && $snapshot['policy'] === self::NAME
+            && ! $snapshot['auto_approve'] && ! $snapshot['auto_apply'];
     }
 
     public function assertAction(User $actor, string $action): void
@@ -72,6 +79,23 @@ final class SingleOperatorControlledRolloutPolicy
             throw new RuntimeException('SINGLE_OPERATOR_UNKNOWN_ACTION');
         }
         $this->assertOperator($actor);
+    }
+
+    /** Rollout restrictions apply in addition to the caller's operation-specific RBAC. */
+    public function denialFor(?User $actor, string $action): ?string
+    {
+        if (! $actor || ! $actor->is_active) {
+            return 'ACTION_NOT_AUTHORIZED';
+        }
+        if (! $this->active()) {
+            return null;
+        }
+        try {
+            $this->assertAction($actor, $action);
+        } catch (RuntimeException $error) {
+            return $error->getMessage();
+        }
+        return null;
     }
 
     public function assertDraftOnly(array $config): void

@@ -66,6 +66,20 @@ class ProductAiActionResolverTest extends TestCase
         $this->assertSame(['view_job'], $policy['menu_actions']);
     }
 
+    public function test_editorial_setting_changes_reclassify_existing_warning_but_preserve_its_audit(): void
+    {
+        [$product, $draft] = $this->state('REVIEW_REQUIRED', 'needs_review', 'REVIEW_REQUIRED', ['missing_faq']);
+        $settings = app(\App\Services\Settings\SettingService::class);
+        $settings->set('MISSING_FAQ', 'IGNORE', 'ai_guard_policy');
+        $this->assertFalse($this->resolve($product)['approve_has_warning']);
+        $settings->set('MISSING_FAQ', 'BLOCK', 'ai_guard_policy');
+        $policy = $this->resolve($product);
+        $this->assertTrue($policy['can_preview']);
+        $this->assertFalse($policy['can_approve']);
+        $this->assertSame('EDITORIAL_POLICY_BLOCK', $policy['apply_readiness']['hard_blockers'][0]['type']);
+        $this->assertSame(['missing_faq'], $draft->refresh()->warnings_json);
+    }
+
     public function test_applied_history_leaves_current_product_available_and_keeps_history_link(): void
     {
         [$product, $draft] = $this->state('REVIEW_REQUIRED', 'needs_review', 'APPROVED_FOR_APPLY');

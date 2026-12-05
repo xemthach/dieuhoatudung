@@ -11,6 +11,7 @@ final class AiProductWarningClassifier
     public function __construct(
         private readonly VerifiedFactRegistry $facts,
         private readonly HVACUnitNormalizer $units,
+        private readonly AiGuardPolicy $policy,
     ) {}
 
     /** @return array{soft_warnings:array<int,array<string,string>>,optional_data:array<int,array<string,string>>,hard_blockers:array<int,array<string,string>>,technical_processed:array<int,array<string,string>>,informational:array<int,array<string,string>>,counts:array<string,int>} */
@@ -26,6 +27,16 @@ final class AiProductWarningClassifier
 
         foreach (array_values(array_unique(array_filter(array_map('strval', $warnings)))) as $code) {
             [$type, $label] = $this->describe($code);
+            if ($this->policy->editorialOutput($code) !== null) {
+                $decision = $this->policy->evaluate($code);
+                if ($decision['effect'] === AiGuardPolicy::IGNORE) {
+                    continue;
+                }
+                if ($decision['effect'] === AiGuardPolicy::BLOCK) {
+                    $hard[] = ['code' => $code, 'type' => 'EDITORIAL_POLICY_BLOCK', 'label' => $label];
+                    continue;
+                }
+            }
 
             if (in_array($code, ['encoding_checked', 'vietnamese_verified'], true)) {
                 $informational[] = ['code' => $code, 'type' => 'VALIDATION_EVIDENCE', 'label' => $label];
@@ -73,7 +84,9 @@ final class AiProductWarningClassifier
 
         foreach ((array) ($payload['blocked_claims'] ?? data_get($payload, 'fact_check.blocked_claims', [])) as $claim) {
             $code = (string) $claim;
-            $hard[] = ['code' => $code, 'type' => 'TECHNICAL_FACT_BLOCK', 'label' => 'Fact-check kỹ thuật đang chặn: '.$code];
+            $editorial = $this->policy->editorialOutput($code) !== null;
+            $hard[] = ['code' => $code, 'type' => $editorial ? 'EDITORIAL_POLICY_BLOCK' : 'TECHNICAL_FACT_BLOCK',
+                'label' => $editorial ? 'Bản nháp bị chặn bởi chính sách biên tập lúc tạo: '.$code : 'Fact-check kỹ thuật đang chặn: '.$code];
         }
 
         $hard = $this->unique($hard);

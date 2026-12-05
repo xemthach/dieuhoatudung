@@ -44,6 +44,16 @@ class AiGuardPolicyTest extends TestCase
         $this->assertSame('WARN', app(AiGuardPolicy::class)->evaluate('missing_faq')['effect']);
     }
 
+    public function test_explicit_warning_setting_is_reported_as_admin_configuration(): void
+    {
+        $policy = app(AiGuardPolicy::class);
+        $this->assertSame('DEFAULT', $policy->evaluate('MISSING_FAQ')['source']);
+        app(SettingService::class)->set('MISSING_FAQ', 'WARN', 'ai_guard_policy');
+        $this->assertSame('ADMIN_CONFIG', $policy->evaluate('MISSING_FAQ')['source']);
+        app(SettingService::class)->set('MISSING_FAQ', 'INVALID', 'ai_guard_policy');
+        $this->assertSame('INVALID_CONFIG_FALLBACK', $policy->evaluate('MISSING_FAQ')['source']);
+    }
+
     public function test_policy_snapshot_is_stable_and_changes_version_when_admin_policy_changes(): void
     {
         $policy = app(AiGuardPolicy::class);

@@ -23,7 +23,9 @@ final class AIRuntimePolicyService
             'worker_queue' => (string) config('ai.governed_queue', 'ai_governed'),
             'hard_budget_mode' => 'enforced',
             'single_operator_policy' => (string) config('ai.single_operator.policy', 'SINGLE_OPERATOR_CONTROLLED_ROLLOUT'),
-            'single_operator_active' => (bool) config('ai.single_operator.enabled', false),
+            'single_operator_active' => app(SingleOperatorControlledRolloutPolicy::class)->active(),
+            'single_operator_configuration_valid' => ! app(SingleOperatorControlledRolloutPolicy::class)->active()
+                || app(SingleOperatorControlledRolloutPolicy::class)->configurationValid(),
             'single_operator_auto_approve' => (bool) config('ai.single_operator.auto_approve', false),
             'single_operator_auto_apply' => (bool) config('ai.single_operator.auto_apply', false),
         ];

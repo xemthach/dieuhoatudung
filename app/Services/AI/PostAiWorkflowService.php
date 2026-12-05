@@ -49,6 +49,7 @@ final class PostAiWorkflowService
             'requested_fields' => array_values((array) (data_get($formState, 'ai_requested_fields') ?: array_keys(self::OUTPUTS))),
             'current_content_hash' => hash('sha256', (string) $post->content),
         ];
+        $payload['requested_fields_hash'] = $this->targetHash($post, $payload['requested_fields']);
 
         $job = AiContentJob::create(array_merge([
             'topic' => (string) (data_get($formState, 'title') ?: $post->title),
@@ -109,6 +110,15 @@ final class PostAiWorkflowService
     public function apply(Post $post, AiContentJob $job, User $actor): array
     {
         abort_unless($actor->can('post.edit') && $actor->can('ai_content_job.view'), 403);
+        return DB::transaction(function () use ($post, $job, $actor): array {
+            $job = AiContentJob::query()->lockForUpdate()->findOrFail($job->id);
+            $post = Post::query()->lockForUpdate()->findOrFail($post->id);
+            return $this->applyReviewed($post, $job, $actor);
+        });
+    }
+
+    private function applyReviewed(Post $post, AiContentJob $job, User $actor): array
+    {
         $this->assertTargets($post, $job);
         if ($job->status !== AIContentJobStatus::Reviewed) {
             throw new RuntimeException('AI_DRAFT_APPROVAL_REQUIRED');
@@ -120,6 +130,14 @@ final class PostAiWorkflowService
         }
 
         $requested = array_values((array) ($payload['requested_fields'] ?? array_keys(self::OUTPUTS)));
+        if (array_key_exists('requested_fields_hash', $payload)) {
+            if (! hash_equals((string) $payload['requested_fields_hash'], $this->targetHash($post, $requested))) {
+                throw new RuntimeException('AI_POST_TARGET_CONTENT_CHANGED');
+            }
+        } elseif (filled($payload['current_content_hash'] ?? null)
+            && ! hash_equals($payload['current_content_hash'], hash('sha256', (string) $post->content))) {
+            throw new RuntimeException('AI_POST_TARGET_CONTENT_CHANGED');
+        }
         $meta = (array) $job->output_meta;
         $changes = [];
         if (in_array('content', $requested, true)) {
@@ -135,30 +153,21 @@ final class PostAiWorkflowService
         $changes['ai_generated'] = true;
         $changes['ai_review_status'] = AIReviewStatus::Approved;
 
-        DB::transaction(function () use ($post, $job, $actor, $payload, $requested, $changes): void {
-            $target = Post::query()->whereKey($post->id)->lockForUpdate()->firstOrFail();
-            $expectedHash = (string) ($payload['current_content_hash'] ?? '');
-            if ($expectedHash !== '' && ! hash_equals($expectedHash, hash('sha256', (string) $target->content))) {
-                throw new RuntimeException('AI_POST_TARGET_CONTENT_CHANGED');
-            }
-
-            if (array_key_exists('content', $changes)) {
-                $changes['content'] = app(RichHtmlSanitizer::class)->sanitize((string) $changes['content']);
-            }
-
-            $target->update($changes);
-            if (in_array('tags', $requested, true)) {
-                $this->syncTags($target, (array) $job->output_tags);
-            }
-            if (in_array('faq', $requested, true)) {
-                $this->syncFaq($target, (array) $job->output_faq);
-            }
-            $job->update(['input_payload' => array_merge($payload, [
-                'applied_at' => now()->toIso8601String(),
-                'applied_by' => $actor->id,
-                'applied_fields' => $requested,
-            ])]);
-        });
+        if (array_key_exists('content', $changes)) {
+            $changes['content'] = app(RichHtmlSanitizer::class)->sanitize((string) $changes['content']);
+        }
+        $post->update($changes);
+        if (in_array('tags', $requested, true)) {
+            $this->syncTags($post, (array) $job->output_tags);
+        }
+        if (in_array('faq', $requested, true)) {
+            $this->syncFaq($post, (array) $job->output_faq);
+        }
+        $job->update(['input_payload' => array_merge($payload, [
+            'applied_at' => now()->toIso8601String(),
+            'applied_by' => $actor->id,
+            'applied_fields' => $requested,
+        ])]);
 
         return ['result' => 'APPLIED', 'fields' => $requested];
     }
@@ -180,6 +189,25 @@ final class PostAiWorkflowService
         if ((int) data_get($job->input_payload, 'target_post_id') !== (int) $post->id) {
             throw new RuntimeException('AI_JOB_POST_SCOPE_MISMATCH');
         }
+    }
+
+    private function targetHash(Post $post, array $requested): string
+    {
+        $snapshot = ['post_id' => $post->id];
+        if (in_array('content', $requested, true)) {
+            $snapshot['content'] = $post->only(['content', 'excerpt']);
+        }
+        if (in_array('seo', $requested, true)) {
+            $snapshot['seo'] = $post->only(['seo_title', 'seo_description', 'og_title', 'og_description']);
+        }
+        if (in_array('faq', $requested, true)) {
+            $snapshot['faq'] = $post->faqs()->orderBy('faqs.id')->get()
+                ->map(fn (Faq $faq) => [$faq->id, $faq->question, $faq->answer, $faq->pivot->sort_order])->all();
+        }
+        if (in_array('tags', $requested, true)) {
+            $snapshot['tags'] = $post->tags()->orderBy('tags.id')->pluck('tags.id')->all();
+        }
+        return hash('sha256', json_encode($snapshot, JSON_THROW_ON_ERROR));
     }
 
     private function syncTags(Post $post, array $tags): void

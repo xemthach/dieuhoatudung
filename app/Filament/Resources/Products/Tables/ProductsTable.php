@@ -1028,6 +1028,9 @@ class ProductsTable
 
         $policy = app(SingleOperatorControlledRolloutPolicy::class);
         if ($policy->active()) {
+            if (! $policy->configurationValid()) {
+                return 'Cấu hình rollout AI không hợp lệ. Liên hệ quản trị viên vận hành để kiểm tra cấu hình operator; các bảo vệ vẫn đang bật.';
+            }
             return "Ch\u{1EC9} operator \u{0111}\u{01B0}\u{1EE3}c ch\u{1EC9} \u{0111}\u{1ECB}nh m\u{1EDB}i c\u{00F3} th\u{1EC3} th\u{1EF1}c hi\u{1EC7}n thao t\u{00E1}c AI trong \u{0111}\u{1EE3}t rollout n\u{00E0}y.";
         }
 

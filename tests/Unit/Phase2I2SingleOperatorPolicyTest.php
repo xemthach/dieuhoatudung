@@ -37,6 +37,16 @@ class Phase2I2SingleOperatorPolicyTest extends TestCase
         $policy->assertTransition('DRAFT_GENERATED', 'APPLIED');
     }
 
+    public function test_enabled_rollout_with_invalid_configuration_cannot_disable_its_own_gate(): void
+    {
+        config()->set('ai.single_operator.operator_user_id', 0);
+        $policy = app(SingleOperatorControlledRolloutPolicy::class);
+        $this->assertTrue($policy->active());
+        $actor = \App\Models\User::factory()->make(['id' => 123, 'is_active' => true]);
+        $this->expectExceptionMessage('SINGLE_OPERATOR_CONFIGURATION_INVALID');
+        $policy->assertAction($actor, 'GENERATE');
+    }
+
     public function test_auto_approval_and_auto_apply_are_rejected(): void
     {
         $policy = app(SingleOperatorControlledRolloutPolicy::class);

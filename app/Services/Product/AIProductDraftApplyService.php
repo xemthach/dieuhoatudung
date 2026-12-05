@@ -144,6 +144,7 @@ class AIProductDraftApplyService
         $actor ??= User::findOrFail($reviewer);
         app(\App\Services\AI\BulkRuntimeAuthorizationService::class)->requireApprove($actor);
         if ($reviewer !== (int) $actor->getKey()) throw new RuntimeException('REJECTION_ACTOR_MISMATCH');
+        if ($denial = app(SingleOperatorControlledRolloutPolicy::class)->denialFor($actor, 'REVIEW')) throw new RuntimeException($denial);
         if (trim($note) === '') throw new RuntimeException('REJECTION_REASON_REQUIRED');
         if ($draft->approval_status === 'APPROVED_FOR_APPLY' || $draft->applied_at) {
             throw new RuntimeException('APPROVAL_ALREADY_COMMITTED');
@@ -170,6 +171,7 @@ class AIProductDraftApplyService
         $actor ??= User::findOrFail($reviewer);
         app(\App\Services\AI\BulkRuntimeAuthorizationService::class)->requireApprove($actor);
         if ($reviewer !== (int) $actor->getKey()) throw new RuntimeException('DISCARD_ACTOR_MISMATCH');
+        if ($denial = app(SingleOperatorControlledRolloutPolicy::class)->denialFor($actor, 'REVIEW')) throw new RuntimeException($denial);
         if ($draft->approval_status === 'APPROVED_FOR_APPLY' || $draft->applied_at) {
             throw new RuntimeException('APPROVAL_ALREADY_COMMITTED');
         }

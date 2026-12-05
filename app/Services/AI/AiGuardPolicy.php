@@ -21,8 +21,9 @@ final class AiGuardPolicy
         'PARSER_', 'INVALID_', 'CROSS_PRODUCT_',
     ];
 
-    private const CONFIGURABLE_CODES = [
-        'CONTENT_TOO_SHORT', 'MISSING_H2_H3', 'MISSING_SEO', 'MISSING_MERCHANT', 'MISSING_FAQ',
+    private const EDITORIAL_OUTPUTS = [
+        'CONTENT_TOO_SHORT' => 'content', 'MISSING_H2_H3' => 'content', 'MISSING_SEO' => 'seo',
+        'MISSING_MERCHANT' => 'merchant', 'MISSING_FAQ' => 'faq',
     ];
 
     public function __construct(private readonly SettingService $settings) {}
@@ -36,23 +37,26 @@ final class AiGuardPolicy
         }
 
         $default = self::WARN;
-        $configured = strtoupper((string) $this->settings->get('ai_guard_policy.'.$code, $default));
-        $effect = in_array($configured, [self::BLOCK, self::WARN, self::IGNORE], true) ? $configured : $default;
+        $raw = $this->settings->get('ai_guard_policy.'.$code);
+        $configured = $raw === null ? null : strtoupper(trim((string) $raw));
+        $valid = in_array($configured, [self::BLOCK, self::WARN, self::IGNORE], true);
+        $effect = $valid ? $configured : $default;
+        $source = $raw === null ? 'DEFAULT' : ($valid ? 'ADMIN_CONFIG' : 'INVALID_CONFIG_FALLBACK');
 
-        return compact('code', 'effect') + ['overrideable' => true, 'source' => $effect === $default ? 'DEFAULT' : 'ADMIN_CONFIG'];
+        return compact('code', 'effect', 'source') + ['overrideable' => true];
     }
 
     /** @return array<string,string> */
     public function snapshot(): array
     {
-        return collect(self::CONFIGURABLE_CODES)
+        return collect(array_keys(self::EDITORIAL_OUTPUTS))
             ->mapWithKeys(fn (string $code): array => [$code => $this->evaluate($code)['effect']])
             ->all();
     }
 
-    public function version(): string
+    public function version(?array $snapshot = null): string
     {
-        return 'ai-guard-policy-v1:'.substr(hash('sha256', json_encode($this->snapshot(), JSON_UNESCAPED_SLASHES)), 0, 12);
+        return 'ai-guard-policy-v1:'.substr(hash('sha256', json_encode($snapshot ?? $this->snapshot(), JSON_UNESCAPED_SLASHES)), 0, 12);
     }
 
     public function locked(string $code): bool
@@ -63,12 +67,8 @@ final class AiGuardPolicy
         return false;
     }
 
-    private function editorial(string $code): bool
+    public function editorialOutput(string $issue): ?string
     {
-        return str_starts_with($code, 'CONTENT_TOO_SHORT')
-            || in_array($code, ['MISSING_CONTENT', 'MISSING_H2_H3', 'MISSING_SEO', 'MISSING_MERCHANT', 'MISSING_FAQ'], true)
-            || str_starts_with($code, 'MISSING_')
-            || str_starts_with($code, 'UNVERIFIED_')
-            || str_starts_with($code, 'BUSINESS_CLAIM_NEEDS_REWRITE');
+        return self::EDITORIAL_OUTPUTS[strtoupper(trim(explode(':', $issue, 2)[0]))] ?? null;
     }
 }

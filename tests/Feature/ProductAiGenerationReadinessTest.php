@@ -95,4 +95,21 @@ class ProductAiGenerationReadinessTest extends TestCase
             'weight' => 1,
         ]);
     }
+
+    public function test_inspector_reports_rollout_before_runtime_and_scopes_diagnostics_to_generators(): void
+    {
+        $product = Product::factory()->create();
+        $actor = \App\Models\User::factory()->create(['is_active' => true]);
+        $readiness = app(ProductAiGenerationReadiness::class);
+        $blocked = $readiness->inspectGeneration($product, $actor, ProductContentEligibilityPolicy::SEO_META);
+        $this->assertSame(['ACTION_NOT_AUTHORIZED'], array_column($blocked['blockers'], 'code'));
+        $actor->givePermissionTo(\Spatie\Permission\Models\Permission::findOrCreate('product.ai_generate', 'web'));
+        config()->set('ai.single_operator.enforce_in_testing', true);
+        config()->set('ai.single_operator.enabled', true);
+        config()->set('ai.single_operator.operator_user_id', $actor->id + 1);
+        $blocked = $readiness->inspectGeneration($product, $actor, ProductContentEligibilityPolicy::SEO_META);
+        $this->assertSame('SINGLE_OPERATOR_OPERATOR_MISMATCH', $blocked['first_blocker']['code']);
+        $this->assertContains('PROVIDER_NOT_CONFIGURED', array_column($blocked['blockers'], 'code'));
+        $this->assertSame(0, AiProductJob::count());
+    }
 }

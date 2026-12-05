@@ -3,6 +3,7 @@
 namespace App\Services\AI;
 
 use App\Models\Product;
+use App\Models\User;
 use App\Services\Product\ProductContentEligibilityPolicy;
 
 final class ProductAiGenerationReadiness
@@ -38,6 +39,7 @@ final class ProductAiGenerationReadiness
         return [
             'can_generate' => $blockers === [],
             'mandatory_blockers' => $blockers,
+            'first_blocker' => $blockers[0] ?? null,
             'warnings' => [],
             'worker' => $worker,
             'provider' => $provider,
@@ -51,6 +53,25 @@ final class ProductAiGenerationReadiness
         return [
             'worker' => $this->worker->snapshot(),
             'provider' => $this->provider->summary(),
+        ];
+    }
+
+    /** Read-only explanation for the generation action on an authorized Product page. */
+    public function inspectGeneration(Product $product, User $actor, array|string $scope): array
+    {
+        $permission = 'product.ai_generate';
+        if (! $actor->is_active || ! $actor->can($permission)) {
+            $blockers = [$this->blocker('ACTION_NOT_AUTHORIZED')];
+        } else {
+            $blockers = $this->resolve($product, $scope)['mandatory_blockers'];
+            $denial = app(SingleOperatorControlledRolloutPolicy::class)->denialFor($actor, 'GENERATE');
+            if ($denial !== null) array_unshift($blockers, $this->blocker($denial));
+        }
+
+        return [
+            'operation' => 'GENERATE', 'decision' => $blockers === [] ? 'ALLOW' : 'BLOCK',
+            'permission' => $permission, 'policy_version' => app(AiGuardPolicy::class)->version(),
+            'first_blocker' => $blockers[0] ?? null, 'blockers' => $blockers,
         ];
     }
 
@@ -84,17 +105,19 @@ final class ProductAiGenerationReadiness
         foreach ($ids as $id) {
             $product = $products->get($id);
             if (! $product) {
+                $blocker = $this->blocker('INVALID_TARGET_PRODUCT');
                 $rows[] = [
                     'product_id' => $id,
                     'can_generate' => false,
-                    'mandatory_blockers' => [$this->blocker('INVALID_TARGET_PRODUCT')],
+                    'mandatory_blockers' => [$blocker],
+                    'first_blocker' => $blocker,
                     'warnings' => [],
                     'next_actions' => ['FIX_PRODUCT_DATA'],
                 ];
                 continue;
             }
 
-            $result = $this->resolve($product, $scope + ['_active_conflict' => isset($conflicts[$id])], $runtime);
+            $result = $this->resolve($product, array_merge($scope, ['_active_conflict' => isset($conflicts[$id])]), $runtime);
             $rows[] = ['product_id' => $id, 'product_name' => (string) $product->name] + $result;
             if ($result['can_generate']) $readyIds[] = $id;
         }
@@ -115,7 +138,16 @@ final class ProductAiGenerationReadiness
     {
         return [
             'code' => $code,
+            'operation' => 'GENERATE',
+            'category' => match ($code) {
+                'ACTION_NOT_AUTHORIZED', 'SINGLE_OPERATOR_OPERATOR_MISMATCH', 'SUPER_ADMIN_BREAK_GLASS_ONLY' => 'AUTHORIZATION',
+                'SINGLE_OPERATOR_CONFIGURATION_INVALID' => 'OPERATIONAL_STATE',
+                'WORKER_OFFLINE', 'PROVIDER_NOT_CONFIGURED', 'ACTIVE_DRAFT_OR_APPLY_CONFLICT' => 'OPERATIONAL_STATE',
+                'MINIMUM_PRODUCT_IDENTITY_INSUFFICIENT' => 'MISSING_EVIDENCE',
+                default => 'DATA_INTEGRITY',
+            },
             'message' => match (true) {
+                $code === 'ACTION_NOT_AUTHORIZED' => 'Tài khoản cần quyền tạo nội dung AI cho sản phẩm.',
                 $code === 'WORKER_OFFLINE' => 'AI worker hiện không hoạt động.',
                 $code === 'PROVIDER_NOT_CONFIGURED' => 'Chưa có AI provider hoạt động và được cấu hình.',
                 $code === 'ACTIVE_DRAFT_OR_APPLY_CONFLICT' => 'Đã có bản nháp hoặc thao tác Apply đang chờ xử lý.',
@@ -123,6 +155,8 @@ final class ProductAiGenerationReadiness
                 default => app(AiContentStatusPresenter::class)->safeReason($code),
             },
             'next_action' => match ($code) {
+                'ACTION_NOT_AUTHORIZED' => 'REQUEST_GENERATE_PERMISSION',
+                'SINGLE_OPERATOR_CONFIGURATION_INVALID', 'SINGLE_OPERATOR_OPERATOR_MISMATCH', 'SUPER_ADMIN_BREAK_GLASS_ONLY' => 'CONTACT_ROLLOUT_OWNER',
                 'WORKER_OFFLINE' => 'VIEW_AI_STATUS',
                 'PROVIDER_NOT_CONFIGURED' => 'CONFIGURE_PROVIDER',
                 'ACTIVE_DRAFT_OR_APPLY_CONFLICT' => 'VIEW_EXISTING_DRAFT',

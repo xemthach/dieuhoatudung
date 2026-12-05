@@ -415,13 +415,24 @@ class AIProductContentSystem
             $this->detectDuplicateWarnings($product, $payload['content_html']),
             $this->scorer->auditWarningsForPayload($product, $payload)
         );
+        if (($config['outputs']['faq'] ?? false) && count($payload['faq']) < 3) {
+            $warnings = $this->normalizeIssueList($warnings, ['missing_faq']);
+        }
         $payload['warnings'] = $warnings;
         $payload['blocked_claims'] = $this->normalizeIssueList($payload['blocked_claims'] ?? [], $factCheck['blocked_claims']);
         $guardDiagnostics = [];
+        $executedPolicy = $this->guardPolicy->snapshot();
         $effectiveWarnings = [];
         foreach ($payload['warnings'] as $warning) {
+            $output = $this->guardPolicy->editorialOutput((string) $warning);
+            if ($output !== null && ! ($config['outputs'][$output] ?? false)) {
+                continue;
+            }
             $decision = $this->guardPolicy->evaluate((string) $warning);
             $guardDiagnostics[] = $decision + ['issue' => (string) $warning];
+            if (isset($executedPolicy[$decision['code']])) {
+                $executedPolicy[$decision['code']] = $decision['effect'];
+            }
             if ($decision['effect'] === AiGuardPolicy::BLOCK) {
                 $payload['blocked_claims'][] = (string) $warning;
             } elseif ($decision['effect'] === AiGuardPolicy::WARN) {
@@ -446,8 +457,9 @@ class AIProductContentSystem
             'job_id' => $job?->id,
             'prompt_version' => $guardContext['prompt_version'] ?? null,
             'technical_context_hash' => $this->technicalContextHash($product),
-            'guard_policy_version' => data_get($job?->config_json, 'guard_policy_version', $this->guardPolicy->version()),
-            'guard_policy_snapshot' => data_get($job?->config_json, 'guard_policy_snapshot', $this->guardPolicy->snapshot()),
+            'guard_policy_version' => $this->guardPolicy->version($executedPolicy),
+            'guard_policy_snapshot' => $executedPolicy,
+            'submitted_guard_policy_version' => data_get($job?->config_json, 'guard_policy_version'),
         ];
         $draft = $this->persistDraft($product, $job, $item, $rawPayload, $payload, $fieldStatus, $validationErrors, $warnings, $tokenUsage, 'draft');
         foreach ($fieldStatus as $fieldName => $statusForField) {
@@ -1512,21 +1524,15 @@ class AIProductContentSystem
             $words = $this->scorer->wordCount($payload['content_html']);
             if ($words < $minimumWords) {
                 $payload['warnings'] = $this->normalizeIssueList($payload['warnings'], ["content_too_short:{$words}/{$minimumWords}"]);
-            } elseif (false && $words < $minimumWords) {
-                throw new RuntimeException("AI output content quá ngắn ({$words}/{$minimumWords} từ).");
             }
         }
 
-        if (($config['outputs']['content'] ?? false)) {
-            $this->structureValidator->assert($payload['content_html']);
-        }
-
-        if (false && ($config['outputs']['content'] ?? false) && (! str_contains(Str::lower($payload['content_html']), '<h2') || ! str_contains(Str::lower($payload['content_html']), '<h3'))) {
-            throw new RuntimeException('AI output thiếu H2/H3.');
-        }
-
-        if (($config['outputs']['faq'] ?? false) && count($payload['faq']) < 3) {
-            throw new RuntimeException('AI output FAQ phải có ít nhất 3 câu.');
+        if ($config['outputs']['content'] ?? false) {
+            $issues = $this->structureValidator->inspect($payload['content_html'])['issues'];
+            $required = array_diff($issues, ['MISSING_H2', 'MISSING_H3']);
+            if ($required !== []) {
+                throw new RuntimeException('CONTENT_STRUCTURE_FAILED: '.implode(',', $required));
+            }
         }
     }
 
