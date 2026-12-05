@@ -1,5 +1,9 @@
 # Triển khai Điều Hòa Tủ Đứng
 
+## Nâng cấp v1.33.23 — AI Governance
+
+Hướng dẫn chi tiết tại [docs/deploy-v1.33.23.md](docs/deploy-v1.33.23.md). Bản sửa AI này không có migration hoặc quyền mới. Audit toàn bộ vẫn PARTIAL, xem docs/audits/ai-implementation-regression.md. Operator phải xác minh staging/worker/provider phù hợp trước khi áp dụng Live.
+
 ## Nâng cấp Live lên v1.33.22 — Global Settings
 
 Thực hiện [hướng dẫn v1.33.22](docs/deploy-v1.33.22.md). Đây là bản sửa một phần: audit toàn hệ thống còn PARTIAL, PHP web/proxy Live và staging chưa được agent xác minh. Không điền PASS cho kiểm tra chưa chạy; operator phải hoàn thành backup/restore và kiểm tra bản sao trước khi deploy. Không seed/reset SiteSetting. Xem docs/audits/global-settings-consistency.md.

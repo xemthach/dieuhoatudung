@@ -2,6 +2,14 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.33.23] - 2026-12-05 — AI Governance remediation
+
+- Bổ sung phân loại blocker, inspector điều kiện tạo Product AI, policy rollout fail-closed và snapshot policy rõ nguồn.
+- Tách warning biên tập khỏi hard block kỹ thuật, giữ apply integrity, stale hash và RBAC.
+- Bổ sung bảo vệ stale hash cho Post AI theo đúng nhóm field được yêu cầu.
+- Trạng thái audit AI PARTIAL. Xem `docs/audits/ai-implementation-regression.md` trước khi release.
+- Nâng cấp theo docs/deploy-v1.33.23.md. Code và report có thể review, worker/provider thật và certification toàn hệ thống còn các gate chưa đạt.
+
 ## [1.33.22] - 2026-12-05 — Sửa một phần Global Settings
 
 - Hero Slide dùng giới hạn/MIME ảnh chung; Brand logo dùng giới hạn logo. Admin hiển thị giới hạn PHP/Livewire và proxy chưa xác minh.
