@@ -47,11 +47,13 @@ done
 [[ -n "$app_dir" && -n "$release_tag" && -n "$release_sha" && -n "$db_backup" && -n "$storage_backup" && -n "$proof" ]] || { usage >&2; exit 2; }
 [[ "$release_sha" =~ ^[0-9a-f]{40}$ ]] || fail 'Release SHA must be the full immutable commit SHA.'
 [[ "$release_tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-rc\.[0-9]+)?$ ]] || fail 'Use a published version tag or reviewed release candidate.'
-for executable in git php composer sha256sum realpath cmp; do command -v "$executable" >/dev/null || fail "$executable is unavailable"; done
+for executable in git php composer sha256sum realpath cmp id stat; do command -v "$executable" >/dev/null || fail "$executable is unavailable"; done
 script_path=$(realpath -- "${BASH_SOURCE[0]}")
 [[ "$app_dir" = /* && -d "$app_dir" ]] || fail 'Application directory must be an existing absolute path.'
 app_dir=$(realpath -- "$app_dir")
 cd "$app_dir"
+[[ "$(id -u)" != 0 ]] || fail 'Run deployment as the verified website owner, not root.'
+[[ "$(id -un)" == "$(stat -c %U "$app_dir")" ]] || fail 'Current account is not the application directory owner.'
 [[ -f artisan && -f .env && -f vendor/autoload.php && -f VERSION ]] || fail 'Existing Laravel installation is incomplete.'
 [[ "$(git rev-parse --show-toplevel)" == "$app_dir" ]] || fail 'Application directory must be the repository root.'
 [[ -z "$(git status --porcelain)" ]] || fail 'Worktree is dirty; preserve and review local changes first.'
@@ -171,6 +173,10 @@ if [[ "$already_in_maintenance" == 0 ]]; then php artisan down --retry=60; fi
 maintenance=1
 fingerprint capture > "$report_dir/business-before.json"
 sha256sum "$report_dir/business-columns.json" > "$report_dir/business-columns.sha256"
+(
+# Source, vendor, assets and generated Laravel caches must be readable by the
+# configured PHP-FPM account. Backup/report files stay under the outer 077 mask.
+umask 022
 git checkout --detach "$release_sha"
 [[ "$(git rev-parse HEAD)" == "$release_sha" ]] || fail 'Checkout did not reach the approved release.'
 composer install --no-dev --prefer-dist --optimize-autoloader --no-interaction
@@ -181,6 +187,7 @@ php artisan optimize:clear
 php artisan config:cache
 php artisan route:cache
 php artisan view:cache
+)
 sha256sum -c "$report_dir/business-columns.sha256"
 fingerprint > "$report_dir/business-after.json"
 cmp -- "$report_dir/business-before.json" "$report_dir/business-after.json"

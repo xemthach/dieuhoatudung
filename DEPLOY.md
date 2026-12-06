@@ -1,5 +1,9 @@
 # Triển khai Điều Hòa Tủ Đứng
 
+## Release candidate v1.33.25-rc.2
+
+Runbook hiện hành: [docs/deploy-v1.33.25-rc.2.md](docs/deploy-v1.33.25-rc.2.md). Bản này bao gồm source RC1, sửa Import Governance và bảo vệ owner/umask khi deploy. Tag RC1 giữ nguyên; source cần review ở nhánh `release/v1.33.25-rc.2`. Báo cáo kiểm thử/đồng bộ: [docs/releases/v1.33.25-rc.2.md](docs/releases/v1.33.25-rc.2.md). Nhiệm vụ này không triển khai hoặc sửa dữ liệu Live. Phiên bản Live phải đọc trực tiếp bởi operator trước khi lập proof, không suy luận từ main.
+
 ## Release candidate v1.33.25-rc.1
 
 Hướng dẫn có tag cụ thể tại [docs/deploy-v1.33.25-rc.1.md](docs/deploy-v1.33.25-rc.1.md). Code ở nhánh `release/v1.33.25-rc.1`; Production chưa được agent cập nhật. Đây là bản thử nghiệm có Content Studio, Dealer Import/Export/AI draft và catalogue validation; còn phạm vi chưa chứng nhận, xem [readiness](docs/release/v1.33.25-rc.1.md). Giữ v1.33.24 trên Live cho tới khi operator có backup/restore/staging proof và chấp nhận bản RC. Mọi khối SSH dùng subshell; không dán `set -e` vào login shell hoặc source deploy.sh.

@@ -43,6 +43,8 @@ try {
     ], base_path(), $environment);
     $probe->mustRun();
     $test = new Process([PHP_BINARY, 'artisan', 'test',
+        'tests/Feature/ImportGovernanceTest.php', 'tests/Feature/ProductTransferTest.php',
+        'tests/Feature/ProductSystemRestoreRoundTripTest.php',
         'tests/Feature/DealerVNextTest.php',
         'tests/Feature/ContentStudioTest.php', 'tests/Feature/CatalogueDossierReviewTest.php',
         'tests/Feature/AIProviderGatewayTest.php', 'tests/Feature/AIContentGovernanceTest.php',

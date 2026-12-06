@@ -2,7 +2,11 @@
 
 All notable changes to this project will be documented in this file.
 
-## [Unreleased] — Import Governance reason validation
+## [1.33.25-rc.2] - 2026-12-06 — Governance validation và đồng bộ source
+
+- Kế thừa đầy đủ source/config/migration/assets từ RC1 và bản sửa governance sau tag; không thay đổi tag đã công bố.
+- deploy.sh từ chối root/sai owner, giữ backup/report private và tạo source/vendor/assets/cache bằng umask 022. Harness kiểm 7 kịch bản, gồm source mode 644.
+- Runbook tag cụ thể tại docs/deploy-v1.33.25-rc.2.md; inventory, test mới và giới hạn tại docs/releases/v1.33.25-rc.2.md. Không Stable, không deploy Live.
 
 - Sửa lỗi 500 `A change reason is required` khi lưu chính sách thiếu lý do. Form validate và hiển thị lỗi tại field, cho phép bổ sung lý do rồi lưu; service vẫn bắt buộc lý do/audit.
 - Kiểm quyền trước validation, chặn forged changes đối với integrity rules, validate mode và giới hạn lý do 2.000 ký tự. Không migration, không tự thay đổi policy/dữ liệu Local hoặc Production.
