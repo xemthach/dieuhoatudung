@@ -14,14 +14,48 @@ use Illuminate\Support\Collection;
 class InternalLinkSuggestionService
 {
     public function __construct(private readonly ProductTechnicalFactResolver $technicalFacts) {}
+
     // Score weights
-    protected const SCORE_SHARED_TAG     = 30;
-    protected const SCORE_KEYWORD_MATCH  = 25;
-    protected const SCORE_SAME_BRAND     = 20;
-    protected const SCORE_SAME_BTU       = 20;
-    protected const SCORE_SAME_CATEGORY  = 15;
-    protected const SCORE_TITLE_MATCH    = 10;
-    protected const MIN_SCORE            = 10; // Only persist if above this
+    protected const SCORE_SHARED_TAG = 30;
+
+    protected const SCORE_KEYWORD_MATCH = 25;
+
+    protected const SCORE_SAME_BRAND = 20;
+
+    protected const SCORE_SAME_BTU = 20;
+
+    protected const SCORE_SAME_CATEGORY = 15;
+
+    protected const SCORE_TITLE_MATCH = 10;
+
+    protected const MIN_SCORE = 10; // Only persist if above this
+
+    /** Read-only candidates for an unsaved AI article; never creates a URL or a Post. */
+    public function forContentDraft(string $topic, array $products): array
+    {
+        $links = [];
+        foreach ($products as $product) {
+            if ($product->is_active && filled($product->slug)) {
+                $links[] = ['title' => $product->model_code ?: $product->name,
+                    'url' => route('product.show', $product->slug), 'product_id' => $product->id];
+            }
+        }
+        $words = $this->getSignificantWords($topic);
+        foreach (Post::where('status', 'published')->whereNotNull('published_at')->where('published_at', '<=', now())
+            ->latest('published_at')->limit(200)->get(['id', 'title', 'slug']) as $post) {
+            $shared = array_intersect($words, $this->getSignificantWords($post->title));
+            if (count($shared) < 2) {
+                continue;
+            }
+            $links[] = ['title' => $post->title, 'url' => route('blog.show', $post->slug),
+                'post_id' => $post->id, 'existing_article' => true];
+            if (count($links) >= 12) {
+                break;
+            }
+        }
+
+        return $links;
+    }
 
     /**
      * Generate and persist fresh suggestions for a given source model.
@@ -47,20 +81,22 @@ class InternalLinkSuggestionService
 
         $persisted = collect();
         foreach ($candidates as $candidate) {
-            if ($candidate['score'] < self::MIN_SCORE) continue;
+            if ($candidate['score'] < self::MIN_SCORE) {
+                continue;
+            }
 
             $suggestion = InternalLinkSuggestion::updateOrCreate(
                 [
                     'source_type' => $sourceType,
-                    'source_id'   => $source->id,
+                    'source_id' => $source->id,
                     'target_type' => get_class($candidate['model']),
-                    'target_id'   => $candidate['model']->id,
+                    'target_id' => $candidate['model']->id,
                 ],
                 [
                     'anchor_text' => $candidate['anchor_text'],
-                    'reason'      => $candidate['reasons'],
-                    'score'       => $candidate['score'],
-                    'status'      => 'pending',
+                    'reason' => $candidate['reasons'],
+                    'score' => $candidate['score'],
+                    'status' => 'pending',
                 ]
             );
 
@@ -78,12 +114,12 @@ class InternalLinkSuggestionService
         $candidates = [];
 
         // Gather source attributes for matching
-        $sourceTags     = $this->getTagIds($source);
-        $sourceKeyword  = $this->getKeyword($source);
-        $sourceBrand    = $this->getBrandId($source);
-        $sourceBtu      = $this->getBtu($source);
-        $sourceCat      = $this->getCategoryId($source);
-        $sourceTitle    = $this->getTitle($source);
+        $sourceTags = $this->getTagIds($source);
+        $sourceKeyword = $this->getKeyword($source);
+        $sourceBrand = $this->getBrandId($source);
+        $sourceBtu = $this->getBtu($source);
+        $sourceCat = $this->getCategoryId($source);
+        $sourceTitle = $this->getTitle($source);
 
         $targets = $this->buildTargetPool($source);
 
@@ -97,17 +133,17 @@ class InternalLinkSuggestionService
             if (count($sharedTags) > 0) {
                 $pts = count($sharedTags) * self::SCORE_SHARED_TAG;
                 $score += $pts;
-                $reasons[] = count($sharedTags) . ' tag chung (+' . $pts . ')';
+                $reasons[] = count($sharedTags).' tag chung (+'.$pts.')';
             }
 
             // Keyword match in title/content
             if ($sourceKeyword) {
-                $targetTitle   = strtolower($this->getTitle($target));
+                $targetTitle = strtolower($this->getTitle($target));
                 $targetContent = strtolower($this->getContent($target));
-                $kw            = strtolower($sourceKeyword);
+                $kw = strtolower($sourceKeyword);
                 if (str_contains($targetTitle, $kw) || str_contains($targetContent, $kw)) {
                     $score += self::SCORE_KEYWORD_MATCH;
-                    $reasons[] = "Từ khóa khớp: \"{$sourceKeyword}\" (+". self::SCORE_KEYWORD_MATCH . ')';
+                    $reasons[] = "Từ khóa khớp: \"{$sourceKeyword}\" (+".self::SCORE_KEYWORD_MATCH.')';
                 }
             }
 
@@ -115,7 +151,7 @@ class InternalLinkSuggestionService
             $targetBrand = $this->getBrandId($target);
             if ($sourceBrand && $targetBrand && $sourceBrand === $targetBrand) {
                 $score += self::SCORE_SAME_BRAND;
-                $reasons[] = 'Cùng thương hiệu (+' . self::SCORE_SAME_BRAND . ')';
+                $reasons[] = 'Cùng thương hiệu (+'.self::SCORE_SAME_BRAND.')';
             }
 
             // BTU proximity (within 20% range)
@@ -124,7 +160,7 @@ class InternalLinkSuggestionService
                 $diff = abs($sourceBtu - $targetBtu) / $sourceBtu;
                 if ($diff <= 0.20) {
                     $score += self::SCORE_SAME_BTU;
-                    $reasons[] = "BTU tương đương ({$targetBtu}BTU) (+" . self::SCORE_SAME_BTU . ')';
+                    $reasons[] = "BTU tương đương ({$targetBtu}BTU) (+".self::SCORE_SAME_BTU.')';
                 }
             }
 
@@ -132,7 +168,7 @@ class InternalLinkSuggestionService
             $targetCat = $this->getCategoryId($target);
             if ($sourceCat && $targetCat && $sourceCat === $targetCat) {
                 $score += self::SCORE_SAME_CATEGORY;
-                $reasons[] = 'Cùng danh mục (+' . self::SCORE_SAME_CATEGORY . ')';
+                $reasons[] = 'Cùng danh mục (+'.self::SCORE_SAME_CATEGORY.')';
             }
 
             // Title keyword overlap
@@ -141,17 +177,17 @@ class InternalLinkSuggestionService
             foreach ($titleWords as $word) {
                 if (mb_strlen($word) > 3 && str_contains(strtolower($targetTitleStr), strtolower($word))) {
                     $score += self::SCORE_TITLE_MATCH;
-                    $reasons[] = "Tiêu đề có từ khóa: \"{$word}\" (+" . self::SCORE_TITLE_MATCH . ')';
+                    $reasons[] = "Tiêu đề có từ khóa: \"{$word}\" (+".self::SCORE_TITLE_MATCH.')';
                     break; // Only one bonus per title match
                 }
             }
 
             if ($score > 0) {
                 $candidates[] = [
-                    'model'       => $target,
-                    'score'       => min($score, 100),
+                    'model' => $target,
+                    'score' => min($score, 100),
                     'anchor_text' => $this->suggestAnchorText($target),
-                    'reasons'     => implode('; ', $reasons),
+                    'reasons' => implode('; ', $reasons),
                 ];
             }
         }
@@ -215,7 +251,10 @@ class InternalLinkSuggestionService
 
     protected function getTagIds(Model $model): array
     {
-        if (! method_exists($model, 'tags')) return [];
+        if (! method_exists($model, 'tags')) {
+            return [];
+        }
+
         return $model->tags()->pluck('tags.id')->toArray();
     }
 
@@ -234,7 +273,10 @@ class InternalLinkSuggestionService
         $btu = $model instanceof Product
             ? $this->technicalFacts->value($model, 'marketing_capacity_btu')
             : null;
-        if (! $btu) return null;
+        if (! $btu) {
+            return null;
+        }
+
         return (int) preg_replace('/[^0-9]/', '', (string) $btu);
     }
 
@@ -251,10 +293,10 @@ class InternalLinkSuggestionService
     protected function getContent(Model $model): string
     {
         return strip_tags(
-            ($model->content ?? '') .
-            ($model->long_description ?? '') .
-            ($model->problem ?? '') .
-            ($model->solution ?? '') .
+            ($model->content ?? '').
+            ($model->long_description ?? '').
+            ($model->problem ?? '').
+            ($model->solution ?? '').
             ($model->intro ?? '')
         );
     }
@@ -263,6 +305,7 @@ class InternalLinkSuggestionService
     {
         $stopWords = ['và', 'của', 'trong', 'có', 'là', 'để', 'tủ', 'đứng', 'cho', 'điều', 'hòa', 'the', 'and', 'for'];
         $words = preg_split('/\s+/', $text);
+
         return array_values(array_filter($words, fn ($w) => ! in_array(strtolower($w), $stopWords)));
     }
 
@@ -280,6 +323,7 @@ class InternalLinkSuggestionService
         if ($target instanceof CaseStudy) {
             return $target->title;
         }
+
         return $this->getTitle($target);
     }
 

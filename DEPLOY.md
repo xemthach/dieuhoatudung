@@ -1,5 +1,21 @@
 # Triển khai Điều Hòa Tủ Đứng
 
+## Release candidate v1.33.25-rc.2
+
+Runbook hiện hành: [docs/deploy-v1.33.25-rc.2.md](docs/deploy-v1.33.25-rc.2.md). Bản này bao gồm source RC1, sửa Import Governance và bảo vệ owner/umask khi deploy. Tag RC1 giữ nguyên; source cần review ở nhánh `release/v1.33.25-rc.2`. Báo cáo kiểm thử/đồng bộ: [docs/releases/v1.33.25-rc.2.md](docs/releases/v1.33.25-rc.2.md). Nhiệm vụ này không triển khai hoặc sửa dữ liệu Live. Phiên bản Live phải đọc trực tiếp bởi operator trước khi lập proof, không suy luận từ main.
+
+## Release candidate v1.33.25-rc.1
+
+Hướng dẫn có tag cụ thể tại [docs/deploy-v1.33.25-rc.1.md](docs/deploy-v1.33.25-rc.1.md). Code ở nhánh `release/v1.33.25-rc.1`; Production chưa được agent cập nhật. Đây là bản thử nghiệm có Content Studio, Dealer Import/Export/AI draft và catalogue validation; còn phạm vi chưa chứng nhận, xem [readiness](docs/release/v1.33.25-rc.1.md). Giữ v1.33.24 trên Live cho tới khi operator có backup/restore/staging proof và chấp nhận bản RC. Mọi khối SSH dùng subshell; không dán `set -e` vào login shell hoặc source deploy.sh.
+
+## Dealer vNEXT — chưa phát hành
+
+Dealer vNEXT dùng Import/Export Center và AI Gateway hiện có; không chạy với tag v1.33.24. Migration schema Dealer đã tồn tại, nhưng backup/restore vẫn bắt buộc vì import receipts và AI jobs là dữ liệu nghiệp vụ. Xem [audit Dealer](docs/audits/dealer-vnext.md) và [runbook Dealer](docs/deploy-dealer-vnext.md). Chưa triển khai Production.
+
+## Chuẩn bị bản Content Studio — chưa phát hành
+
+Code Studio đang ở working tree sau v1.33.24; không dùng tag v1.33.24 để tìm tính năng này. Runbook chi tiết: [docs/deploy-content-studio.md](docs/deploy-content-studio.md). Có migration mới thêm nullable columns cho provider capabilities/routing, media evidence và kết quả session. Phải backup DB/storage, restore thử và đối chiếu trên bản sao trước Live. deploy.sh đã được bổ sung đối soát các cột gốc qua migration additive, không bỏ checksum. Trạng thái thực tế và giới hạn ở [audit Studio](docs/audits/ai-content-studio.md); không ghi staging/provider thật/R2/CDN là PASS khi chưa kiểm chứng. Agent chưa deploy Production.
+
 ## Nâng cấp v1.33.24 — Blog AI và catalogue UI
 
 Chạy theo [docs/deploy-v1.33.24.md](docs/deploy-v1.33.24.md). Bản này sửa pagination catalogue, kiểm soát Blog AI và quyền ở shared AI form. Không có migration mới so v1.33.23. Bản build mới phải được tải theo Vite manifest để nhận style đúng. Preview video campaign còn finding riêng, xem docs/audits/ui-css-responsive-audit.md. Agent chưa triển khai Live.

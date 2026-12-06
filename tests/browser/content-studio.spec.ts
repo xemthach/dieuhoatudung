@@ -1,0 +1,101 @@
+import { execFileSync } from 'node:child_process';
+import { expect, test } from '@playwright/test';
+
+const fixture = (mode = 'setup') => JSON.parse(execFileSync('php', ['tests/browser/content-studio-fixture.php', mode], { encoding: 'utf8' }));
+test.use({ actionTimeout: 15_000 });
+
+test('Blog Studio generates grounded sections and image, edits caption and saves into the same draft Post', async ({ page }) => {
+    test.setTimeout(180_000);
+    const state = fixture();
+    await page.goto('/admin/login');
+    await page.locator('[id="form.email"]').fill(state.email);
+    await page.locator('[id="form.password"]').fill(state.password);
+    await page.locator('button[type=submit]').click();
+    await expect(page).toHaveURL(/\/admin\/?$/);
+    const response = await page.goto(`/admin/posts/${state.post}/edit`);
+    expect(response?.status()).toBe(200);
+    await page.getByRole('heading', { name: 'AI & SEO Content', exact: true }).click();
+    await page.getByRole('heading', { name: 'Content Studio', exact: true }).click();
+    await page.locator('[id$=".studio_enabled"]').click();
+    await page.locator('select[id$=".studio_image_mode"]').selectOption('auto');
+    await page.getByRole('button', { name: 'Product trong bài', exact: true }).click();
+    await page.getByRole('combobox', { name: 'Product trong bài: Search', exact: true }).fill(state.model);
+    await page.getByRole('option', { name: state.model, exact: true }).click();
+    await page.keyboard.press('Escape');
+    await page.getByRole('button', { name: /Tạo nội dung bằng AI|Tạo lại bằng AI/ }).first().click();
+    await page.getByRole('button', { name: /Xác nhận|Confirm/ }).last().click();
+    await expect.poll(() => fixture('snapshot').job?.output_meta?.studio?.sections?.length, { timeout: 30_000 }).toBe(2);
+    expect(fixture('snapshot').job.output_draft).toContain('<figure><img');
+    await page.reload();
+    await page.getByRole('button', { name: 'Sửa section và ảnh', exact: true }).click();
+    const dialog = page.getByRole('dialog').last();
+    await dialog.getByRole('textbox', { name: 'Chú thích', exact: true }).first().fill('Ảnh thiết bị đã được kiểm chứng');
+    await dialog.getByRole('button', { name: /Xác nhận|Submit|Lưu|Gửi/ }).last().click();
+    await expect.poll(() => fixture('snapshot').job.output_draft).toContain('Ảnh thiết bị đã được kiểm chứng');
+    await page.reload();
+    await page.getByRole('button', { name: 'Tạo lại một section', exact: true }).click();
+    const rewrite = page.getByRole('alertdialog').last();
+    await rewrite.getByRole('combobox', { name: /Phần cần biên tập/ }).selectOption('advice');
+    await rewrite.getByRole('textbox', { name: /Yêu cầu/ }).fill('Viết ngắn gọn, dễ hiểu hơn');
+    await rewrite.getByRole('button', { name: /Xác nhận|Gửi|Submit/ }).last().click();
+    await expect.poll(() => fixture('snapshot').job.output_draft).toContain('Phần nội dung đã được viết lại');
+    expect(fixture('snapshot').job.output_draft).toContain('Ảnh thiết bị đã được kiểm chứng');
+    await page.reload();
+    await page.getByRole('button', { name: 'Xem bài viết và ảnh', exact: true }).click();
+    const preview = page.getByRole('dialog').last();
+    for (const width of [375, 768, 1024, 1440, 1920]) {
+        await page.setViewportSize({ width, height: 900 });
+        await expect(preview.locator('article img')).toHaveCount(1);
+        expect(await preview.locator('article img').evaluate((image: HTMLImageElement) => image.complete && image.naturalWidth > 0)).toBe(true);
+        expect(await preview.evaluate(element => element.scrollWidth <= element.clientWidth + 2)).toBe(true);
+        await preview.locator('article h1').scrollIntoViewIfNeeded();
+        await page.screenshot({ path: `storage/framework/testing/content-studio-preview-${width}.png` });
+    }
+    await preview.getByRole('button', { name: 'Đóng', exact: true }).last().click();
+    await page.getByRole('button', { name: 'Duyệt bản nháp AI', exact: true }).click();
+    await page.getByRole('button', { name: /Xác nhận|Confirm/ }).last().click();
+    await page.getByRole('button', { name: 'Chèn nội dung AI', exact: true }).click();
+    await page.getByRole('button', { name: /Xác nhận|Confirm/ }).last().click();
+    await expect.poll(() => fixture('snapshot').post.content).toContain('<img');
+    expect(fixture('snapshot').post.status).toBe('draft');
+    await page.reload();
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.screenshot({ path: 'storage/framework/testing/content-studio-mobile.png', fullPage: true });
+});
+
+test('Product Studio creates an image draft and applies selected content without changing identity or technical fields', async ({ page }) => {
+    test.setTimeout(180_000);
+    const state = fixture();
+    const before = fixture('snapshot').product;
+    await page.goto('/admin/login');
+    await page.locator('[id="form.email"]').fill(state.email);
+    await page.locator('[id="form.password"]').fill(state.password);
+    await page.locator('button[type=submit]').click();
+    await expect(page).toHaveURL(/\/admin\/?$/);
+    expect((await page.goto(`/admin/products/${state.product}/edit`))?.status()).toBe(200);
+    await page.getByRole('button', { name: 'Tạo nội dung AI', exact: true }).click();
+    const generate = page.getByRole('dialog').last();
+    await generate.getByRole('heading', { name: 'Content Studio', exact: true }).click();
+    await generate.locator('[id$=".studio_enabled"]').click();
+    await generate.locator('select[id$=".studio_type"]').selectOption('product_introduction');
+    await generate.locator('select[id$=".studio_image_mode"]').selectOption('auto');
+    for (const name of ['SEO', 'Google Merchant', 'Tags', 'FAQ kỹ thuật', 'Internal links', 'OG metadata']) {
+        await generate.getByRole('checkbox', { name, exact: true }).uncheck();
+    }
+    await generate.getByRole('button', { name: /Gửi|Xác nhận|Submit/ }).last().click();
+    await expect.poll(() => fixture('snapshot').draft?.token_usage_json?.studio?.sections?.length, { timeout: 30_000 }).toBe(2);
+    expect(fixture('snapshot').product.long_description).toBe(before.long_description);
+    expect(fixture('snapshot').draft.normalized_output_json.content_html).toContain('<img');
+    await page.reload();
+    await page.getByRole('button', { name: 'Duyệt và áp dụng', exact: true }).click();
+    const apply = page.getByRole('alertdialog').last();
+    await apply.getByRole('switch', { name: 'Tôi đã đọc và chấp nhận các cảnh báo nội dung', exact: true }).click();
+    await apply.getByRole('textbox', { name: /Mã xác nhận áp dụng/ }).fill(fixture('snapshot').confirmation);
+    await apply.getByRole('button', { name: 'Xác nhận', exact: true }).click();
+    await expect.poll(() => fixture('snapshot').draft.approval_status).toBe('APPLIED');
+    const after = fixture('snapshot').product;
+    expect(after.long_description).toContain('<img');
+    delete before.long_description;
+    delete after.long_description;
+    expect(after).toEqual(before);
+});

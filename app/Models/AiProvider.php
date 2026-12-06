@@ -12,6 +12,8 @@ class AiProvider extends Model
     protected $guarded = [];
 
     protected $casts = [
+        'capabilities_json' => 'array',
+        'routing_config_json' => 'array',
         'api_key' => 'encrypted',
         'supports_streaming' => 'boolean',
         'supports_json_mode' => 'boolean',

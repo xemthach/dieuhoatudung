@@ -53,6 +53,23 @@ class AIContentPatchService
     private function patchString(string $content, string $claim, string $replacement, string $action): string
     {
         if ($action === 'remove' || $replacement === '') {
+            if ($content !== strip_tags($content)) {
+                $content = preg_replace_callback('/<(p|li|h[1-6]|blockquote|tr)\b[^>]*>.*?<\/\1>/isu', function ($match) use ($claim): string {
+                    $plain = html_entity_decode(strip_tags($match[0]), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+                    if (! Str::contains($plain, $claim)) {
+                        return $match[0];
+                    }
+                    if ($match[1] === 'tr') {
+                        return '';
+                    }
+                    $remaining = $this->patchString($plain, $claim, '', 'remove');
+
+                    return $remaining === '' ? '' : '<'.$match[1].'>'.e($remaining).'</'.$match[1].'>';
+                }, $content) ?? '';
+                if (! Str::contains(html_entity_decode(strip_tags($content), ENT_QUOTES | ENT_HTML5, 'UTF-8'), $claim)) {
+                    return trim($content);
+                }
+            }
             $sentences = preg_split('/(?<=[.!?。！？])\s+/u', $content, -1, PREG_SPLIT_NO_EMPTY) ?: [$content];
 
             return trim(implode(' ', array_filter(
