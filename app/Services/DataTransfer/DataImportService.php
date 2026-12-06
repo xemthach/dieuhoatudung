@@ -2,15 +2,22 @@
 
 namespace App\Services\DataTransfer;
 
+use App\Jobs\ExecuteDataImport;
+use App\Models\Brand;
 use App\Models\DataImportJob;
 use App\Models\DataImportReceipt;
-use App\Models\Brand;
 use App\Models\ProductCategory;
+use App\Models\User;
 use App\Support\EncodingGuard;
 use App\Support\Spreadsheet\SpreadsheetLoader;
+use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
+use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 
 class DataImportService
 {
@@ -36,11 +43,11 @@ class DataImportService
         $fileType = strtolower(trim($fileType));
         app(SpreadsheetFileGuard::class)->assertFile($filePath, $fileType, $originalName);
         // Store the uploaded file privately
-        $storagePath = 'data-imports/' . $module;
-        $fileName = \Illuminate\Support\Str::uuid() . '_' . preg_replace('/[^a-zA-Z0-9._-]/', '_', $originalName);
+        $storagePath = 'data-imports/'.$module;
+        $fileName = Str::uuid().'_'.preg_replace('/[^a-zA-Z0-9._-]/', '_', $originalName);
         Storage::disk('local')->makeDirectory($storagePath);
-        
-        $destination = $storagePath . '/' . $fileName;
+
+        $destination = $storagePath.'/'.$fileName;
         $disk = Storage::disk('local');
         $stream = fopen($filePath, 'rb');
         if ($stream === false) {
@@ -51,7 +58,9 @@ class DataImportService
                 throw new \RuntimeException('Không thể lưu file import.');
             }
         } finally {
-            if (is_resource($stream)) fclose($stream);
+            if (is_resource($stream)) {
+                fclose($stream);
+            }
         }
 
         try {
@@ -89,30 +98,36 @@ class DataImportService
         }
 
         $job = DataImportJob::create([
-            'module'       => $module,
-            'file_name'    => $originalName,
-            'file_path'    => $destination,
-            'file_type'    => $fileType,
-            'mode'         => $mode,
+            'module' => $module,
+            'file_name' => $originalName,
+            'file_path' => $destination,
+            'file_type' => $fileType,
+            'mode' => $mode,
             'matching_key' => $matchingKey,
             'format_context_json' => $formatContext,
-            'status'       => 'validating',
-            'created_by'   => $userId ?? auth()->id(),
-            'started_at'   => now(),
+            'status' => 'validating',
+            'created_by' => $userId ?? auth()->id(),
+            'started_at' => now(),
         ]);
 
         try {
+            if ($module === 'dealer' && $fileType === 'json') {
+                $this->assertDealerJsonContract($disk->path($destination));
+            }
             // Parse the file
             $rows = $workbook['rows'] ?? $this->parseFile($destination, $fileType);
-            $job->update(['total_rows'=>$rows->count()]);
-            if ($intent === 'business') $rows = app(BusinessProductImport::class)->map($rows, $columnMapping, $matchingKey);
+            $job->update(['total_rows' => $rows->count()]);
+            if ($intent === 'business') {
+                $rows = app(BusinessProductImport::class)->map($rows, $columnMapping, $matchingKey);
+            }
 
             if ($rows->isEmpty()) {
                 $job->update([
-                    'status'            => 'empty',
+                    'status' => 'empty',
                     'error_report_json' => [['row' => 0, 'errors' => ['File rỗng hoặc không đọc được dữ liệu.']]],
-                    'finished_at'       => now(),
+                    'finished_at' => now(),
                 ]);
+
                 return $job;
             }
 
@@ -141,34 +156,47 @@ class DataImportService
 
             // Build preview data (first 20 rows)
             $previewRows = $rows->take(20)->map(fn ($row, $i) => [
-                    'row_number' => $i + 2,
-                'data'       => $row,
-                'errors'     => $validationResult['row_errors'][$i] ?? [],
-                'action'     => $validationResult['row_actions'][$i] ?? 'create',
+                'row_number' => $i + 2,
+                'data' => $row,
+                'errors' => $validationResult['row_errors'][$i] ?? [],
+                'action' => $validationResult['row_actions'][$i] ?? 'create',
             ])->values()->toArray();
 
             $job->update([
-                'status'             => 'previewing',
-                'total_rows'         => $rows->count(),
-                'success_rows'       => $validationResult['valid_count'],
-                'failed_rows'        => $validationResult['error_count'],
-                'created_rows'       => $validationResult['create_count'],
-                'updated_rows'       => $validationResult['update_count'],
-                'preview_data_json'  => $previewRows,
-                'error_report_json'  => $validationResult['all_errors'],
-                'column_mapping_json'=> array_keys($rows->first()),
-                'format_context_json'=> $formatContext,
+                'status' => 'previewing',
+                'total_rows' => $rows->count(),
+                'success_rows' => $validationResult['valid_count'],
+                'failed_rows' => $validationResult['error_count'],
+                'created_rows' => $validationResult['create_count'],
+                'updated_rows' => $validationResult['update_count'],
+                'preview_data_json' => $previewRows,
+                'error_report_json' => $validationResult['all_errors'],
+                'column_mapping_json' => array_keys($rows->first()),
+                'format_context_json' => $formatContext,
             ]);
         } catch (\Throwable $e) {
-            $report = $e instanceof \Illuminate\Validation\ValidationException
-                ? collect($e->errors())->map(fn ($errors, $line) => ['row'=>(int) $line, 'errors'=>$errors])->values()->all()
-                : [['row'=>0, 'errors'=>[$e->getMessage()]]];
+            $report = $e instanceof ValidationException
+                ? collect($e->errors())->map(fn ($errors, $line) => ['row' => (int) $line, 'errors' => $errors])->values()->all()
+                : [['row' => 0, 'errors' => [$e->getMessage()]]];
             $job->update([
-                'status'=>'failed', 'failed_rows'=>count($report), 'error_report_json'=>$report, 'finished_at'=>now(),
+                'status' => 'failed', 'failed_rows' => count($report), 'error_report_json' => $report, 'finished_at' => now(),
             ]);
         }
 
         return $job;
+    }
+
+    private function assertDealerJsonContract(string $path): void
+    {
+        $decoded = json_decode((string) file_get_contents($path), true, 512, JSON_THROW_ON_ERROR);
+        $contract = $decoded['__contract'] ?? null;
+        $version = $decoded['contract_version'] ?? null;
+        if ($contract !== null && ($contract !== 'DEALER_DATA_EDIT_V1' || (int) $version !== DealerDataContract::VERSION)) {
+            throw new \InvalidArgumentException('JSON Dealer sai contract hoặc version.');
+        }
+        if ($contract === null && ! is_array($decoded)) {
+            throw new \InvalidArgumentException('JSON Dealer phải là object contract hoặc danh sách rows.');
+        }
     }
 
     /**
@@ -176,51 +204,61 @@ class DataImportService
      */
     public function confirmImport(DataImportJob $job, bool $queuedExecution = false): DataImportJob
     {
-        $lock = \Illuminate\Support\Facades\Cache::lock('data-import:'.$job->id, 960);
-        if (! $lock->get()) throw new \Illuminate\Contracts\Cache\LockTimeoutException('Import đang được xử lý.');
+        $lock = Cache::lock('data-import:'.$job->id, 960);
+        if (! $lock->get()) {
+            throw new LockTimeoutException('Import đang được xử lý.');
+        }
         try {
             $job->refresh();
             $allowed = $queuedExecution ? ['queued', 'importing'] : ['previewing'];
-            if (! in_array($job->status, $allowed, true)) throw new \RuntimeException('Import job is not in preview state.');
+            if (! in_array($job->status, $allowed, true)) {
+                throw new \RuntimeException('Import job is not in preview state.');
+            }
             if (! $queuedExecution && $job->failed_rows > 0) {
                 $job->update([
                     'status' => data_get($job->format_context_json, 'intent') === 'auto' && ! in_array($job->mode, ['system_restore', 'product_transfer'], true) ? 'failed' : 'blocked',
                     'success_rows' => 0, 'created_rows' => 0, 'updated_rows' => 0, 'finished_at' => now(),
                 ]);
+
                 return $job;
             }
             if (! $queuedExecution && $job->total_rows > (int) config('import-export.queue_threshold', 500) && config('queue.default') !== 'sync') {
-                $job->update(['status'=>'queued', 'success_rows' => 0, 'created_rows' => 0, 'updated_rows' => 0, 'started_at'=>now()]);
+                $job->update(['status' => 'queued', 'success_rows' => 0, 'created_rows' => 0, 'updated_rows' => 0, 'started_at' => now()]);
                 try {
-                    \App\Jobs\ExecuteDataImport::dispatch($job->id);
+                    ExecuteDataImport::dispatch($job->id);
                 } catch (\Throwable $error) {
                     report($error);
                     $job->update(['status' => 'failed', 'success_rows' => 0, 'finished_at' => now(),
                         'error_report_json' => [['row' => 0, 'errors' => ['Không thể đưa import vào hàng đợi.']]]]);
                 }
+
                 return $job->refresh();
             }
-            if ($job->module !== 'product') return $this->executeImport($job);
+            if (! in_array($job->module, ['product', 'dealer'], true)) {
+                return $this->executeImport($job);
+            }
 
-            $productLock = \Illuminate\Support\Facades\Cache::lock('product-import:execute', 960);
+            $productLock = Cache::lock($job->module.'-import:execute', 960);
             if (! $productLock->get()) {
-                throw new \Illuminate\Contracts\Cache\LockTimeoutException('Một file Product khác đang được nhập.');
+                throw new LockTimeoutException('Một file Product khác đang được nhập.');
             }
             try {
                 return $this->executeImport($job);
             } finally {
                 $productLock->release();
             }
-        } finally { $lock->release(); }
+        } finally {
+            $lock->release();
+        }
     }
 
     private function executeImport(DataImportJob $job): DataImportJob
     {
-        $job->update(['status'=>'importing', 'success_rows' => 0, 'created_rows' => 0, 'updated_rows' => 0, 'started_at'=>now()]);
+        $job->update(['status' => 'importing', 'success_rows' => 0, 'created_rows' => 0, 'updated_rows' => 0, 'started_at' => now()]);
         try {
             $actorId = data_get($job->format_context_json, 'previewed_by') ?? $job->created_by;
             if ($actorId !== null) {
-                $actor = \App\Models\User::find($actorId);
+                $actor = User::find($actorId);
                 if (! $actor?->is_active || ! $actor->can($job->module.'.import')
                     || ($job->mode === 'system_restore' && ! $actor->can('system_restore.run'))
                     || ($job->mode === 'product_transfer' && ! $actor->can('product_transfer.run'))) {
@@ -245,13 +283,16 @@ class DataImportService
             if ($expectedTargets !== []) {
                 $currentTargets = $this->targetHashes($rows, $handler, $job->matching_key);
                 foreach ($expectedTargets as $index => $hash) {
-                    if (! isset($receipts[$index + 1]) && $hash !== ($currentTargets[$index] ?? null)) throw new \RuntimeException('Dữ liệu đích đã thay đổi sau Preview. Vui lòng xem trước lại.');
+                    if (! isset($receipts[$index + 1]) && $hash !== ($currentTargets[$index] ?? null)) {
+                        throw new \RuntimeException('Dữ liệu đích đã thay đổi sau Preview. Vui lòng xem trước lại.');
+                    }
                 }
             }
             $remaining = $rows->reject(fn ($row, $index) => isset($receipts[$index + 1]));
             $validation = $this->validateRows($remaining, $job->module, $job->mode, $job->matching_key, $handler);
             if ($validation['error_count'] > 0) {
-                $job->update(['status'=>data_get($job->format_context_json, 'intent') === 'auto' && ! in_array($job->mode, ['system_restore', 'product_transfer']) ? 'failed' : 'blocked', 'failed_rows'=>$validation['error_count'], 'error_report_json'=>$validation['all_errors'], 'finished_at'=>now()]);
+                $job->update(['status' => data_get($job->format_context_json, 'intent') === 'auto' && ! in_array($job->mode, ['system_restore', 'product_transfer']) ? 'failed' : 'blocked', 'failed_rows' => $validation['error_count'], 'error_report_json' => $validation['all_errors'], 'finished_at' => now()]);
+
                 return $job;
             }
 
@@ -264,80 +305,106 @@ class DataImportService
                 }
             }
             if ($job->mode === 'product_transfer') {
-                if (($workbook['manifest']['contract'] ?? null) !== 'PRODUCT_TRANSFER') throw new \RuntimeException('PRODUCT_TRANSFER metadata is missing.');
+                if (($workbook['manifest']['contract'] ?? null) !== 'PRODUCT_TRANSFER') {
+                    throw new \RuntimeException('PRODUCT_TRANSFER metadata is missing.');
+                }
                 $storedPolicies = data_get($job->format_context_json, 'governance_snapshot', []);
                 if ($remaining->isNotEmpty() && (! app(ImportGovernanceService::class)->enabled('product_transfer.enabled') || ! $this->sameGovernanceSnapshot($storedPolicies, app(ImportGovernanceService::class)->snapshot()))) {
-                    $job->update(['status'=>'blocked','error_report_json'=>[['row'=>0,'errors'=>['Governance policies changed after Preview. Upload and preview again.']]],'finished_at'=>now()]);
+                    $job->update(['status' => 'blocked', 'error_report_json' => [['row' => 0, 'errors' => ['Governance policies changed after Preview. Upload and preview again.']]], 'finished_at' => now()]);
+
                     return $job;
                 }
             }
 
-            $stats = ['success'=>count($receipts), 'failed'=>0, 'created'=>0, 'updated'=>0, 'skipped'=>0, 'errors'=>[]];
+            $stats = ['success' => count($receipts), 'failed' => 0, 'created' => 0, 'updated' => 0, 'skipped' => 0, 'errors' => []];
             foreach ($receipts as $result) {
-                if ($result === 'created') $stats['created']++;
-                if ($result === 'updated') $stats['updated']++;
-                if ($result === 'skipped') $stats['skipped']++;
+                if ($result === 'created') {
+                    $stats['created']++;
+                }
+                if ($result === 'updated') {
+                    $stats['updated']++;
+                }
+                if ($result === 'skipped') {
+                    $stats['skipped']++;
+                }
             }
             $chunkSize = max(1, min(500, (int) setting('import_export.import_chunk_size', 100)));
             // Product writes are one logical data-edit operation. A late row
             // failure must never leave a half-imported Product file behind.
             // Transfer and Restore use their own handlers but share this
             // atomic boundary; receipts are committed together with data.
-            $atomic = $job->module === 'product' || ! app(ImportGovernanceService::class)->enabled('import.continue_on_row_error');
+            $atomic = in_array($job->module, ['product', 'dealer'], true) || ! app(ImportGovernanceService::class)->enabled('import.continue_on_row_error');
             $transactionLevel = DB::transactionLevel();
-            if ($atomic) DB::beginTransaction();
+            if ($atomic) {
+                DB::beginTransaction();
+            }
             try {
                 foreach ($rows->chunk($chunkSize) as $chunk) {
                     foreach ($chunk as $index => $row) {
-                        if (isset($receipts[$index + 1])) continue;
+                        if (isset($receipts[$index + 1])) {
+                            continue;
+                        }
                         try {
                             $write = function () use ($handler, $row, $job, $index): string {
                                 $result = $handler->importRow($row, $job->mode, $job->matching_key);
                                 DataImportReceipt::create([
-                                    'data_import_job_id'=>$job->id, 'row_number'=>$index + 1,
-                                    'payload_hash'=>hash('sha256', json_encode($row, JSON_THROW_ON_ERROR)),
-                                    'result'=>$result, 'created_at'=>now(),
+                                    'data_import_job_id' => $job->id, 'row_number' => $index + 1,
+                                    'payload_hash' => hash('sha256', json_encode($row, JSON_THROW_ON_ERROR)),
+                                    'result' => $result, 'created_at' => now(),
                                 ]);
+
                                 return $result;
                             };
                             $result = $atomic ? $write() : DB::transaction($write);
                             $stats['success']++;
-                            if ($result === 'created') $stats['created']++;
-                            if ($result === 'updated') $stats['updated']++;
-                            if ($result === 'skipped') $stats['skipped']++;
+                            if ($result === 'created') {
+                                $stats['created']++;
+                            }
+                            if ($result === 'updated') {
+                                $stats['updated']++;
+                            }
+                            if ($result === 'skipped') {
+                                $stats['skipped']++;
+                            }
                         } catch (\Throwable $error) {
-                            if ($atomic) throw new \RuntimeException('Dòng '.($index + 2).': '.$error->getMessage(), previous: $error);
+                            if ($atomic) {
+                                throw new \RuntimeException('Dòng '.($index + 2).': '.$error->getMessage(), previous: $error);
+                            }
                             $stats['failed']++;
-                            $stats['errors'][] = ['row'=>$index + 2, 'errors'=>[$error->getMessage()]];
+                            $stats['errors'][] = ['row' => $index + 2, 'errors' => [$error->getMessage()]];
                         }
                     }
-                    $job->update(['success_rows'=>$stats['success'], 'failed_rows'=>$stats['failed']]);
+                    $job->update(['success_rows' => $stats['success'], 'failed_rows' => $stats['failed']]);
                 }
-                if ($atomic) DB::commit();
+                if ($atomic) {
+                    DB::commit();
+                }
             } catch (\Throwable $error) {
-                if ($atomic && DB::transactionLevel() > $transactionLevel) DB::rollBack($transactionLevel);
+                if ($atomic && DB::transactionLevel() > $transactionLevel) {
+                    DB::rollBack($transactionLevel);
+                }
                 throw $error;
             }
 
             $job->update([
-                'status'            => DataImportJob::terminalStatusFor($rows->count(), $stats['success'], $stats['failed']),
-                'success_rows'      => $stats['success'],
-                'failed_rows'       => $stats['failed'],
-                'created_rows'      => $stats['created'],
-                'updated_rows'      => $stats['updated'],
-                'skipped_rows'      => $stats['skipped'],
+                'status' => DataImportJob::terminalStatusFor($rows->count(), $stats['success'], $stats['failed']),
+                'success_rows' => $stats['success'],
+                'failed_rows' => $stats['failed'],
+                'created_rows' => $stats['created'],
+                'updated_rows' => $stats['updated'],
+                'skipped_rows' => $stats['skipped'],
                 'error_report_json' => $stats['errors'] ?: null,
-                'finished_at'       => now(),
+                'finished_at' => now(),
             ]);
         } catch (\Throwable $e) {
             $completed = DataImportReceipt::where('data_import_job_id', $job->id)->get(['result']);
             $job->update([
-                'status'=>$completed->isEmpty() ? 'failed' : 'completed_with_errors',
-                'success_rows'=>$completed->count(), 'failed_rows'=>max(0, $job->total_rows - $completed->count()),
-                'created_rows'=>$completed->where('result', 'created')->count(),
-                'updated_rows'=>$completed->where('result', 'updated')->count(),
-                'skipped_rows'=>$completed->where('result', 'skipped')->count(),
-                'error_report_json'=>[['row'=>0, 'errors'=>[$e->getMessage()]]], 'finished_at'=>now(),
+                'status' => $completed->isEmpty() ? 'failed' : 'completed_with_errors',
+                'success_rows' => $completed->count(), 'failed_rows' => max(0, $job->total_rows - $completed->count()),
+                'created_rows' => $completed->where('result', 'created')->count(),
+                'updated_rows' => $completed->where('result', 'updated')->count(),
+                'skipped_rows' => $completed->where('result', 'skipped')->count(),
+                'error_report_json' => [['row' => 0, 'errors' => [$e->getMessage()]]], 'finished_at' => now(),
             ]);
         }
 
@@ -355,8 +422,10 @@ class DataImportService
                     'product_category_id' => ProductCategory::where('slug', $row['category_slug'] ?? '')->value('id'),
                     'catalog' => app(ProductTransferCatalogReferences::class)->snapshot($row),
                 ],
+                $handler instanceof Modules\DealerImportHandler && $record => DealerDataContract::export(collect([$record]))->first(),
                 default => [],
             };
+
             return hash('sha256', json_encode([$record?->getRawOriginal(), $references], JSON_THROW_ON_ERROR));
         })->all();
     }
@@ -368,19 +437,20 @@ class DataImportService
     {
         $fullPath = Storage::disk('local')->path($storagePath);
 
-        if (!file_exists($fullPath)) {
+        if (! file_exists($fullPath)) {
             throw new \RuntimeException("File not found: {$storagePath}");
         }
 
         $guard = app(SpreadsheetFileGuard::class);
         $guard->assertFile($fullPath, $fileType);
         $rows = match ($fileType) {
-            'xlsx'  => $this->readGenericWorkbook($fullPath),
-            'csv'   => $this->parseCsv($fullPath),
-            'json'  => $this->parseJson($fullPath),
+            'xlsx' => $this->readGenericWorkbook($fullPath),
+            'csv' => $this->parseCsv($fullPath),
+            'json' => $this->parseJson($fullPath),
             default => throw new \InvalidArgumentException("Unsupported file type: {$fileType}"),
         };
         $guard->assertRows($rows);
+
         return $rows;
     }
 
@@ -439,6 +509,7 @@ class DataImportService
                     if ($value !== null && ! is_scalar($value)) {
                         throw new \InvalidArgumentException('Invalid value in Product System Restore snapshot.');
                     }
+
                     return $value;
                 }, $row));
                 if (! hash_equals(ProductSystemRestoreContract::referenceChecksum($data), $metadata['references_sha256'] ?? '')) {
@@ -460,10 +531,14 @@ class DataImportService
             $row = [];
             $hasValue = false;
             foreach ($headers as $colIndex => $header) {
-                if (empty($header)) continue;
+                if (empty($header)) {
+                    continue;
+                }
                 $value = $rows[$i][$colIndex] ?? '';
                 $row[$header] = $value;
-                if ($value !== '' && $value !== null) $hasValue = true;
+                if ($value !== '' && $value !== null) {
+                    $hasValue = true;
+                }
             }
             foreach ($row as $field => $value) {
                 if (! is_string($value) || ! str_starts_with($value, ProductSystemRestoreContract::PAYLOAD_TOKEN_PREFIX)) {
@@ -485,7 +560,7 @@ class DataImportService
     }
 
     /** @return array<string, array<string, string>> */
-    private function readSystemPayloads(?\PhpOffice\PhpSpreadsheet\Worksheet\Worksheet $sheet): array
+    private function readSystemPayloads(?Worksheet $sheet): array
     {
         if ($sheet === null) {
             return [];
@@ -505,7 +580,9 @@ class DataImportService
         foreach ($payloads as $productId => $fields) {
             foreach ($fields as $field => $chunks) {
                 ksort($chunks);
-                if (! array_is_list($chunks)) throw new \InvalidArgumentException('Payload XLSX thiếu đoạn dữ liệu.');
+                if (! array_is_list($chunks)) {
+                    throw new \InvalidArgumentException('Payload XLSX thiếu đoạn dữ liệu.');
+                }
                 $payloads[$productId][$field] = implode('', $chunks);
             }
         }
@@ -540,6 +617,7 @@ class DataImportService
         $firstLine = fgets($stream);
         if ($firstLine === false) {
             fclose($stream);
+
             return collect();
         }
         // Vietnamese spreadsheet exports commonly use either comma or
@@ -550,11 +628,13 @@ class DataImportService
         $headers = fgetcsv($stream, 0, $delimiter, escape: '');
         if ($headers === false) {
             fclose($stream);
+
             return collect();
         }
         $headers = array_map(static fn ($header): string => trim((string) $header), $headers);
         if ($headers === ['']) {
             fclose($stream);
+
             return collect();
         }
         $this->assertHeaders($headers);
@@ -594,12 +674,15 @@ class DataImportService
         }
 
         fclose($stream);
+
         return $data;
     }
 
     private function assertHeaders(array $headers): void
     {
-        if ($headers === ['']) return;
+        if ($headers === ['']) {
+            return;
+        }
         if (in_array('', $headers, true) || count(array_unique($headers)) !== count($headers)) {
             throw new \InvalidArgumentException('Tên cột không được để trống hoặc trùng lặp.');
         }
@@ -614,11 +697,14 @@ class DataImportService
         $content = $this->ensureUtf8($content);
 
         $decoded = json_decode($content, flags: JSON_THROW_ON_ERROR);
-        if (! is_array($decoded) || collect($decoded)->contains(fn ($row) => ! $row instanceof \stdClass)) {
+        if ($decoded instanceof \stdClass && isset($decoded->rows) && is_array($decoded->rows)) {
+            $decoded = $decoded->rows;
+        }
+        if (! is_array($decoded) || collect($decoded)->contains(fn ($row) => ! $row instanceof \stdClass && ! is_array($row))) {
             throw new \InvalidArgumentException('File JSON phải chứa một danh sách đối tượng.');
         }
 
-        return collect($decoded)->map(fn (\stdClass $row) => array_map(
+        return collect($decoded)->map(fn ($row) => array_map(
             fn ($value) => is_array($value) || is_object($value) ? EncodingGuard::jsonEncode($value) : $value,
             (array) $row,
         ));
@@ -643,16 +729,19 @@ class DataImportService
     protected function validateRows(Collection $rows, string $module, string $mode, string $matchingKey, Contracts\ImportHandlerInterface $handler): array
     {
         $requiredFields = ModuleRegistry::requiredFields($module);
+        if ($module === 'dealer' && $mode === 'update') {
+            $requiredFields = [];
+        }
 
-        $validCount  = 0;
-        $errorCount  = 0;
+        $validCount = 0;
+        $errorCount = 0;
         $createCount = 0;
         $updateCount = 0;
-        $rowErrors   = [];
-        $rowActions  = [];
-        $allErrors   = [];
+        $rowErrors = [];
+        $rowActions = [];
+        $allErrors = [];
 
-        $seen = ['id' => [], 'sku' => [], 'slug' => []];
+        $seen = ['id' => [], 'sku' => [], 'slug' => [], 'code' => []];
         foreach ($rows as $index => $row) {
             $errors = [];
 
@@ -661,7 +750,7 @@ class DataImportService
             // cells at validation time; negative numeric values remain valid.
             foreach ($row as $field => $value) {
                 if (! in_array($mode, ['system_restore', 'product_transfer'], true)
-                    && ! ($field === 'phone' && preg_match('/^\+84\d{9,10}$/D', (string) $value))
+                    && ! (in_array($field, ['phone', 'hotline'], true) && preg_match('/^\+84\d{9,10}$/D', (string) $value))
                     && SpreadsheetFileGuard::looksLikeFormula($value)) {
                     $errors[] = "{$field} chứa công thức spreadsheet không được phép.";
                 }
@@ -678,10 +767,12 @@ class DataImportService
             $moduleErrors = $handler->validateRow($row, $mode, $matchingKey);
             $errors = array_merge($errors, $moduleErrors);
 
-            if (in_array($mode, ['system_restore', 'product_transfer'], true)) {
+            if ($module === 'dealer' || in_array($mode, ['system_restore', 'product_transfer'], true)) {
                 foreach (array_keys($seen) as $unique) {
                     $value = mb_strtolower((string) ($row[$unique] ?? ''));
-                    if ($value === '') continue;
+                    if ($value === '') {
+                        continue;
+                    }
                     if (isset($seen[$unique][$value])) {
                         $errors[] = "{$mode} contains duplicate {$unique}: {$value}";
                     }
@@ -709,8 +800,8 @@ class DataImportService
                     $action = 'update';
                     $updateCount++;
                 } elseif ($mode === 'update') {
-                    if (!empty($row[$matchingKey] ?? null)) {
-                        $errors[] = "Không tìm thấy bản ghi để update (key: {$matchingKey} = " . ($row[$matchingKey] ?? '') . ")";
+                    if (! empty($row[$matchingKey] ?? null)) {
+                        $errors[] = "Không tìm thấy bản ghi để update (key: {$matchingKey} = ".($row[$matchingKey] ?? '').')';
                     }
                     $action = 'skip';
                 } else {
@@ -720,11 +811,11 @@ class DataImportService
                 $createCount++;
             }
 
-            if (!empty($errors)) {
+            if (! empty($errors)) {
                 $errorCount++;
                 $rowErrors[$index] = $errors;
                 $allErrors[] = [
-                    'row'    => $index + 2,
+                    'row' => $index + 2,
                     'errors' => $errors,
                 ];
             } else {
@@ -753,13 +844,13 @@ class DataImportService
         }
 
         return [
-            'valid_count'  => $validCount,
-            'error_count'  => $errorCount,
+            'valid_count' => $validCount,
+            'error_count' => $errorCount,
             'create_count' => $createCount,
             'update_count' => $updateCount,
-            'row_errors'   => $rowErrors,
-            'row_actions'  => $rowActions,
-            'all_errors'   => $allErrors,
+            'row_errors' => $rowErrors,
+            'row_actions' => $rowActions,
+            'all_errors' => $allErrors,
         ];
     }
 
@@ -779,11 +870,12 @@ class DataImportService
         }
 
         return match ($module) {
-            'product'         => app(Modules\ProductImportHandler::class),
-            'lead'            => app(Modules\LeadImportHandler::class),
-            'quote_request'   => app(Modules\QuoteRequestImportHandler::class),
+            'product' => app(Modules\ProductImportHandler::class),
+            'dealer' => app(Modules\DealerImportHandler::class),
+            'lead' => app(Modules\LeadImportHandler::class),
+            'quote_request' => app(Modules\QuoteRequestImportHandler::class),
             'btu_calculation' => app(Modules\BtuCalculationImportHandler::class),
-            default           => throw new \InvalidArgumentException("No import handler for module: {$module}"),
+            default => throw new \InvalidArgumentException("No import handler for module: {$module}"),
         };
     }
 
@@ -803,13 +895,19 @@ class DataImportService
             ] as [$key, $model, $slugField, $sourceIdField]) {
                 if (blank($row[$slugField] ?? null) && blank($row[$sourceIdField] ?? null)) {
                     $summary[$key]['exact']++;
+
                     continue;
                 }
                 $matches = $model::query()->where('slug', (string) ($row[$slugField] ?? ''))->get(['id']);
-                if ($matches->isEmpty()) $summary[$key]['missing']++;
-                elseif ($matches->count() > 1) $summary[$key]['ambiguous']++;
-                elseif ((int) $matches->first()->id === (int) ($row[$sourceIdField] ?? 0)) $summary[$key]['exact']++;
-                else $summary[$key]['remapped']++;
+                if ($matches->isEmpty()) {
+                    $summary[$key]['missing']++;
+                } elseif ($matches->count() > 1) {
+                    $summary[$key]['ambiguous']++;
+                } elseif ((int) $matches->first()->id === (int) ($row[$sourceIdField] ?? 0)) {
+                    $summary[$key]['exact']++;
+                } else {
+                    $summary[$key]['remapped']++;
+                }
             }
 
             try {
@@ -849,7 +947,7 @@ class DataImportService
     }
 
     private function verifyManifest(
-        \PhpOffice\PhpSpreadsheet\Worksheet\Worksheet $sheet,
+        Worksheet $sheet,
         array $fields,
         Collection $rows,
         bool $isRestore,
@@ -892,10 +990,10 @@ class DataImportService
         $ext = strtolower(pathinfo($fileName, PATHINFO_EXTENSION));
 
         return match ($ext) {
-            'xlsx'        => 'xlsx',
-            'csv'         => 'csv',
-            'json'        => 'json',
-            default       => throw new \InvalidArgumentException("Unsupported file extension: {$ext}"),
+            'xlsx' => 'xlsx',
+            'csv' => 'csv',
+            'json' => 'json',
+            default => throw new \InvalidArgumentException("Unsupported file extension: {$ext}"),
         };
     }
 
@@ -919,6 +1017,7 @@ class DataImportService
     public static function maxFileSizeKb(): int
     {
         $mb = (int) setting('import_export.max_file_size_mb', config('import-export.limits.max_file_size_mb', 10));
+
         return max(1, min($mb, (int) config('import-export.limits.max_file_size_mb', 10))) * 1024;
     }
 }

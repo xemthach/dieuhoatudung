@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 
 class Dealer extends Model
 {
@@ -27,12 +28,21 @@ class Dealer extends Model
     protected static function booted(): void
     {
         static::saving(function (Dealer $dealer) {
+            $requestedSlug = $dealer->slug;
             if (blank($dealer->code)) {
                 $dealer->code = (string) Str::ulid();
             }
             if (blank($dealer->slug) || $dealer->isDirty('slug')) {
                 $dealer->slug = app(SlugGeneratorService::class)->unique(self::class,
                     $dealer->slug ?: $dealer->name, $dealer->id, fallback: 'dai-ly');
+            }
+            $base = $dealer->slug;
+            $suffix = 2;
+            while (Redirect::withTrashed()->where('source_url', route('dealers.show', $dealer->slug, false))->exists()) {
+                if (filled($requestedSlug)) {
+                    throw ValidationException::withMessages(['slug' => 'URL lịch sử đã được giữ chỗ. Chọn slug khác.']);
+                }
+                $dealer->slug = app(SlugGeneratorService::class)->unique(self::class, $base.'-'.$suffix++, $dealer->id, fallback: 'dai-ly');
             }
             app(DealerValidation::class)->validate($dealer->getAttributes());
         });

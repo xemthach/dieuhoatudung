@@ -7,6 +7,7 @@ use App\Enums\PostStatus;
 use App\Filament\Resources\AiContentJobs\AiContentJobResource;
 use App\Jobs\GenerateBlogDraftJob;
 use App\Models\AiTechnicalLog;
+use App\Models\Dealer;
 use App\Models\Faq;
 use App\Models\Post;
 use App\Models\Tag;
@@ -138,15 +139,16 @@ class EditAiContentJob extends EditRecord
                 ->modalHeading('Publish thành bài viết blog?')
                 ->modalDescription('Draft AI sẽ được tạo thành bài viết mới với trạng thái Draft. Bạn có thể chỉnh sửa trước khi đăng.')
                 ->modalSubmitActionLabel('Tạo bài viết')
-                ->visible(fn () => empty(data_get($this->record->input_payload, 'target_post_id'))
+                ->visible(fn () => data_get($this->record->input_payload, 'target_type') !== Dealer::class && empty(data_get($this->record->input_payload, 'target_post_id'))
                     && (bool) auth()->user()?->can('post.create')
                     && in_array($this->record->status, [
-                    AIContentJobStatus::Completed,
-                    AIContentJobStatus::CompletedVerified,
-                    AIContentJobStatus::CompletedWithWarnings,
-                ], true) && ! empty($this->record->output_draft))
+                        AIContentJobStatus::Completed,
+                        AIContentJobStatus::CompletedVerified,
+                        AIContentJobStatus::CompletedWithWarnings,
+                    ], true) && ! empty($this->record->output_draft))
                 ->action(function () {
                     abort_unless(auth()->user()?->can('post.create'), 403);
+                    abort_if(data_get($this->record->input_payload, 'target_type') === Dealer::class, 403);
                     $record = $this->record;
                     $meta = is_array($record->output_meta) ? $record->output_meta : [];
                     $payload = is_array($record->input_payload) ? $record->input_payload : [];

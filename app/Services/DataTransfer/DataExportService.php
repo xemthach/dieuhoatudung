@@ -8,8 +8,9 @@ use App\Support\EncodingGuard;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Storage;
-use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Cell\DataType;
+use PhpOffice\PhpSpreadsheet\Spreadsheet;
+use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 
 class DataExportService
@@ -27,6 +28,9 @@ class DataExportService
         ?int $userId = null,
         string $intent = 'auto',
     ): DataExportJob {
+        if ($module === 'dealer' && ! in_array($fileType, ['csv', 'xlsx', 'json'], true)) {
+            throw new \InvalidArgumentException('Dealer chỉ hỗ trợ CSV, XLSX và JSON.');
+        }
         $scope = $this->normalizeScope($scope);
         $selectedIds = $this->normalizeIds($selectedIds);
         if (! in_array($intent, ['normal', 'auto', 'system_backup', 'product_transfer', 'business_edit'], true)) {
@@ -46,13 +50,13 @@ class DataExportService
         }
 
         $job = DataExportJob::create([
-            'module'             => $module,
-            'file_type'          => $fileType,
-            'field_groups_json'  => $fieldGroups ?: null,
-            'filters_json'       => $filters ?: null,
-            'selected_ids_json'  => $selectedIds ?: null,
-            'status'             => 'pending',
-            'created_by'        => $userId ?? auth()->id(),
+            'module' => $module,
+            'file_type' => $fileType,
+            'field_groups_json' => $fieldGroups ?: null,
+            'filters_json' => $filters ?: null,
+            'selected_ids_json' => $selectedIds ?: null,
+            'status' => 'pending',
+            'created_by' => $userId ?? auth()->id(),
         ]);
 
         try {
@@ -83,14 +87,19 @@ class DataExportService
                     ])->all(),
                 );
             } elseif ($intent === 'business_edit') {
-                if ($module !== 'product' || ! in_array($fileType, ['xlsx', 'csv'], true)) throw new \InvalidArgumentException('File nghiệp vụ chỉ hỗ trợ Product CSV/XLSX.');
+                if ($module !== 'product' || ! in_array($fileType, ['xlsx', 'csv'], true)) {
+                    throw new \InvalidArgumentException('File nghiệp vụ chỉ hỗ trợ Product CSV/XLSX.');
+                }
                 $fields = ProductDataImportContract::fields();
                 $data = $query->with(['brand' => fn ($query) => $query->withTrashed(), 'category' => fn ($query) => $query->withTrashed()])->orderBy('id')->get()->map(function ($product) use ($fields): array {
                     $row = [];
-                    foreach ($fields as $field) $row[$field] = match ($field) {
-                        'brand_slug'=>$product->brand?->slug ?? '', 'category_slug'=>$product->category?->slug ?? '',
-                        default => $product->getRawOriginal($field),
-                    };
+                    foreach ($fields as $field) {
+                        $row[$field] = match ($field) {
+                            'brand_slug' => $product->brand?->slug ?? '', 'category_slug' => $product->category?->slug ?? '',
+                            default => $product->getRawOriginal($field),
+                        };
+                    }
+
                     return $row;
                 });
             } elseif ($productTransfer) {
@@ -104,21 +113,21 @@ class DataExportService
             $filePath = $this->writeFile($data, $fields, $fileType, $fileName, $module, $systemRestoreExport, $productTransfer, $scope, $job->id);
 
             $job->update([
-                'status'      => 'completed',
-                'file_path'   => $filePath,
-                'file_name'   => $fileName,
-                'total_rows'  => $data->count(),
+                'status' => 'completed',
+                'file_path' => $filePath,
+                'file_name' => $fileName,
+                'total_rows' => $data->count(),
                 'format_context_json' => [
                     'intent' => $systemRestoreExport ? 'system_backup' : $intent,
                     'scope' => $scope,
                     'sha256' => hash_file('sha256', Storage::disk('local')->path($filePath)) ?: throw new \RuntimeException('Cannot read export checksum.'),
                 ],
                 'finished_at' => now(),
-                'expires_at'  => now()->addDays((int) setting('import_export.keep_files_days', 30)),
+                'expires_at' => now()->addDays((int) setting('import_export.keep_files_days', 30)),
             ]);
         } catch (\Throwable $e) {
             $job->update([
-                'status'      => 'failed',
+                'status' => 'failed',
                 'finished_at' => now(),
             ]);
             throw $e;
@@ -136,14 +145,19 @@ class DataExportService
                 $row = [];
                 foreach (ProductSystemRestoreContract::fields(1) as $field) {
                     $value = $product->getAttribute($field);
-                    if (is_array($value)) $value = EncodingGuard::jsonEncode($value, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
-                    if ($value instanceof \BackedEnum) $value = $value->value;
+                    if (is_array($value)) {
+                        $value = EncodingGuard::jsonEncode($value, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+                    }
+                    if ($value instanceof \BackedEnum) {
+                        $value = $value->value;
+                    }
                     $row[$field] = $value;
                 }
+
                 return array_merge($row, [
-                'source_brand_id' => $product->brand_id, 'brand_slug' => $product->brand?->slug,
-                'source_category_id' => $product->product_category_id, 'category_slug' => $product->category?->slug,
-                'source_catalog_source_id' => $product->catalog_source_id, 'source_catalog_model_id' => $product->catalog_model_id,
+                    'source_brand_id' => $product->brand_id, 'brand_slug' => $product->brand?->slug,
+                    'source_category_id' => $product->product_category_id, 'category_slug' => $product->category?->slug,
+                    'source_catalog_source_id' => $product->catalog_source_id, 'source_catalog_model_id' => $product->catalog_model_id,
                 ], app(ProductTransferCatalogReferences::class)->export($product));
             });
     }
@@ -156,6 +170,7 @@ class DataExportService
         if (empty($fieldGroups)) {
             return ModuleRegistry::allFields($module);
         }
+
         return ModuleRegistry::fieldsForGroups($module, $fieldGroups);
     }
 
@@ -216,13 +231,37 @@ class DataExportService
             if (! $filterWithoutIdSnapshot) {
                 $query->whereKey($selectedIds);
             }
-        } elseif (!empty($selectedIds)) {
+        } elseif (! empty($selectedIds)) {
             $query->whereIn('id', $selectedIds);
         }
 
         // Apply basic column filters
         foreach ($filters as $key => $value) {
-            if ($value === null || $value === '') continue;
+            if ($value === null || $value === '') {
+                continue;
+            }
+
+            if ($module === 'dealer' && (str_ends_with($key, '_code') || str_ends_with($key, '_slug'))) {
+                $relation = match (true) {
+                    str_starts_with($key, 'province_') => 'province', str_starts_with($key, 'ward_') => 'ward',
+                    str_starts_with($key, 'legacy_province_') => 'legacyProvince', str_starts_with($key, 'legacy_district_') => 'legacyDistrict',
+                    str_starts_with($key, 'legacy_ward_') => 'legacyWard', default => null,
+                };
+                if ($relation) {
+                    $column = str_ends_with($key, '_code') ? 'code' : 'slug';
+                    $query->whereHas($relation, fn ($related) => is_array($value) ? $related->whereIn($column, $value) : $related->where($column, $value));
+
+                    continue;
+                }
+            }
+            if ($module === 'dealer' && in_array($key, DealerDataContract::RELATIONS, true)) {
+                $relation = match ($key) {
+                    'brand_slugs' => 'brands', 'category_slugs' => 'categories', 'service_slugs' => 'services'
+                };
+                $query->whereHas($relation, fn ($related) => is_array($value) ? $related->whereIn('slug', $value) : $related->where('slug', $value));
+
+                continue;
+            }
 
             if (is_array($value)) {
                 $query->whereIn($key, $value);
@@ -258,11 +297,14 @@ class DataExportService
      */
     protected function fetchData(Builder $query, array $fields, string $module): Collection
     {
+        if ($module === 'dealer') {
+            return DealerDataContract::export($query->orderBy('id')->get(), $fields);
+        }
         $chunkSize = (int) setting('import_export.export_chunk_size', 1000);
 
         $results = collect();
         $query->select($fields)->orderBy('id')
-            ->chunk($chunkSize, function ($records) use (&$results, $fields, $module) {
+            ->chunk($chunkSize, function ($records) use (&$results, $fields) {
                 foreach ($records as $record) {
                     $row = [];
                     foreach ($fields as $field) {
@@ -304,8 +346,7 @@ class DataExportService
         bool $productTransfer = false,
         string $scope = 'all',
         ?int $jobId = null,
-    ): string
-    {
+    ): string {
         if ($systemRestoreExport && (
             $module !== 'product'
             || $fileType !== 'xlsx'
@@ -314,16 +355,16 @@ class DataExportService
             throw new \LogicException('System Product Restore must use the canonical Product XLSX field contract.');
         }
 
-        $dir = 'data-exports/' . $module;
+        $dir = 'data-exports/'.$module;
         Storage::disk('local')->makeDirectory($dir);
         $relativePath = $dir.'/'.$jobId.'-'.$fileName;
         $fullPath = Storage::disk('local')->path($relativePath);
 
         match ($fileType) {
             'xlsx' => $this->writeXlsx($data, $fields, $fullPath, $systemRestoreExport, $productTransfer, $scope),
-            'csv'  => $this->writeCsv($data, $fields, $fullPath),
-            'xml'  => $this->writeXml($data, $fields, $fullPath, $module),
-            'json' => $this->writeJson($data, $fullPath),
+            'csv' => $this->writeCsv($data, $fields, $fullPath),
+            'xml' => $this->writeXml($data, $fields, $fullPath, $module),
+            'json' => $this->writeJson($data, $fullPath, $module),
             default => throw new \InvalidArgumentException("Unsupported file type: {$fileType}"),
         };
 
@@ -335,7 +376,7 @@ class DataExportService
      */
     protected function writeXlsx(Collection $data, array $fields, string $path, bool $systemRestore = false, bool $productTransfer = false, string $scope = 'all'): void
     {
-        $spreadsheet = new Spreadsheet();
+        $spreadsheet = new Spreadsheet;
         $sheet = $spreadsheet->getActiveSheet();
         $sheet->setTitle('Data');
 
@@ -396,7 +437,7 @@ class DataExportService
                         $payload->setCellValueExplicit([$column + 1, $index + 2], (string) $value, DataType::TYPE_STRING);
                     }
                 }
-                $payload->setSheetState(\PhpOffice\PhpSpreadsheet\Worksheet\Worksheet::SHEETSTATE_HIDDEN);
+                $payload->setSheetState(Worksheet::SHEETSTATE_HIDDEN);
             }
             $metadata = $spreadsheet->createSheet();
             $metadata->setTitle($productTransfer ? ProductTransferContract::METADATA_SHEET : ProductSystemRestoreContract::METADATA_SHEET);
@@ -409,7 +450,7 @@ class DataExportService
                 $metadata->setCellValueExplicit([2, $metadataRow], (string) $value, DataType::TYPE_STRING);
                 $metadataRow++;
             }
-            $metadata->setSheetState(\PhpOffice\PhpSpreadsheet\Worksheet\Worksheet::SHEETSTATE_HIDDEN);
+            $metadata->setSheetState(Worksheet::SHEETSTATE_HIDDEN);
             $spreadsheet->setActiveSheetIndex(0);
         }
 
@@ -453,7 +494,7 @@ class DataExportService
      */
     protected function writeXml(Collection $data, array $fields, string $path, string $module): void
     {
-        $xml = new \XMLWriter();
+        $xml = new \XMLWriter;
         $xml->openUri($path);
         $xml->setIndent(true);
         $xml->setIndentString('  ');
@@ -483,9 +524,21 @@ class DataExportService
     /**
      * Write JSON file with UTF-8 support.
      */
-    protected function writeJson(Collection $data, string $path): void
+    protected function writeJson(Collection $data, string $path, string $module = ''): void
     {
-        $json = EncodingGuard::jsonEncode($data->toArray(), JSON_PRETTY_PRINT);
+        $rows = $data->map(function (array $row) use ($module): array {
+            if ($module === 'dealer') {
+                foreach (DealerDataContract::RELATIONS as $field) {
+                    if (array_key_exists($field, $row)) {
+                        $row[$field] = $row[$field] === '' ? [] : preg_split('/\s*\|\s*/u', (string) $row[$field], -1, PREG_SPLIT_NO_EMPTY);
+                    }
+                }
+            }
+
+            return $row;
+        });
+        $payload = $module === 'dealer' ? ['__contract' => 'DEALER_DATA_EDIT_V1', 'contract_version' => DealerDataContract::VERSION, 'rows' => $rows->values()->all()] : $rows->values()->all();
+        $json = EncodingGuard::jsonEncode($payload, JSON_PRETTY_PRINT);
 
         file_put_contents($path, $json);
     }
@@ -496,6 +549,7 @@ class DataExportService
     protected function generateFileName(string $module, string $fileType, string $scope, int $rowCount): string
     {
         $timestamp = now()->format('Y-m-d_His');
+
         return "{$module}_export_{$scope}_{$rowCount}_{$timestamp}.{$fileType}";
     }
 
@@ -504,7 +558,7 @@ class DataExportService
      */
     public function getDownloadPath(DataExportJob $job): ?string
     {
-        if (!$job->isDownloadable()) {
+        if (! $job->isDownloadable()) {
             return null;
         }
 

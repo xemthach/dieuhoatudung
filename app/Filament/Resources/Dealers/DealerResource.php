@@ -5,14 +5,19 @@ namespace App\Filament\Resources\Dealers;
 use App\Filament\Traits\HasResourcePermissions;
 use App\Models\AdministrativeUnit;
 use App\Models\Dealer;
+use App\Services\DataTransfer\DataExportService;
 use App\Services\Dealer\MapCoordinateParser;
 use App\Services\Dealer\SafeMapLinkResolver;
 use App\Services\Media\MediaDiskService;
+use App\Services\Settings\UploadSettingService;
+use App\Services\SlugGeneratorService;
 use BackedEnum;
 use Filament\Actions\Action;
+use Filament\Actions\BulkAction;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
 use Filament\Forms\Components\FileUpload;
+use Filament\Forms\Components\Hidden;
 use Filament\Forms\Components\Placeholder;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
@@ -29,6 +34,7 @@ use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
+use Illuminate\Support\Collection;
 use Illuminate\Support\HtmlString;
 
 class DealerResource extends Resource
@@ -102,8 +108,19 @@ class DealerResource extends Resource
         return $schema->columns(1)->components([
             Tabs::make('dealer_tabs')->tabs([
                 Tabs\Tab::make('Thông tin')->schema([
-                    TextInput::make('name')->label('Tên đại lý')->required()->maxLength(255),
-                    TextInput::make('slug')->maxLength(255)->unique(ignoreRecord: true),
+                    Hidden::make('_slug_auto_source')->dehydrated(false),
+                    TextInput::make('name')->label('Tên đại lý')->required()->maxLength(255)->live(debounce: 400)
+                        ->afterStateUpdated(function (Set $set, Get $get, ?string $state, ?Dealer $record): void {
+                            if (! $record && (blank($get('slug')) || $get('slug') === $get('_slug_auto_source'))) {
+                                $next = app(SlugGeneratorService::class)->normalize($state, 'dai-ly');
+                                $set('slug', $next);
+                                $set('_slug_auto_source', $next);
+                            }
+                        }),
+                    TextInput::make('slug')->maxLength(200)->unique(ignoreRecord: true)->live(onBlur: true)
+                        ->helperText(fn (Get $get) => route('dealers.show', $get('slug') ?: 'slug-dai-ly'))
+                        ->suffixAction(Action::make('regenerate_slug')->label('Tạo lại slug')->icon('heroicon-o-arrow-path')
+                            ->action(fn (Get $get, Set $set) => $set('slug', app(SlugGeneratorService::class)->normalize($get('name'), 'dai-ly')))),
                     TextInput::make('code')->label('Mã đại lý')->maxLength(255)->unique(ignoreRecord: true),
                     Textarea::make('short_description')->label('Giới thiệu ngắn')->maxLength(1000),
                     Textarea::make('description')->label('Giới thiệu')->rows(6),
@@ -111,8 +128,8 @@ class DealerResource extends Resource
                     TextInput::make('hotline')->label('Hotline')->maxLength(40),
                     TextInput::make('email')->email(),
                     TextInput::make('website')->url(),
-                    FileUpload::make('logo')->image()->disk(fn () => app(MediaDiskService::class)->getUploadDisk())->directory('dealers')->maxSize(4096),
-                    FileUpload::make('cover_image')->label('Ảnh bìa')->image()->disk(fn () => app(MediaDiskService::class)->getUploadDisk())->directory('dealers')->maxSize(4096),
+                    FileUpload::make('logo')->image()->acceptedFileTypes(fn () => app(UploadSettingService::class)->allowedImageTypes())->disk(fn () => app(MediaDiskService::class)->getUploadDisk())->directory('dealers')->maxSize(fn () => app(UploadSettingService::class)->imageMaxSizeKb()),
+                    FileUpload::make('cover_image')->label('Ảnh bìa')->image()->acceptedFileTypes(fn () => app(UploadSettingService::class)->allowedImageTypes())->disk(fn () => app(MediaDiskService::class)->getUploadDisk())->directory('dealers')->maxSize(fn () => app(UploadSettingService::class)->imageMaxSizeKb()),
                     Toggle::make('is_active')->label('Công khai')->default(false),
                     Toggle::make('is_featured')->label('Nổi bật'),
                     Toggle::make('is_verified')->label('Đã xác minh'),
@@ -174,6 +191,16 @@ class DealerResource extends Resource
             IconColumn::make('is_verified')->label('Xác minh')->boolean(),
             TextColumn::make('phone')->label('Điện thoại'),
         ])->filters([SelectFilter::make('province_id')->label('Tỉnh/Thành')->options(fn () => AdministrativeUnit::where('scheme', 'current')->where('kind', 'province')->pluck('full_name', 'id'))])
+            ->toolbarActions([
+                BulkAction::make('export_selected_dealers')->label('Xuất Đại lý đã chọn')->icon('heroicon-o-arrow-down-tray')
+                    ->authorize(fn () => (bool) auth()->user()?->can('dealer.export'))
+                    ->form([Select::make('file_type')->label('Định dạng')->options(['xlsx' => 'XLSX', 'csv' => 'CSV', 'json' => 'JSON'])->default('xlsx')->required()])
+                    ->action(function (Collection $records, array $data) {
+                        $job = app(DataExportService::class)->export('dealer', $data['file_type'], selectedIds: $records->modelKeys(), scope: 'selected', userId: auth()->id());
+
+                        return response()->download(app(DataExportService::class)->getDownloadPath($job), $job->file_name);
+                    }),
+            ])
             ->recordActions([EditAction::make(), DeleteAction::make()])->defaultSort('id', 'desc');
     }
 

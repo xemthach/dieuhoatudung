@@ -6,48 +6,67 @@ use App\Models\DataExportJob;
 use App\Models\DataImportJob;
 use App\Services\DataTransfer\DataExportService;
 use App\Services\DataTransfer\DataImportService;
+use App\Services\DataTransfer\DealerTemplateService;
 use App\Services\DataTransfer\ModuleRegistry;
 use Filament\Actions\Action;
-use Filament\Forms\Components\FileUpload;
-use Filament\Forms\Components\Grid;
-use Filament\Forms\Components\Section;
-use Filament\Forms\Components\Select;
 use Filament\Forms\Components\CheckboxList;
-use Filament\Forms\Components\Placeholder;
+use Filament\Forms\Components\FileUpload;
+use Filament\Forms\Components\KeyValue;
+use Filament\Forms\Components\Select;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
-use Filament\Schemas\Schema;
-use Filament\Tables;
-use Filament\Tables\Columns\TextColumn;
-use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
 use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
 
 class DataTransferPage extends Page
 {
     protected string $view = 'filament.pages.data-transfer';
 
-    public static function getNavigationIcon(): ?string { return 'heroicon-o-arrows-right-left'; }
-    public static function getNavigationLabel(): string { return 'Nhập / Xuất dữ liệu'; }
-    public static function getNavigationGroup(): ?string { return 'Hệ thống'; }
+    public static function getNavigationIcon(): ?string
+    {
+        return 'heroicon-o-arrows-right-left';
+    }
+
+    public static function getNavigationLabel(): string
+    {
+        return 'Nhập / Xuất dữ liệu';
+    }
+
+    public static function getNavigationGroup(): ?string
+    {
+        return 'Hệ thống';
+    }
+
     protected static ?int $navigationSort = 1;
-    public static function getModelLabel(): string { return 'Import / Export Dữ liệu'; }
+
+    public static function getModelLabel(): string
+    {
+        return 'Import / Export Dữ liệu';
+    }
 
     public static function canAccess(): bool
     {
         $user = auth()->user();
-        if (!$user) return false;
-        if ($user->isSuperAdmin()) return true;
+        if (! $user) {
+            return false;
+        }
+        if ($user->isSuperAdmin()) {
+            return true;
+        }
 
         // Check if user has any import/export permission
         $permissions = [
             'product.import', 'product.export',
+            'dealer.import', 'dealer.export',
             'lead.import', 'lead.export',
             'quote_request.import', 'quote_request.export',
             'btu_calculation.import', 'btu_calculation.export',
         ];
 
         foreach ($permissions as $perm) {
-            if ($user->can($perm)) return true;
+            if ($user->can($perm)) {
+                return true;
+            }
         }
 
         return false;
@@ -63,9 +82,24 @@ class DataTransferPage extends Page
     protected function getHeaderActions(): array
     {
         return [
+            $this->getTemplateAction(),
             $this->getExportAction(),
             $this->getImportAction(),
         ];
+    }
+
+    protected function getTemplateAction(): Action
+    {
+        return Action::make('dealer_template')->label('Template Đại lý')->icon('heroicon-o-document-arrow-down')
+            ->visible(fn () => (bool) auth()->user()?->can('dealer.import'))
+            ->color('gray')->form([
+                Select::make('format')->label('Định dạng')->options(['xlsx' => 'Excel XLSX + Instructions', 'csv' => 'CSV UTF-8', 'json' => 'JSON contract'])->required()->default('xlsx'),
+            ])->action(function (array $data) {
+                abort_unless(auth()->user()?->isSuperAdmin() || auth()->user()?->can('dealer.import'), 403);
+                [$path, $name] = app(DealerTemplateService::class)->create($data['format']);
+
+                return response()->download($path, $name, ['Content-Type' => $this->getMimeType($data['format'])]);
+            });
     }
 
     // ─── Export Action ───────────────────────────────────────────────
@@ -92,7 +126,7 @@ class DataTransferPage extends Page
                             'product_transfer', 'system_backup' => ['xlsx' => 'Excel (XLSX) có manifest'],
                             default => ['xlsx' => 'Excel (XLSX)', 'csv' => 'CSV (UTF-8)', 'xml' => 'XML', 'json' => 'JSON'],
                         }
-                        : ['xlsx' => 'Excel (XLSX)', 'csv' => 'CSV (UTF-8)', 'xml' => 'XML', 'json' => 'JSON'])
+                        : ($get('module') === 'dealer' ? ['xlsx' => 'Excel (XLSX)', 'csv' => 'CSV (UTF-8)', 'json' => 'JSON'] : ['xlsx' => 'Excel (XLSX)', 'csv' => 'CSV (UTF-8)', 'xml' => 'XML', 'json' => 'JSON']))
                     ->default('xlsx')
                     ->required(),
 
@@ -115,8 +149,11 @@ class DataTransferPage extends Page
                     ->label('Nhóm dữ liệu (bỏ trống = export tất cả)')
                     ->options(function ($get) {
                         $module = $get('module');
-                        if (!$module) return [];
+                        if (! $module) {
+                            return [];
+                        }
                         $groups = ModuleRegistry::fieldGroups($module);
+
                         return collect($groups)->mapWithKeys(fn ($g, $k) => [$k => $g['label']])->toArray();
                     })
                     ->columns(3)
@@ -125,8 +162,12 @@ class DataTransferPage extends Page
             ->action(function (array $data) {
                 $this->authorizeTransfer($data['module'] ?? '', 'export');
                 $intent = $data['export_intent'] ?? 'normal';
-                if ($intent === 'product_transfer') $this->authorizeNamed('product_transfer.run');
-                if ($intent === 'system_backup') $this->authorizeNamed('system_restore.run');
+                if ($intent === 'product_transfer') {
+                    $this->authorizeNamed('product_transfer.run');
+                }
+                if ($intent === 'system_backup') {
+                    $this->authorizeNamed('system_restore.run');
+                }
 
                 $service = app(DataExportService::class);
 
@@ -179,7 +220,7 @@ class DataTransferPage extends Page
                     ->options($this->getImportableModules())
                     ->required()
                     ->live()
-                    ->afterStateUpdated(fn ($state, $set) => $set('matching_key', $state === 'product' ? 'sku' : 'id')),
+                    ->afterStateUpdated(fn ($state, $set) => $set('matching_key', $state === 'product' ? 'sku' : ($state === 'dealer' ? 'code' : 'id'))),
 
                 Select::make('file_type')
                     ->label('Định dạng file')
@@ -193,11 +234,11 @@ class DataTransferPage extends Page
 
                 Select::make('import_intent')->label('Mục đích nhập Product')
                     ->helperText('File nghiệp vụ hiện không nhập thông số kỹ thuật hoặc specs_json. Product Transfer giữ các trường kỹ thuật trong hợp đồng và kiểm tra nguồn Catalog tại nơi nhận.')
-                    ->options(['business'=>'File nghiệp vụ chỉnh sửa', 'product_transfer'=>'Product Transfer', 'system_restore'=>'System Restore'])
+                    ->options(['business' => 'File nghiệp vụ chỉnh sửa', 'product_transfer' => 'Product Transfer', 'system_restore' => 'System Restore'])
                     ->default('business')->required(fn ($get) => $get('module') === 'product')
                     ->live()->afterStateUpdated(fn ($set) => $set('file_type', 'xlsx'))
                     ->visible(fn ($get) => $get('module') === 'product'),
-                \Filament\Forms\Components\KeyValue::make('column_mapping')->label('Mapping cột (tùy chọn)')
+                KeyValue::make('column_mapping')->label('Mapping cột (tùy chọn)')
                     ->keyLabel('Tên cột trong file')->valueLabel('Tên trường hệ thống')
                     ->helperText('Ví dụ: Giá bán → regular_price; dùng _skip để bỏ cột. SKU/slug không được trùng. Brand/category dùng brand_slug hoặc category_slug.')
                     ->visible(fn ($get) => $get('module') === 'product' && ($get('import_intent') ?? 'business') === 'business'),
@@ -218,10 +259,13 @@ class DataTransferPage extends Page
                     ->label('Trường khóa để match (cho Update/Upsert)')
                     ->options(function ($get) {
                         $module = $get('module');
-                        if (!$module) return ['id' => 'ID'];
+                        if (! $module) {
+                            return ['id' => 'ID'];
+                        }
+
                         return $module === 'product' ? ['sku' => 'SKU', 'slug' => 'Slug'] : ModuleRegistry::matchingKeys($module);
                     })
-                    ->default(fn ($get): string => $get('module') === 'product' ? 'sku' : 'id')
+                    ->default(fn ($get): string => $get('module') === 'product' ? 'sku' : ($get('module') === 'dealer' ? 'code' : 'id'))
                     ->required()
                     ->visible(fn ($get): bool => in_array($get('mode'), ['update', 'upsert'], true)
                         && ($get('module') !== 'product' || ($get('import_intent') ?? 'business') === 'business')),
@@ -238,12 +282,18 @@ class DataTransferPage extends Page
 
                 $service = app(DataImportService::class);
                 $intent = $data['module'] === 'product' ? ($data['import_intent'] ?? 'business') : 'auto';
-                if ($intent === 'product_transfer') $this->authorizeNamed('product_transfer.run');
-                if ($intent === 'system_restore') $this->authorizeNamed('system_restore.run');
+                if ($intent === 'product_transfer') {
+                    $this->authorizeNamed('product_transfer.run');
+                }
+                if ($intent === 'system_restore') {
+                    $this->authorizeNamed('system_restore.run');
+                }
 
                 $upload = $data['import_file'] ?? null;
                 try {
-                    if (! $upload instanceof TemporaryUploadedFile) throw new \InvalidArgumentException('Cần chọn file import mới.');
+                    if (! $upload instanceof TemporaryUploadedFile) {
+                        throw new \InvalidArgumentException('Cần chọn file import mới.');
+                    }
 
                     $job = $service->uploadAndPreview(
                         module: $data['module'],
@@ -251,12 +301,16 @@ class DataTransferPage extends Page
                         originalName: $upload->getClientOriginalName(),
                         fileType: $data['file_type'],
                         mode: $data['mode'] ?? 'create',
-                        matchingKey: $data['matching_key'] ?? ($data['module'] === 'product' ? 'sku' : 'id'),
+                        matchingKey: $data['matching_key'] ?? ($data['module'] === 'product' ? 'sku' : ($data['module'] === 'dealer' ? 'code' : 'id')),
                         intent: $intent,
                         columnMapping: $data['column_mapping'] ?? [],
                     );
-                    if ($job->mode === 'product_transfer') $this->authorizeNamed('product_transfer.run');
-                    if ($job->mode === 'system_restore') $this->authorizeNamed('system_restore.run');
+                    if ($job->mode === 'product_transfer') {
+                        $this->authorizeNamed('product_transfer.run');
+                    }
+                    if ($job->mode === 'system_restore') {
+                        $this->authorizeNamed('system_restore.run');
+                    }
 
                     $page = $job->status === 'previewing'
                         ? ImportPreviewPage::class
@@ -269,23 +323,27 @@ class DataTransferPage extends Page
                         ->body($e->getMessage())
                         ->send();
                 } finally {
-                    if ($upload instanceof TemporaryUploadedFile) $upload->delete();
+                    if ($upload instanceof TemporaryUploadedFile) {
+                        $upload->delete();
+                    }
                 }
             });
     }
 
     // ─── Helpers ─────────────────────────────────────────────────────
 
-    public function importJobsQuery(): \Illuminate\Database\Eloquent\Builder
+    public function importJobsQuery(): Builder
     {
         $query = DataImportJob::query();
+
         return auth()->user()?->isSuperAdmin() ? $query
             : $query->where('created_by', auth()->id())->whereIn('module', array_keys($this->getImportableModules()));
     }
 
-    public function exportJobsQuery(): \Illuminate\Database\Eloquent\Builder
+    public function exportJobsQuery(): Builder
     {
         $query = DataExportJob::query();
+
         return auth()->user()?->isSuperAdmin() ? $query
             : $query->where('created_by', auth()->id())->whereIn('module', array_keys($this->getExportableModules()));
     }
@@ -324,8 +382,8 @@ class DataTransferPage extends Page
     {
         return match ($fileType) {
             'xlsx' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-            'csv'  => 'text/csv; charset=UTF-8',
-            'xml'  => 'application/xml',
+            'csv' => 'text/csv; charset=UTF-8',
+            'xml' => 'application/xml',
             'json' => 'application/json',
             default => 'application/octet-stream',
         };
