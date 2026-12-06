@@ -20,3 +20,11 @@ Precedence is security/authorization → technical/data integrity → lifecycle/
 Single and bulk operations call the same lifecycle/eligibility/data-integrity services. A preflight decision is rechecked before mutation. Every block carries a code, safe message, next action, policy source and audit context; secrets and out-of-scope records remain hidden. Historical terminal jobs do not block new generation unless the state resolver identifies a live conflict or invariant.
 
 Remaining implementation work is module coverage, worker/provider integration and diagnostics UI refinement; do not bypass hard guards to simplify the workflow.
+
+## Content Studio extension — 06-12-2026
+
+Studio extends the existing Product/Blog jobs. `ContentTask → ArticleComposer → AIManager/AIProviderPool → existing draft → ContentDraftEditor → existing review/apply service`. ContentMediaResolver uses MediaFile identity/usage/hash evidence and the existing storage/CDN services. It does not infer official Product identity from generated pictures. Planning and writing keep separate Gateway sessions and a shared draft budget. Rewriting a section locks that draft and preserves its other sections/media.
+
+AiGuardPolicy remains the editorial authority for Studio and normal Blog generation. AIContentGovernance remains the fact authority. Unverified/ambiguous claims may be removed and the remaining text verified; no unsafe claim is allowed through. Approval intersects requested output groups even when a submitted field list is wider. Product/Post evidence and media are rechecked before mutation. No second gateway, policy engine or lifecycle was added.
+
+Implementation boundaries, remaining capability gaps and evidence are in [ai-content-studio.md](ai-content-studio.md). Provider availability, vision/research/image editing and Production billing must not be inferred from capability labels or fake test results.

@@ -46,7 +46,7 @@ done
 
 [[ -n "$app_dir" && -n "$release_tag" && -n "$release_sha" && -n "$db_backup" && -n "$storage_backup" && -n "$proof" ]] || { usage >&2; exit 2; }
 [[ "$release_sha" =~ ^[0-9a-f]{40}$ ]] || fail 'Release SHA must be the full immutable commit SHA.'
-[[ "$release_tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || fail 'Use a published version tag.'
+[[ "$release_tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-rc\.[0-9]+)?$ ]] || fail 'Use a published version tag or reviewed release candidate.'
 for executable in git php composer sha256sum realpath cmp; do command -v "$executable" >/dev/null || fail "$executable is unavailable"; done
 script_path=$(realpath -- "${BASH_SOURCE[0]}")
 [[ "$app_dir" = /* && -d "$app_dir" ]] || fail 'Application directory must be an existing absolute path.'
@@ -133,7 +133,7 @@ on_error() {
 trap on_error ERR
 
 fingerprint() {
-    php <<'PHP'
+    DEPLOY_FINGERPRINT_COLUMNS="$report_dir/business-columns.json" DEPLOY_FINGERPRINT_CAPTURE="${1:-verify}" php <<'PHP'
 <?php
 require 'vendor/autoload.php';
 $app=require 'bootstrap/app.php';
@@ -141,12 +141,24 @@ $app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
 Illuminate\Support\Facades\DB::beforeExecuting(static function(string $sql): void {
     if(!preg_match('/^\s*(select|show|pragma|with)\b/i',$sql)) throw new RuntimeException('Read-only fingerprint rejected SQL.');
 });
-$tables=['products','brands','product_categories','catalog_sources','catalog_models','catalog_model_fields','dealers','dealer_reviews','product_reviews','product_questions','site_settings','media_files','posts','leads','quote_requests','btu_calculations','users'];
+$tables=['products','brands','product_categories','catalog_sources','catalog_models','catalog_model_fields','dealers','dealer_reviews','product_reviews','product_questions','site_settings','media_files','posts','leads','quote_requests','btu_calculations','users','ai_providers','ai_generation_sessions','ai_content_jobs','ai_product_jobs','ai_product_job_items','ai_product_drafts'];
+$columnsPath=getenv('DEPLOY_FINGERPRINT_COLUMNS');
+if(!$columnsPath)throw new RuntimeException('Original column evidence path required.');
+if(getenv('DEPLOY_FINGERPRINT_CAPTURE')==='capture'){
+    $columns=[];
+    foreach($tables as $table){
+        if(Illuminate\Support\Facades\Schema::hasTable($table))$columns[$table]=Illuminate\Support\Facades\Schema::getColumnListing($table);
+    }
+    if(is_file($columnsPath))throw new RuntimeException('Original column evidence already exists.');
+    if(file_put_contents($columnsPath,json_encode($columns,JSON_THROW_ON_ERROR),LOCK_EX)===false)throw new RuntimeException('Cannot save original column evidence.');
+}else{
+    $columns=json_decode(file_get_contents($columnsPath),true,512,JSON_THROW_ON_ERROR);
+}
 $result=[];
-foreach($tables as $table){
-    if(!Illuminate\Support\Facades\Schema::hasTable($table))continue;
+foreach($columns as $table=>$fields){
+    if(!in_array($table,$tables,true)||!is_array($fields)||!in_array('id',$fields,true))throw new RuntimeException('Invalid original column evidence.');
     $hash=hash_init('sha256');$count=0;
-    foreach(Illuminate\Support\Facades\DB::table($table)->orderBy('id')->cursor() as $row){
+    foreach(Illuminate\Support\Facades\DB::table($table)->select($fields)->orderBy('id')->cursor() as $row){
         hash_update($hash,json_encode((array)$row,JSON_THROW_ON_ERROR|JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES)."\n");$count++;
     }
     $result[$table]=['rows'=>$count,'sha256'=>hash_final($hash)];
@@ -157,7 +169,8 @@ PHP
 
 if [[ "$already_in_maintenance" == 0 ]]; then php artisan down --retry=60; fi
 maintenance=1
-fingerprint > "$report_dir/business-before.json"
+fingerprint capture > "$report_dir/business-before.json"
+sha256sum "$report_dir/business-columns.json" > "$report_dir/business-columns.sha256"
 git checkout --detach "$release_sha"
 [[ "$(git rev-parse HEAD)" == "$release_sha" ]] || fail 'Checkout did not reach the approved release.'
 composer install --no-dev --prefer-dist --optimize-autoloader --no-interaction
@@ -168,6 +181,7 @@ php artisan optimize:clear
 php artisan config:cache
 php artisan route:cache
 php artisan view:cache
+sha256sum -c "$report_dir/business-columns.sha256"
 fingerprint > "$report_dir/business-after.json"
 cmp -- "$report_dir/business-before.json" "$report_dir/business-after.json"
 # Catalogue dataset owns only dossier tables. Keep the schema parity checkpoint above.
@@ -176,6 +190,7 @@ php artisan catalogue:dataset check "$dataset_dir" > "$report_dir/catalogue-chec
 php artisan catalogue:dataset dry-run "$dataset_dir" > "$report_dir/catalogue-preview.json"
 php artisan catalogue:dataset apply "$dataset_dir" > "$report_dir/catalogue-apply.json"
 php artisan catalogue:dataset verify "$dataset_dir" > "$report_dir/catalogue-verify.json"
+sha256sum -c "$report_dir/business-columns.sha256"
 fingerprint > "$report_dir/business-after-dataset.json"
 cmp -- "$report_dir/business-before.json" "$report_dir/business-after-dataset.json"
 php artisan products:governance-health --json > "$report_dir/product-governance-health.json"
