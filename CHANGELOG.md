@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [Unreleased] — Import Governance reason validation
+
+- Sửa lỗi 500 `A change reason is required` khi lưu chính sách thiếu lý do. Form validate và hiển thị lỗi tại field, cho phép bổ sung lý do rồi lưu; service vẫn bắt buộc lý do/audit.
+- Kiểm quyền trước validation, chặn forged changes đối với integrity rules, validate mode và giới hạn lý do 2.000 ký tự. Không migration, không tự thay đổi policy/dữ liệu Local hoặc Production.
+- Kiểm chứng: ImportGovernanceTest 8 tests/54 assertions, browser Import Governance 1 scenario PASS, Blade view cache và diff check PASS. Tag v1.33.25-rc.1 giữ nguyên; fix bổ sung nằm trên nhánh release/v1.33.25-rc.1.
+
 ## [1.33.25-rc.1] - 2026-12-06 — Candidate Content Studio, Dealer và catalogue review
 
 - Review sửa field selection AI Dealer, kiểm quyền worker, pin bản nháp/hash trước Apply, giữ địa giới legacy khi import, explicit clear và rollback nguyên lô Dealer. Thêm browser regression và round-trip sang ID đích khác.

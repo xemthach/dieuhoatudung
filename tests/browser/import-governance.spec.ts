@@ -34,6 +34,12 @@ test.describe.serial('Import governance admin', () => {
         const reason = page.locator('[data-policy-reason="product_transfer.detach_catalog_lineage"]');
         page.once('dialog', dialog => dialog.accept());
         await mode.selectOption(fixture.changed_mode);
+        await page.locator('[data-policy-save="product_transfer.detach_catalog_lineage"]').click();
+        await expect(page.locator('#reason-error-product_transfer__detach_catalog_lineage')).toContainText('Vui lòng nhập lý do');
+        expect(fixtureCommand('snapshot').mode).toBe(fixture.original_mode);
+        expect(fixtureCommand('snapshot').audit_count).toBe(0);
+        await expect(reason).toHaveAttribute('aria-invalid', 'true');
+        page.once('dialog', dialog => dialog.accept());
         await reason.fill('Playwright governed policy certification');
         await page.locator('[data-policy-save="product_transfer.detach_catalog_lineage"]').click();
         await expect.poll(() => fixtureCommand('snapshot').mode).toBe(fixture.changed_mode);

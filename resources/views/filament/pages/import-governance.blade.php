@@ -15,10 +15,14 @@
                         @if($policy['system_locked'] ?? false)
                             <x-filament::badge color="danger">LOCKED — SYSTEM INTEGRITY</x-filament::badge>
                         @else
-                            <select wire:model="modes.{{ $this->stateKey($policy['key']) }}" class="w-full rounded-lg border-gray-300 dark:bg-gray-900" data-policy-mode="{{ $policy['key'] }}">
+                            @php($stateKey = $this->stateKey($policy['key']))
+                            <select wire:model="modes.{{ $stateKey }}" aria-label="Chế độ {{ $policy['key'] }}" class="w-full rounded-lg border-gray-300 dark:bg-gray-900" data-policy-mode="{{ $policy['key'] }}">
                                 @foreach($policy['modes'] as $mode)<option value="{{ $mode }}">{{ $mode }}</option>@endforeach
                             </select>
-                            <input wire:model="reasons.{{ $this->stateKey($policy['key']) }}" class="mt-2 w-full rounded-lg border-gray-300 dark:bg-gray-900" placeholder="Required change reason" data-policy-reason="{{ $policy['key'] }}">
+                            @error('modes.'.$stateKey)<p role="alert" class="mt-1 text-sm text-red-600">{{ $message }}</p>@enderror
+                            <label for="reason-{{ $stateKey }}" class="mt-2 block text-sm">Lý do thay đổi <span aria-hidden="true">*</span></label>
+                            <input id="reason-{{ $stateKey }}" wire:model="reasons.{{ $stateKey }}" aria-required="true" aria-invalid="{{ $errors->has('reasons.'.$stateKey) ? 'true' : 'false' }}" aria-describedby="reason-error-{{ $stateKey }}" class="mt-1 w-full rounded-lg border-gray-300 dark:bg-gray-900" placeholder="Nhập lý do để ghi nhật ký" data-policy-reason="{{ $policy['key'] }}">
+                            <p id="reason-error-{{ $stateKey }}" role="alert" class="mt-1 text-sm text-red-600">@error('reasons.'.$stateKey){{ $message }}@enderror</p>
                         @endif
                     </div>
                     <div>
