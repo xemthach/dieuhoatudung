@@ -5,14 +5,18 @@ namespace App\Services\Product;
 use App\Models\AiProductContentVersion;
 use App\Models\AiProductDraft;
 use App\Models\AiProductDraftApplyAudit;
+use App\Models\Faq;
 use App\Models\Product;
+use App\Models\Tag;
+use App\Models\User;
+use App\Services\AI\AiProductWarningClassifier;
+use App\Services\AI\BulkRuntimeAuthorizationService;
+use App\Services\AI\ContentDraftEditor;
+use App\Services\AI\ProductAiApplyReadiness;
+use App\Services\AI\SingleOperatorControlledRolloutPolicy;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use RuntimeException;
-use App\Models\User;
-use App\Services\AI\SingleOperatorControlledRolloutPolicy;
-use App\Services\AI\AiProductWarningClassifier;
-use App\Services\AI\ProductAiApplyReadiness;
 
 /**
  * Explicit human-approved, content-layer-only draft application boundary.
@@ -48,17 +52,23 @@ class AIProductDraftApplyService
     /** One explicit operator decision; both existing audit steps commit together. */
     public function approveAndApply(AiProductDraft $draft, User $actor, string $note = '', bool $warningOverride = false, ?string $confirmation = null, bool $injectFailure = false, ?array $approvedFields = null): array
     {
-        if (! $actor->is_active || ! $actor->isSuperAdmin()) throw new RuntimeException('SUPER_ADMIN_REQUIRED');
-        $authorization = app(\App\Services\AI\BulkRuntimeAuthorizationService::class);
+        if (! $actor->is_active || ! $actor->isSuperAdmin()) {
+            throw new RuntimeException('SUPER_ADMIN_REQUIRED');
+        }
+        $authorization = app(BulkRuntimeAuthorizationService::class);
         $authorization->requireApprove($actor);
         $authorization->requireApply($actor);
 
         return DB::transaction(function () use ($draft, $actor, $note, $warningOverride, $confirmation, $injectFailure, $approvedFields): array {
             $locked = AiProductDraft::query()->whereKey($draft->id)->lockForUpdate()->firstOrFail();
             Product::query()->whereKey($locked->product_id)->lockForUpdate()->firstOrFail();
-            if ($locked->applied_at) return $this->apply($locked, $actor->id, false, $confirmation);
+            if ($locked->applied_at) {
+                return $this->apply($locked, $actor->id, false, $confirmation);
+            }
             $eligibility = $this->eligibility($locked);
-            if (! $eligibility['eligible_for_approval']) throw new RuntimeException(implode(', ', $eligibility['reasons']) ?: 'DRAFT_NOT_REVIEWABLE');
+            if (! $eligibility['eligible_for_approval']) {
+                throw new RuntimeException(implode(', ', $eligibility['reasons']) ?: 'DRAFT_NOT_REVIEWABLE');
+            }
             $this->approve($locked, $actor->id, $actor, $note, $approvedFields, $warningOverride);
 
             return $this->apply($locked->fresh(), $actor->id, $injectFailure, $confirmation);
@@ -74,11 +84,12 @@ class AIProductDraftApplyService
             $before = isset(self::FIELD_MAP[$field]) ? $product->getAttribute(self::FIELD_MAP[$field])
                 : ($field === 'tags' ? $product->tags->pluck('name')->all() : $product->faqs->map->only(['question', 'answer'])->all());
             $changes[$field] = [
-                'label'=>ProductAiApplyReadiness::FIELD_LABELS[$field] ?? $field,
-                'before'=>is_array($before) ? json_encode($before, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR) : (string) $before,
-                'after'=>is_array($payload[$field] ?? null) ? json_encode($payload[$field], JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR) : (string) ($payload[$field] ?? ''),
+                'label' => ProductAiApplyReadiness::FIELD_LABELS[$field] ?? $field,
+                'before' => is_array($before) ? json_encode($before, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR) : (string) $before,
+                'after' => is_array($payload[$field] ?? null) ? json_encode($payload[$field], JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR) : (string) ($payload[$field] ?? ''),
             ];
         }
+
         return $changes;
     }
 
@@ -92,7 +103,7 @@ class AIProductDraftApplyService
 
     public function approve(AiProductDraft $draft, int $approvedBy, User $actor, string $reviewNote = '', ?array $approvedFields = null, bool $warningOverride = false): AiProductDraft
     {
-        app(\App\Services\AI\BulkRuntimeAuthorizationService::class)->requireApprove($actor);
+        app(BulkRuntimeAuthorizationService::class)->requireApprove($actor);
         if ($approvedBy !== (int) $actor->getKey()) {
             throw new RuntimeException('APPROVAL_ACTOR_MISMATCH');
         }
@@ -118,8 +129,10 @@ class AIProductDraftApplyService
 
         $fields = $approvedFields === null
             ? $this->approvedFieldsForDraft($draft, $payload)
-            : array_values(array_intersect($this->approvedFields($payload), array_values(array_unique($approvedFields))));
-        if ($fields === []) throw new RuntimeException('NO_APPROVED_FIELDS');
+            : array_values(array_intersect($this->approvedFieldsForDraft($draft, $payload), array_values(array_unique($approvedFields))));
+        if ($fields === []) {
+            throw new RuntimeException('NO_APPROVED_FIELDS');
+        }
         $identity = $this->identity($product);
 
         $draft->forceFill([
@@ -142,10 +155,16 @@ class AIProductDraftApplyService
     public function reject(AiProductDraft $draft, int $reviewer, string $note = '', ?User $actor = null): AiProductDraft
     {
         $actor ??= User::findOrFail($reviewer);
-        app(\App\Services\AI\BulkRuntimeAuthorizationService::class)->requireApprove($actor);
-        if ($reviewer !== (int) $actor->getKey()) throw new RuntimeException('REJECTION_ACTOR_MISMATCH');
-        if ($denial = app(SingleOperatorControlledRolloutPolicy::class)->denialFor($actor, 'REVIEW')) throw new RuntimeException($denial);
-        if (trim($note) === '') throw new RuntimeException('REJECTION_REASON_REQUIRED');
+        app(BulkRuntimeAuthorizationService::class)->requireApprove($actor);
+        if ($reviewer !== (int) $actor->getKey()) {
+            throw new RuntimeException('REJECTION_ACTOR_MISMATCH');
+        }
+        if ($denial = app(SingleOperatorControlledRolloutPolicy::class)->denialFor($actor, 'REVIEW')) {
+            throw new RuntimeException($denial);
+        }
+        if (trim($note) === '') {
+            throw new RuntimeException('REJECTION_REASON_REQUIRED');
+        }
         if ($draft->approval_status === 'APPROVED_FOR_APPLY' || $draft->applied_at) {
             throw new RuntimeException('APPROVAL_ALREADY_COMMITTED');
         }
@@ -169,9 +188,13 @@ class AIProductDraftApplyService
     public function discard(AiProductDraft $draft, int $reviewer, string $note, ?User $actor = null): AiProductDraft
     {
         $actor ??= User::findOrFail($reviewer);
-        app(\App\Services\AI\BulkRuntimeAuthorizationService::class)->requireApprove($actor);
-        if ($reviewer !== (int) $actor->getKey()) throw new RuntimeException('DISCARD_ACTOR_MISMATCH');
-        if ($denial = app(SingleOperatorControlledRolloutPolicy::class)->denialFor($actor, 'REVIEW')) throw new RuntimeException($denial);
+        app(BulkRuntimeAuthorizationService::class)->requireApprove($actor);
+        if ($reviewer !== (int) $actor->getKey()) {
+            throw new RuntimeException('DISCARD_ACTOR_MISMATCH');
+        }
+        if ($denial = app(SingleOperatorControlledRolloutPolicy::class)->denialFor($actor, 'REVIEW')) {
+            throw new RuntimeException($denial);
+        }
         if ($draft->approval_status === 'APPROVED_FOR_APPLY' || $draft->applied_at) {
             throw new RuntimeException('APPROVAL_ALREADY_COMMITTED');
         }
@@ -197,7 +220,7 @@ class AIProductDraftApplyService
 
     public function supersedeForRegeneration(AiProductDraft $draft, User $actor): AiProductDraft
     {
-        app(\App\Services\AI\BulkRuntimeAuthorizationService::class)->requireGenerate($actor);
+        app(BulkRuntimeAuthorizationService::class)->requireGenerate($actor);
         if (! in_array((string) $draft->status, ['needs_review', 'REVIEW_REQUIRED'], true)) {
             throw new RuntimeException('DRAFT_NOT_REVIEWABLE');
         }
@@ -237,11 +260,14 @@ class AIProductDraftApplyService
             $reasons[] = $e->getMessage();
         }
         $product = $draft->product()->with('brand')->first();
-        if (! $product) $reasons[] = 'PRODUCT_NOT_FOUND';
+        if (! $product) {
+            $reasons[] = 'PRODUCT_NOT_FOUND';
+        }
         if ($product && ! hash_equals($this->contentSystem->technicalContextHash($product), (string) data_get($draft->token_usage_json, 'technical_context_hash'))) {
             $reasons[] = 'STALE_TECHNICAL_CONTEXT';
         }
         $hash = $this->payloadHash($payload);
+
         return [
             'eligible_for_approval' => $reasons === [] && $draft->status === 'needs_review',
             'approved' => false,
@@ -256,7 +282,7 @@ class AIProductDraftApplyService
     public function apply(AiProductDraft $draft, int $actorId, bool $injectFailure = false, ?string $confirmation = null): array
     {
         $actor = User::findOrFail($actorId);
-        app(\App\Services\AI\BulkRuntimeAuthorizationService::class)->requireApply($actor);
+        app(BulkRuntimeAuthorizationService::class)->requireApply($actor);
         if (app(SingleOperatorControlledRolloutPolicy::class)->active()) {
             app(SingleOperatorControlledRolloutPolicy::class)->assertAction($actor, 'APPLY');
         }
@@ -300,127 +326,131 @@ class AIProductDraftApplyService
 
         try {
             DB::transaction(function () use ($draft, $actorId, $product, $payload, $fields, $beforeHash, $currentContext, $injectFailure, &$versionId, &$afterHash): void {
-            $lockedDraft = AiProductDraft::query()->whereKey($draft->id)->lockForUpdate()->firstOrFail();
-            if ($lockedDraft->applied_at) {
-                throw new RuntimeException('NOOP_ALREADY_APPLIED');
-            }
-            Product::query()->whereKey($product->id)->lockForUpdate()->firstOrFail();
-            $draft->refresh();
-            $product->refresh()->load(['brand', 'tags', 'faqs']);
-            if ($draft->approval_status !== 'APPROVED_FOR_APPLY') {
-                throw new RuntimeException('DRAFT_NOT_APPROVED');
-            }
-            if (! hash_equals((string) $draft->approved_content_hash, $this->contentHash($product))) {
-                throw new RuntimeException('STALE_PRODUCT_CONTENT');
-            }
-
-            $version = AiProductContentVersion::create([
-                'product_id' => $product->id,
-                'old_excerpt' => $product->short_description,
-                'old_content' => $product->long_description,
-                'old_seo_json' => [
-                    'seo_title' => $product->seo_title,
-                    'seo_description' => $product->seo_description,
-                    'og_title' => $product->og_title,
-                    'og_description' => $product->og_description,
-                ],
-                'old_merchant_json' => [
-                    'merchant_title' => $product->merchant_title,
-                    'merchant_description' => $product->merchant_description,
-                    'google_product_category' => $product->google_product_category,
-                    'product_type' => $product->product_type,
-                ],
-                'old_tags_json' => $product->tags->map->only(['id', 'name', 'slug'])->values()->all(),
-                'old_faq_json' => $product->faqs->map->only(['question', 'answer'])->values()->all(),
-                'created_by' => $actorId,
-            ]);
-            $versionId = $version->id;
-
-            $updates = [];
-            foreach ($fields as $field) {
-                if (array_key_exists($field, self::FIELD_MAP) && array_key_exists($field, $payload) && $payload[$field] !== null) {
-                    $updates[self::FIELD_MAP[$field]] = $payload[$field];
+                $lockedDraft = AiProductDraft::query()->whereKey($draft->id)->lockForUpdate()->firstOrFail();
+                if ($studio = data_get($lockedDraft->token_usage_json, 'studio')) {
+                    app(ContentDraftEditor::class)->assertReadyForApply($studio,
+                        (string) data_get($lockedDraft->normalized_output_json, 'content_html'));
                 }
-            }
-            if ($updates !== []) {
-                // Content approval must not rewrite Product freshness metadata.
-                // The content version/audit rows carry the apply history; Product
-                // technical and identity state, including updated_at, stays stable.
+                if ($lockedDraft->applied_at) {
+                    throw new RuntimeException('NOOP_ALREADY_APPLIED');
+                }
+                Product::query()->whereKey($product->id)->lockForUpdate()->firstOrFail();
+                $draft->refresh();
+                $product->refresh()->load(['brand', 'tags', 'faqs']);
+                if ($draft->approval_status !== 'APPROVED_FOR_APPLY') {
+                    throw new RuntimeException('DRAFT_NOT_APPROVED');
+                }
+                if (! hash_equals((string) $draft->approved_content_hash, $this->contentHash($product))) {
+                    throw new RuntimeException('STALE_PRODUCT_CONTENT');
+                }
+
+                $version = AiProductContentVersion::create([
+                    'product_id' => $product->id,
+                    'old_excerpt' => $product->short_description,
+                    'old_content' => $product->long_description,
+                    'old_seo_json' => [
+                        'seo_title' => $product->seo_title,
+                        'seo_description' => $product->seo_description,
+                        'og_title' => $product->og_title,
+                        'og_description' => $product->og_description,
+                    ],
+                    'old_merchant_json' => [
+                        'merchant_title' => $product->merchant_title,
+                        'merchant_description' => $product->merchant_description,
+                        'google_product_category' => $product->google_product_category,
+                        'product_type' => $product->product_type,
+                    ],
+                    'old_tags_json' => $product->tags->map->only(['id', 'name', 'slug'])->values()->all(),
+                    'old_faq_json' => $product->faqs->map->only(['question', 'answer'])->values()->all(),
+                    'created_by' => $actorId,
+                ]);
+                $versionId = $version->id;
+
+                $updates = [];
+                foreach ($fields as $field) {
+                    if (array_key_exists($field, self::FIELD_MAP) && array_key_exists($field, $payload) && $payload[$field] !== null) {
+                        $updates[self::FIELD_MAP[$field]] = $payload[$field];
+                    }
+                }
+                if ($updates !== []) {
+                    // Content approval must not rewrite Product freshness metadata.
+                    // The content version/audit rows carry the apply history; Product
+                    // technical and identity state, including updated_at, stays stable.
+                    $timestamps = $product->timestamps;
+                    $product->timestamps = false;
+                    try {
+                        $product->update($updates);
+                    } finally {
+                        $product->timestamps = $timestamps;
+                    }
+                }
+                if (in_array('tags', $fields, true) && array_key_exists('tags', $payload)) {
+                    $this->syncTags($product, (array) $payload['tags']);
+                }
+                if (in_array('faq', $fields, true) && array_key_exists('faq', $payload)) {
+                    $this->syncFaq($product, (array) ($payload['faq'] ?? []));
+                }
+
+                if ($injectFailure) {
+                    throw new RuntimeException('CONTROLLED_APPLY_FAILURE');
+                }
+
+                $afterHash = $this->contentHash($product->refresh());
+                $draft->forceFill([
+                    'approval_status' => 'APPLIED',
+                    'applied_by' => $actorId,
+                    'applied_at' => now(),
+                    'field_status_json' => collect((array) $draft->field_status_json)
+                        ->map(fn ($status, $field) => in_array((string) $field, $fields, true) ? 'APPLIED' : $status)
+                        ->all(),
+                ])->save();
+
+                $item = $draft->job?->items()->where('draft_id', $draft->id)->lockForUpdate()->first();
+                if ($item) {
+                    $fieldStates = collect((array) $item->field_status_json)
+                        ->map(fn ($status, $field) => in_array((string) $field, $fields, true) ? 'APPLIED' : $status)
+                        ->all();
+                    $item->forceFill([
+                        'status' => 'completed',
+                        'canonical_status' => 'DONE',
+                        'status_reason' => 'APPLIED',
+                        'field_status_json' => $fieldStates,
+                        'finished_at' => now(),
+                    ])->save();
+                }
+
+                if ($draft->job) {
+                    $draft->job->forceFill([
+                        'status' => 'completed',
+                        'processed' => max((int) $draft->job->processed, (int) $draft->job->total),
+                        'success' => max((int) $draft->job->success, 1),
+                        'needs_review' => 0,
+                        'finished_at' => now(),
+                    ])->save();
+                }
+
                 $timestamps = $product->timestamps;
                 $product->timestamps = false;
                 try {
-                    $product->update($updates);
+                    $product->forceFill(['ai_status' => 'applied', 'ai_last_run_at' => now()])->save();
                 } finally {
                     $product->timestamps = $timestamps;
                 }
-            }
-            if (in_array('tags', $fields, true) && array_key_exists('tags', $payload)) {
-                $this->syncTags($product, (array) $payload['tags']);
-            }
-            if (in_array('faq', $fields, true) && array_key_exists('faq', $payload)) {
-                $this->syncFaq($product, (array) ($payload['faq'] ?? []));
-            }
 
-            if ($injectFailure) {
-                throw new RuntimeException('CONTROLLED_APPLY_FAILURE');
-            }
-
-            $afterHash = $this->contentHash($product->refresh());
-            $draft->forceFill([
-                'approval_status' => 'APPLIED',
-                'applied_by' => $actorId,
-                'applied_at' => now(),
-                'field_status_json' => collect((array) $draft->field_status_json)
-                    ->map(fn ($status, $field) => in_array((string) $field, $fields, true) ? 'APPLIED' : $status)
-                    ->all(),
-            ])->save();
-
-            $item = $draft->job?->items()->where('draft_id', $draft->id)->lockForUpdate()->first();
-            if ($item) {
-                $fieldStates = collect((array) $item->field_status_json)
-                    ->map(fn ($status, $field) => in_array((string) $field, $fields, true) ? 'APPLIED' : $status)
-                    ->all();
-                $item->forceFill([
-                    'status' => 'completed',
-                    'canonical_status' => 'DONE',
-                    'status_reason' => 'APPLIED',
-                    'field_status_json' => $fieldStates,
-                    'finished_at' => now(),
-                ])->save();
-            }
-
-            if ($draft->job) {
-                $draft->job->forceFill([
-                    'status' => 'completed',
-                    'processed' => max((int) $draft->job->processed, (int) $draft->job->total),
-                    'success' => max((int) $draft->job->success, 1),
-                    'needs_review' => 0,
-                    'finished_at' => now(),
-                ])->save();
-            }
-
-            $timestamps = $product->timestamps;
-            $product->timestamps = false;
-            try {
-                $product->forceFill(['ai_status' => 'applied', 'ai_last_run_at' => now()])->save();
-            } finally {
-                $product->timestamps = $timestamps;
-            }
-
-            if (DB::getSchemaBuilder()->hasTable('ai_product_draft_apply_audits')) {
-                AiProductDraftApplyAudit::create([
-                    'draft_id' => $draft->id,
-                    'product_id' => $product->id,
-                    'approved_by' => $draft->approved_by,
-                    'approved_at' => $draft->approved_at,
-                    'payload_hash' => $draft->approved_payload_hash,
-                    'technical_context_hash' => $currentContext,
-                    'fields_applied' => $fields,
-                    'before_hash' => $beforeHash,
-                    'after_hash' => $afterHash,
-                    'result' => 'APPLIED',
-                ]);
-            }
+                if (DB::getSchemaBuilder()->hasTable('ai_product_draft_apply_audits')) {
+                    AiProductDraftApplyAudit::create([
+                        'draft_id' => $draft->id,
+                        'product_id' => $product->id,
+                        'approved_by' => $draft->approved_by,
+                        'approved_at' => $draft->approved_at,
+                        'payload_hash' => $draft->approved_payload_hash,
+                        'technical_context_hash' => $currentContext,
+                        'fields_applied' => $fields,
+                        'before_hash' => $beforeHash,
+                        'after_hash' => $afterHash,
+                        'result' => 'APPLIED',
+                    ]);
+                }
             });
         } catch (RuntimeException $e) {
             if ($e->getMessage() === 'NOOP_ALREADY_APPLIED') {
@@ -441,10 +471,15 @@ class AIProductDraftApplyService
         return DB::transaction(function () use ($drafts, $actorId, $injectFailure): array {
             $results = [];
             foreach (array_values($drafts) as $index => $draft) {
-                if (! $draft instanceof AiProductDraft) throw new RuntimeException('INVALID_BATCH_DRAFT');
+                if (! $draft instanceof AiProductDraft) {
+                    throw new RuntimeException('INVALID_BATCH_DRAFT');
+                }
                 $results[] = $this->apply($draft->refresh(), $actorId, false);
-                if ($injectFailure && $index === 1) throw new RuntimeException('CONTROLLED_BATCH_FAILURE');
+                if ($injectFailure && $index === 1) {
+                    throw new RuntimeException('CONTROLLED_BATCH_FAILURE');
+                }
             }
+
             return $results;
         });
     }
@@ -452,6 +487,7 @@ class AIProductDraftApplyService
     public function contentHash(Product $product): string
     {
         $product->loadMissing(['tags', 'faqs']);
+
         return $this->payloadHash([
             'excerpt' => $product->short_description,
             'content' => $product->long_description,
@@ -464,14 +500,17 @@ class AIProductDraftApplyService
 
     public function rollback(AiProductDraft $draft, User $actor, string $reason = '', ?string $confirmation = null): bool
     {
-        app(\App\Services\AI\BulkRuntimeAuthorizationService::class)->requireRollback($actor);
+        app(BulkRuntimeAuthorizationService::class)->requireRollback($actor);
         if (app(SingleOperatorControlledRolloutPolicy::class)->active()) {
             app(SingleOperatorControlledRolloutPolicy::class)->assertAction($actor, 'ROLLBACK');
             app(SingleOperatorControlledRolloutPolicy::class)->assertExplicitRollbackConfirmation($reason, $confirmation, $this->productLabel($draft));
         }
         $versionId = AiProductContentVersion::where('product_id', $draft->product_id)->latest('id')->value('id');
-        if (! $versionId) return false;
+        if (! $versionId) {
+            return false;
+        }
         app(AIProductContentSystem::class)->rollback($draft->product, $actor, $versionId);
+
         return true;
     }
 
@@ -488,16 +527,31 @@ class AIProductDraftApplyService
     private function productLabel(AiProductDraft $draft): string
     {
         $product = $draft->product_id ? Product::query()->select(['id', 'model_code'])->find((int) $draft->product_id) : null;
+
         return ($product?->model_code ?: 'UNKNOWN').'#'.(int) ($draft->product_id ?: 0);
     }
 
     private function approvedFieldsForDraft(AiProductDraft $draft, array $payload): array
     {
+        $fields = $this->approvedFields($payload);
         $scope = $draft->job?->config_json['retry_scope'] ?? data_get($draft->token_usage_json, 'patched_fields');
         if (is_array($scope) && $scope !== []) {
-            return array_values(array_intersect($this->approvedFields($payload), $scope));
+            $fields = array_values(array_intersect($fields, $scope));
         }
-        return $this->approvedFields($payload);
+        $outputs = data_get($draft->job?->config_json, 'outputs');
+        if (is_array($outputs)) {
+            $requested = [];
+            foreach (['content' => ['excerpt', 'content_html'], 'seo' => ['seo_title', 'meta_description'],
+                'og' => ['og_title', 'og_description'], 'merchant' => ['merchant_title', 'merchant_description'],
+                'tags' => ['tags'], 'faq' => ['faq']] as $group => $members) {
+                if (filter_var($outputs[$group] ?? false, FILTER_VALIDATE_BOOL)) {
+                    $requested = array_merge($requested, $members);
+                }
+            }
+            $fields = array_values(array_intersect($fields, $requested));
+        }
+
+        return $fields;
     }
 
     private function identity(Product $product): array
@@ -507,7 +561,9 @@ class AIProductDraftApplyService
 
     private function sameIdentity(array $left, array $right): bool
     {
-        ksort($left); ksort($right);
+        ksort($left);
+        ksort($right);
+
         return $left === $right;
     }
 
@@ -515,25 +571,37 @@ class AIProductDraftApplyService
     {
         $found = [];
         $walk = function (mixed $value, ?string $parent = null) use (&$walk, &$found): void {
-            if (! is_array($value)) return;
+            if (! is_array($value)) {
+                return;
+            }
             foreach ($value as $key => $child) {
                 $key = is_string($key) ? Str::snake($key) : '';
-                if (in_array($parent, ['governance_context', 'used_facts', 'fact_check', 'warnings', 'blocked_claims'], true)) continue;
-                if (in_array($key, self::FORBIDDEN, true)) $found[] = $key;
+                if (in_array($parent, ['governance_context', 'used_facts', 'fact_check', 'warnings', 'blocked_claims'], true)) {
+                    continue;
+                }
+                if (in_array($key, self::FORBIDDEN, true)) {
+                    $found[] = $key;
+                }
                 $walk($child, $key);
             }
         };
         $walk($payload);
-        if ($found !== []) throw new RuntimeException('FORBIDDEN_PRODUCT_FIELD: '.implode(', ', array_unique($found)));
+        if ($found !== []) {
+            throw new RuntimeException('FORBIDDEN_PRODUCT_FIELD: '.implode(', ', array_unique($found)));
+        }
     }
 
     private function assertFactCheck(array $payload): void
     {
         $blocked = $payload['blocked_claims'] ?? data_get($payload, 'fact_check.blocked_claims', []);
-        if (! empty($blocked)) throw new RuntimeException('FACT_CHECK_BLOCKED');
+        if (! empty($blocked)) {
+            throw new RuntimeException('FACT_CHECK_BLOCKED');
+        }
         $json = json_encode($payload, JSON_UNESCAPED_UNICODE);
         foreach (['CONTRADICTED', 'UNVERIFIED_PRODUCT_TECHNICAL_CLAIM', 'AMBIGUOUS_CAPACITY_CLAIM'] as $needle) {
-            if (is_string($json) && str_contains($json, $needle)) throw new RuntimeException('FACT_CHECK_BLOCKED: '.$needle);
+            if (is_string($json) && str_contains($json, $needle)) {
+                throw new RuntimeException('FACT_CHECK_BLOCKED: '.$needle);
+            }
         }
     }
 
@@ -542,17 +610,23 @@ class AIProductDraftApplyService
         $ids = [];
         foreach ($tags as $tag) {
             $name = is_array($tag) ? ($tag['name'] ?? '') : (string) $tag;
-            if ($name !== '') $ids[] = \App\Models\Tag::firstOrCreate(['name' => trim($name)], ['slug' => Str::slug($name)])->id;
+            if ($name !== '') {
+                $ids[] = Tag::firstOrCreate(['name' => trim($name)], ['slug' => Str::slug($name)])->id;
+            }
         }
-        if ($ids !== []) $product->tags()->sync($ids);
+        if ($ids !== []) {
+            $product->tags()->sync($ids);
+        }
     }
 
     private function syncFaq(Product $product, array $faq): void
     {
         $product->faqs()->detach();
         foreach ($faq as $i => $item) {
-            if (! is_array($item) || empty($item['question']) || empty($item['answer'])) continue;
-            $faqModel = \App\Models\Faq::create(['question' => $item['question'], 'answer' => $item['answer'], 'group' => 'product', 'sort_order' => $i + 1, 'is_active' => true]);
+            if (! is_array($item) || empty($item['question']) || empty($item['answer'])) {
+                continue;
+            }
+            $faqModel = Faq::create(['question' => $item['question'], 'answer' => $item['answer'], 'group' => 'product', 'sort_order' => $i + 1, 'is_active' => true]);
             $product->faqs()->attach($faqModel->id, ['sort_order' => $i + 1]);
         }
     }

@@ -15,9 +15,12 @@ use App\Services\AI\AIContentGovernance;
 use App\Services\AI\AIContentPatchService;
 use App\Services\AI\AiGuardPolicy;
 use App\Services\AI\AIJobStateMachine;
-use App\Services\AI\Governance\ForbiddenClaimEngine;
 use App\Services\AI\AIManager;
 use App\Services\AI\AITechnicalLogger;
+use App\Services\AI\ArticleComposer;
+use App\Services\AI\BulkRuntimeAuthorizationService;
+use App\Services\AI\BulkRuntimeTokenEnvelopeService;
+use App\Services\AI\Governance\ForbiddenClaimEngine;
 use App\Support\SchemaColumns;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
@@ -115,8 +118,11 @@ class AIProductContentSystem
     private AIContentGovernance $governance;
 
     private AITechnicalLogger $technicalLogger;
+
     private ProductTechnicalFactResolver $technicalFacts;
+
     private AIContentStructureValidator $structureValidator;
+
     private AiGuardPolicy $guardPolicy;
 
     public function __construct(
@@ -175,6 +181,7 @@ class AIProductContentSystem
             'draft_only_strict' => (bool) ($config['draft_only_strict'] ?? false),
             'content_eligibility_scope' => $config['content_eligibility_scope'] ?? null,
             'current_job_item_id' => isset($config['current_job_item_id']) ? (int) $config['current_job_item_id'] : null,
+            'studio_task' => $config['studio_task'] ?? null,
         ];
     }
 
@@ -192,6 +199,9 @@ class AIProductContentSystem
         if (! $contentEligibility['eligible']) {
             throw new RuntimeException('CONTENT_ELIGIBILITY_BLOCKED:'.implode('|', $contentEligibility['reasons']));
         }
+        if ($config['studio_task']) {
+            return app(ArticleComposer::class)->requestEnvelope($config['studio_task']);
+        }
         $context = $this->governance->buildProductContext($product, [
             'action' => $config['action'], 'outputs' => $config['outputs'], 'mode' => $config['mode'],
             'depth' => $config['depth'], 'tone' => $config['tone'],
@@ -204,7 +214,8 @@ class AIProductContentSystem
             'max_tokens' => $config['depth'] === 'deep_hvac' ? 14000 : 10000,
         ];
         $provider = AiProvider::where('status', 'active')->orderBy('id')->first();
-        return app(\App\Services\AI\BulkRuntimeTokenEnvelopeService::class)->forPayload($payload, $provider);
+
+        return app(BulkRuntimeTokenEnvelopeService::class)->forPayload($payload, $provider);
     }
 
     public function audit(Product $product): array
@@ -268,22 +279,25 @@ class AIProductContentSystem
         ]);
         $input = $this->buildInput($product, $guardContext);
         $contextId = 'ai-product-'.$product->id.'-'.($job?->id ?? Str::uuid());
-        $result = $this->aiManager->generate([
-            'system' => $this->systemPrompt(),
-            'prompt' => $this->buildPrompt($input, $config, $guardContext),
-            'temperature' => $config['depth'] === 'deep_hvac' ? 0.45 : 0.55,
-        ], [
-            'task_type' => 'product_content',
-            'context_id' => $contextId,
-            'require_json' => true,
-            'max_tokens' => $config['depth'] === 'deep_hvac' ? 14000 : 10000,
-            'max_attempts' => 3,
-            'fake_429_attempts' => (int) ($config['fake_429_attempts'] ?? 0),
-            'fake_timeout_attempts' => (int) ($config['fake_timeout_attempts'] ?? 0),
-            'fake_5xx_attempts' => (int) ($config['fake_5xx_attempts'] ?? 0),
-            'fake_governance_failure' => (bool) ($config['fake_governance_failure'] ?? false),
-            'fake_output_case' => $config['fake_output_case'] ?? null,
-        ]);
+        $result = $config['studio_task']
+            ? app(ArticleComposer::class)->generate($this->aiManager,
+                array_merge($config['studio_task'], ['products' => [$product->id]]), $product->name, $contextId, (string) $product->long_description)
+            : $this->aiManager->generate([
+                'system' => $this->systemPrompt(),
+                'prompt' => $this->buildPrompt($input, $config, $guardContext),
+                'temperature' => $config['depth'] === 'deep_hvac' ? 0.45 : 0.55,
+            ], [
+                'task_type' => 'product_content',
+                'context_id' => $contextId,
+                'require_json' => true,
+                'max_tokens' => $config['depth'] === 'deep_hvac' ? 14000 : 10000,
+                'max_attempts' => 3,
+                'fake_429_attempts' => (int) ($config['fake_429_attempts'] ?? 0),
+                'fake_timeout_attempts' => (int) ($config['fake_timeout_attempts'] ?? 0),
+                'fake_5xx_attempts' => (int) ($config['fake_5xx_attempts'] ?? 0),
+                'fake_governance_failure' => (bool) ($config['fake_governance_failure'] ?? false),
+                'fake_output_case' => $config['fake_output_case'] ?? null,
+            ]);
 
         $payload = $result['json'] ?? [];
         if ($payload === [] && ! empty($result['content'])) {
@@ -322,64 +336,64 @@ class AIProductContentSystem
                 $rawPayload = $recovery['raw_payload'];
                 $result = $recovery['result'];
             } else {
-            // Preserve safe provider output when a downstream content-quality
-            // check rejects it. Without this evidence draft persistence never
-            // runs, while the job still records provider token usage; the UI
-            // then misleadingly reports every field as missing.
-            if ($item && $this->isPersistableValidationFailure($exception)) {
-                try {
-                    $evidencePayload = $this->normalizePayload($rawPayload, $product, $config, validate: false);
-                    $evidencePayload['warnings'] = $this->normalizeIssueList(
-                        $evidencePayload['warnings'] ?? [],
-                        $this->validationWarningFromException($exception),
-                    );
-                    $validationErrors = $this->structuredValidationErrors($evidencePayload, $config);
-                    $fieldStatus = $this->fieldStatus(
-                        $evidencePayload,
-                        $evidencePayload['warnings'],
-                        $evidencePayload['blocked_claims'] ?? [],
-                        $config,
-                    );
-                    $tokenUsage = [
-                        'generate_tokens' => (int) ($result['tokens_used'] ?? 0),
-                        'patch_tokens' => 0,
-                        'saved_tokens_estimate' => 0,
-                        'provider' => $result['provider'] ?? null,
-                        'model' => $result['model'] ?? null,
-                        'product_id' => $product->id,
-                        'job_id' => $job?->id,
-                        'prompt_version' => $guardContext['prompt_version'] ?? null,
-                        'technical_context_hash' => $this->technicalContextHash($product),
-                        'validation_failure_evidence' => true,
-                    ];
-                    $this->persistDraft(
-                        $product,
-                        $job,
-                        $item,
-                        $rawPayload,
-                        $evidencePayload,
-                        $fieldStatus,
-                        $validationErrors,
-                        $evidencePayload['warnings'],
-                        $tokenUsage,
-                        'failed',
-                    );
-                    $this->updateItem($item, [
-                        'generated_payload_json' => $evidencePayload,
-                        'validation_errors' => $validationErrors,
-                        'warnings_json' => $evidencePayload['warnings'],
-                        'tokens_used' => (int) ($result['tokens_used'] ?? 0),
-                        'latency_ms' => (int) ($result['latency_ms'] ?? 0),
-                        'provider' => $result['provider'] ?? null,
-                        'model' => $result['model'] ?? null,
-                    ]);
-                } catch (\Throwable) {
-                    // Keep the original validation exception authoritative if
-                    // evidence normalization itself cannot be completed.
+                // Preserve safe provider output when a downstream content-quality
+                // check rejects it. Without this evidence draft persistence never
+                // runs, while the job still records provider token usage; the UI
+                // then misleadingly reports every field as missing.
+                if ($item && $this->isPersistableValidationFailure($exception)) {
+                    try {
+                        $evidencePayload = $this->normalizePayload($rawPayload, $product, $config, validate: false);
+                        $evidencePayload['warnings'] = $this->normalizeIssueList(
+                            $evidencePayload['warnings'] ?? [],
+                            $this->validationWarningFromException($exception),
+                        );
+                        $validationErrors = $this->structuredValidationErrors($evidencePayload, $config);
+                        $fieldStatus = $this->fieldStatus(
+                            $evidencePayload,
+                            $evidencePayload['warnings'],
+                            $evidencePayload['blocked_claims'] ?? [],
+                            $config,
+                        );
+                        $tokenUsage = [
+                            'generate_tokens' => (int) ($result['tokens_used'] ?? 0),
+                            'patch_tokens' => 0,
+                            'saved_tokens_estimate' => 0,
+                            'provider' => $result['provider'] ?? null,
+                            'model' => $result['model'] ?? null,
+                            'product_id' => $product->id,
+                            'job_id' => $job?->id,
+                            'prompt_version' => $guardContext['prompt_version'] ?? null,
+                            'technical_context_hash' => $this->technicalContextHash($product),
+                            'validation_failure_evidence' => true,
+                        ];
+                        $this->persistDraft(
+                            $product,
+                            $job,
+                            $item,
+                            $rawPayload,
+                            $evidencePayload,
+                            $fieldStatus,
+                            $validationErrors,
+                            $evidencePayload['warnings'],
+                            $tokenUsage,
+                            'failed',
+                        );
+                        $this->updateItem($item, [
+                            'generated_payload_json' => $evidencePayload,
+                            'validation_errors' => $validationErrors,
+                            'warnings_json' => $evidencePayload['warnings'],
+                            'tokens_used' => (int) ($result['tokens_used'] ?? 0),
+                            'latency_ms' => (int) ($result['latency_ms'] ?? 0),
+                            'provider' => $result['provider'] ?? null,
+                            'model' => $result['model'] ?? null,
+                        ]);
+                    } catch (\Throwable) {
+                        // Keep the original validation exception authoritative if
+                        // evidence normalization itself cannot be completed.
+                    }
                 }
-            }
 
-            throw $exception;
+                throw $exception;
             }
         }
         if ($item) {
@@ -445,6 +459,9 @@ class AIProductContentSystem
         $payload['used_facts'] = $factCheck['used_facts'];
         $payload['fact_check'] = $factCheck;
         $payload['governance_context'] = $this->governance->publicContext($guardContext);
+        if (isset($result['studio'])) {
+            $payload['content_html'] = $result['studio']['rendered_html'];
+        }
         $validationErrors = $this->structuredValidationErrors($payload, $config);
         $fieldStatus = $this->fieldStatus($payload, $warnings, $payload['blocked_claims'], $config);
         $tokenUsage = [
@@ -460,6 +477,7 @@ class AIProductContentSystem
             'guard_policy_version' => $this->guardPolicy->version($executedPolicy),
             'guard_policy_snapshot' => $executedPolicy,
             'submitted_guard_policy_version' => data_get($job?->config_json, 'guard_policy_version'),
+            'studio' => $result['studio'] ?? null,
         ];
         $draft = $this->persistDraft($product, $job, $item, $rawPayload, $payload, $fieldStatus, $validationErrors, $warnings, $tokenUsage, 'draft');
         foreach ($fieldStatus as $fieldName => $statusForField) {
@@ -593,7 +611,7 @@ class AIProductContentSystem
                 'ai_status' => $status,
                 'ai_score' => $after['score'],
                 'ai_warning_count' => count($warnings),
-                'ai_error_message' => $warnings !== [] ? 'AI draft contains fact-check warnings: ' . implode(', ', $warnings) : null,
+                'ai_error_message' => $warnings !== [] ? 'AI draft contains fact-check warnings: '.implode(', ', $warnings) : null,
                 'ai_last_run_at' => now(),
                 'ai_generated_at' => now(),
             ]);
@@ -827,7 +845,7 @@ class AIProductContentSystem
 
     public function rollback(Product $product, User $actor, ?int $versionId = null): ?AiProductContentVersion
     {
-        app(\App\Services\AI\BulkRuntimeAuthorizationService::class)->requireRollback($actor);
+        app(BulkRuntimeAuthorizationService::class)->requireRollback($actor);
         $version = $versionId
             ? $product->aiContentVersions()->whereKey($versionId)->first()
             : $product->aiContentVersions()->latest('id')->first();
@@ -881,6 +899,7 @@ class AIProductContentSystem
     public function contentSnapshot(Product $product): array
     {
         $product->loadMissing(['tags', 'faqs']);
+
         return [
             'short_description' => $product->short_description,
             'long_description' => $product->long_description,
@@ -899,11 +918,15 @@ class AIProductContentSystem
                 'short_description', 'long_description', 'seo_title', 'seo_description',
                 'og_title', 'og_description', 'merchant_title', 'merchant_description',
             ])));
-            if (array_key_exists('tags', $snapshot)) $product->tags()->sync(collect($snapshot['tags'])->pluck('id')->filter()->all());
+            if (array_key_exists('tags', $snapshot)) {
+                $product->tags()->sync(collect($snapshot['tags'])->pluck('id')->filter()->all());
+            }
             if (array_key_exists('faq', $snapshot)) {
                 $product->faqs()->detach();
                 foreach ((array) $snapshot['faq'] as $index => $data) {
-                    if (empty($data['question']) || empty($data['answer'])) continue;
+                    if (empty($data['question']) || empty($data['answer'])) {
+                        continue;
+                    }
                     $faq = Faq::create(['question' => $data['question'], 'answer' => $data['answer'], 'group' => 'product', 'sort_order' => $index + 1, 'is_active' => true]);
                     $product->faqs()->attach($faq->id, ['sort_order' => $index + 1]);
                 }
@@ -2009,7 +2032,7 @@ PROMPT;
             && ($config['outputs']['content'] ?? false)
             && count(array_filter($config['outputs'], fn ($enabled): bool => (bool) $enabled)) === 1;
         $retryInstruction = $contentOnlyRetry
-            ? "FIELD-LEVEL RETRY: chỉ tạo content_html. Không tạo lại SEO, OG, Merchant, FAQ, tags hoặc excerpt. Content phải có tối thiểu 1000 từ tiếng Việt (mục tiêu 1000-1200), gồm ít nhất 2 thẻ HTML <h2> và 3 thẻ <h3> cùng các đoạn thực tế; tự kiểm đếm và kiểm tra thẻ trước khi trả JSON."
+            ? 'FIELD-LEVEL RETRY: chỉ tạo content_html. Không tạo lại SEO, OG, Merchant, FAQ, tags hoặc excerpt. Content phải có tối thiểu 1000 từ tiếng Việt (mục tiêu 1000-1200), gồm ít nhất 2 thẻ HTML <h2> và 3 thẻ <h3> cùng các đoạn thực tế; tự kiểm đếm và kiểm tra thẻ trước khi trả JSON.'
             : '';
 
         return <<<PROMPT

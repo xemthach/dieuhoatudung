@@ -2,24 +2,34 @@
 
 namespace App\Filament\Resources\Products\Pages;
 
+use App\Filament\Pages\AIQueueHealth;
 use App\Filament\Resources\AiProductJobs\AiProductJobResource;
 use App\Filament\Resources\Products\ProductResource;
+use App\Filament\Resources\Shared\Forms\ContentStudioActions;
+use App\Filament\Resources\Shared\Forms\ContentStudioFields;
 use App\Jobs\AiProductContentSingleJob;
+use App\Models\AiProductDraft;
 use App\Models\AiProductJob;
 use App\Models\AiProductJobItem;
-use App\Models\AiProductDraft;
 use App\Models\Product;
-use App\Services\Product\AIProductContentSystem;
-use App\Services\Product\AIProductDraftApplyService;
-use App\Services\Product\ProductTechnicalSpecWriter;
-use App\Services\AI\AIWorkerReadinessService;
+use App\Models\ProductCategory;
 use App\Services\AI\AiProductContentStateResolver;
-use App\Services\AI\ProductAiApplyReadiness;
+use App\Services\AI\AiProductLifecycleService;
+use App\Services\AI\AiProductStateCompatibility;
+use App\Services\AI\AITechnicalLogger;
+use App\Services\AI\AIWorkerReadinessService;
 use App\Services\AI\ProductAiActionResolver;
+use App\Services\AI\ProductAiApplyReadiness;
 use App\Services\AI\ProductAiGenerationReadiness;
 use App\Services\AI\SingleOperatorControlledRolloutPolicy;
+use App\Services\Catalog\CategoryTechnicalSchemaService;
+use App\Services\Product\AIProductContentSystem;
+use App\Services\Product\AIProductDraftApplyService;
+use App\Services\Product\ProductBulkTechnicalService;
+use App\Services\Product\ProductContentEligibilityPolicy;
+use App\Services\Product\ProductTechnicalAudit;
+use App\Services\Product\ProductTechnicalSpecWriter;
 use App\Services\Seo\InternalLinkSuggestionService;
-use App\Support\SchemaColumns;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
 use Filament\Actions\DeleteAction;
@@ -30,10 +40,11 @@ use Filament\Forms\Components\Placeholder;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
+use Filament\Forms\Components\Toggle;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\EditRecord;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
 
 class EditProduct extends EditRecord
 {
@@ -56,8 +67,8 @@ class EditProduct extends EditRecord
     {
         $data['manual_extended_specs'] = app(ProductTechnicalSpecWriter::class)->manualRows($data['specs_json'] ?? []);
         $manual = $data['manual_extended_specs'];
-        $data['specs_json'] = array_filter($data['specs_json'] ?? [], static fn ($row) =>
-            ! in_array($row, $manual, true));
+        $data['specs_json'] = array_filter($data['specs_json'] ?? [], static fn ($row) => ! in_array($row, $manual, true));
+
         return $data;
     }
 
@@ -82,25 +93,26 @@ class EditProduct extends EditRecord
 
         if (array_key_exists('manual_extended_specs', $data)) {
             $specs = $override['specs_json'] ?? $this->record->specs_json ?? [];
-            $category = \App\Models\ProductCategory::find($data['product_category_id'] ?? $this->record->product_category_id);
-            $aliases = $category ? app(\App\Services\Catalog\CategoryTechnicalSchemaService::class)->aliasMap($category) : [];
+            $category = ProductCategory::find($data['product_category_id'] ?? $this->record->product_category_id);
+            $aliases = $category ? app(CategoryTechnicalSchemaService::class)->aliasMap($category) : [];
             $merged = app(ProductTechnicalSpecWriter::class)->mergeManualRows($specs, $data['manual_extended_specs'], $aliases);
             if ($merged !== $specs) {
                 $override['specs_json'] = $merged;
             }
         }
         unset($data['specs_json'], $data['manual_extended_specs']);
+
         return array_replace($data, $override);
     }
 
-    protected function handleRecordUpdate(\Illuminate\Database\Eloquent\Model $record, array $data): \Illuminate\Database\Eloquent\Model
+    protected function handleRecordUpdate(Model $record, array $data): Model
     {
         $actor = auth()->user();
         abort_unless($actor?->is_active && $actor->can('product.edit'), 403);
 
-        return \Illuminate\Support\Facades\DB::transaction(function () use ($record, $data, $actor) {
+        return DB::transaction(function () use ($record, $data, $actor) {
             $current = Product::whereKey($record->getKey())->lockForUpdate()->firstOrFail();
-            $fields = array_merge(array_keys(\App\Services\Product\ProductBulkTechnicalService::FIELDS), [
+            $fields = array_merge(array_keys(ProductBulkTechnicalService::FIELDS), [
                 'specs_json', 'technical_specs_source', 'technical_specs_override_reason',
                 'technical_specs_overridden_at', 'technical_capacity_status',
             ]);
@@ -112,13 +124,14 @@ class EditProduct extends EditRecord
             $after = $record->only($fields);
             $changed = array_filter($after, static fn ($value, $field) => json_encode($value, JSON_THROW_ON_ERROR) !== json_encode($before[$field], JSON_THROW_ON_ERROR), ARRAY_FILTER_USE_BOTH);
             if ($changed !== []) {
-                app(\App\Services\Product\ProductTechnicalAudit::class)->record(
+                app(ProductTechnicalAudit::class)->record(
                     $actor, [$record->getKey()], 'TECHNICAL_UPDATE',
                     [$record->getKey() => array_intersect_key($before, $changed)],
                     [$record->getKey() => $changed],
                     (string) ($record->technical_specs_override_reason ?? ''),
                 );
             }
+
             return $record;
         });
     }
@@ -126,6 +139,7 @@ class EditProduct extends EditRecord
     protected function getHeaderActions(): array
     {
         return [
+            ...ContentStudioActions::make('product'),
             Action::make('ai_product_generate')
                 ->label('Tạo nội dung AI')
                 ->icon('heroicon-o-sparkles')
@@ -165,24 +179,28 @@ class EditProduct extends EditRecord
                 ->modalWidth('4xl')->stickyModalHeader()->stickyModalFooter()
                 ->modalDescription('Áp dụng các trường nội dung đã xem trước. Quyền, thông số kỹ thuật và xung đột vẫn được kiểm tra. Hai bước được ghi audit trong cùng giao dịch.')
                 ->modalContent(fn () => view('filament.product-ai-preview', [
-                    'item'=>$this->latestAiDraftItem(), 'readiness'=>$this->latestApplyReadiness(), 'combinedReview'=>true,
+                    'item' => $this->latestAiDraftItem(), 'readiness' => $this->latestApplyReadiness(), 'combinedReview' => true,
                 ]))
                 ->schema([
-                    \Filament\Forms\Components\CheckboxList::make('approved_fields')->label('Trường nội dung sẽ áp dụng')
+                    CheckboxList::make('approved_fields')->label('Trường nội dung sẽ áp dụng')
                         ->options(fn () => $this->latestAiDraftItem()?->draft ? array_map(fn ($change) => $change['label'], app(AIProductDraftApplyService::class)->reviewChanges($this->latestAiDraftItem()->draft)) : [])
                         ->default(fn () => $this->latestAiDraftItem()?->draft ? array_keys(app(AIProductDraftApplyService::class)->reviewChanges($this->latestAiDraftItem()->draft)) : [])
                         ->required(),
-                    \Filament\Forms\Components\Toggle::make('warning_override')->label('Tôi đã đọc và chấp nhận các cảnh báo nội dung')
+                    Toggle::make('warning_override')->label('Tôi đã đọc và chấp nhận các cảnh báo nội dung')
                         ->visible(fn (): bool => $this->latestDraftWarnings() !== [])
                         ->accepted(fn (): bool => $this->latestDraftWarnings() !== []),
                     Textarea::make('review_note')->label('Ghi chú duyệt')->maxLength(2000),
                     TextInput::make('apply_confirmation')->label('Mã xác nhận áp dụng')
                         ->helperText(fn () => $this->latestApplyReadiness()['confirmation'] ?? 'Không yêu cầu mã với policy hiện tại.')
-                        ->required(fn () => app(\App\Services\AI\SingleOperatorControlledRolloutPolicy::class)->active()),
+                        ->required(fn () => app(SingleOperatorControlledRolloutPolicy::class)->active()),
                 ])
                 ->action(function (array $data): void {
                     $draft = app(AiProductContentStateResolver::class)->reviewableDraft($this->record);
-                    if (! $draft) { Notification::make()->warning()->title('Chưa có bản nháp để duyệt')->send(); return; }
+                    if (! $draft) {
+                        Notification::make()->warning()->title('Chưa có bản nháp để duyệt')->send();
+
+                        return;
+                    }
                     try {
                         app(AIProductDraftApplyService::class)->approveAndApply($draft, auth()->user(),
                             $data['review_note'] ?? '', (bool) ($data['warning_override'] ?? false), $data['apply_confirmation'] ?? null, approvedFields: $data['approved_fields'] ?? []);
@@ -213,6 +231,7 @@ class EditProduct extends EditRecord
                     $draft = app(AiProductContentStateResolver::class)->reviewableDraft($this->record);
                     if (! $draft) {
                         Notification::make()->title('Chưa có AI draft để duyệt')->warning()->send();
+
                         return;
                     }
                     try {
@@ -293,7 +312,7 @@ class EditProduct extends EditRecord
                     ->modalCancelActionLabel('Đóng')
                     ->modalContent(fn () => view('filament.ai-generation-inspector', [
                         'decision' => app(ProductAiGenerationReadiness::class)->inspectGeneration(
-                            $this->record, auth()->user(), \App\Services\Product\ProductContentEligibilityPolicy::LONG_DESCRIPTION,
+                            $this->record, auth()->user(), ProductContentEligibilityPolicy::LONG_DESCRIPTION,
                         ),
                     ])),
                 $this->generateNewAiAction(),
@@ -406,6 +425,7 @@ class EditProduct extends EditRecord
                 $draft = app(AiProductContentStateResolver::class)->reviewableDraft($this->record);
                 if (! $draft) {
                     Notification::make()->title('Không còn draft đang chờ duyệt')->warning()->send();
+
                     return;
                 }
 
@@ -452,6 +472,7 @@ class EditProduct extends EditRecord
                 $draft = app(AiProductContentStateResolver::class)->reviewableDraft($this->record);
                 if (! $draft) {
                     Notification::make()->title('Chưa có AI draft để từ chối')->warning()->send();
+
                     return;
                 }
 
@@ -486,6 +507,7 @@ class EditProduct extends EditRecord
                 $draft = app(AiProductContentStateResolver::class)->reviewableDraft($this->record);
                 if (! $draft) {
                     Notification::make()->title('Không còn draft đang chờ duyệt')->warning()->send();
+
                     return;
                 }
 
@@ -511,13 +533,13 @@ class EditProduct extends EditRecord
             ->modalHeading('Hủy yêu cầu AI đang treo')
             ->modalDescription('Chỉ các yêu cầu queued/processing/stuck của Product này sẽ được đánh dấu đã hủy. Lịch sử AI và Product content không bị xóa.')
             ->action(function (): void {
-                $jobs = \App\Models\AiProductJob::query()
+                $jobs = AiProductJob::query()
                     ->whereHas('items', fn ($query) => $query
                         ->where('product_id', $this->record->id)
-                        ->whereIn('canonical_status', \App\Services\AI\AiProductStateCompatibility::ACTIVE))
+                        ->whereIn('canonical_status', AiProductStateCompatibility::ACTIVE))
                     ->get();
                 foreach ($jobs as $job) {
-                    app(\App\Services\AI\AiProductLifecycleService::class)->requestCancel(
+                    app(AiProductLifecycleService::class)->requestCancel(
                         $job,
                         auth()->id(),
                         'Cancelled by operator from Product Edit recovery action.',
@@ -545,11 +567,11 @@ class EditProduct extends EditRecord
             $readiness = app(ProductAiGenerationReadiness::class)->inspectGeneration(
                 $this->record->fresh(['brand', 'category']),
                 auth()->user(),
-                \App\Services\Product\ProductContentEligibilityPolicy::LONG_DESCRIPTION,
+                ProductContentEligibilityPolicy::LONG_DESCRIPTION,
             );
             if ($readiness['decision'] === 'BLOCK') {
                 $blockers = $readiness['blockers'];
-                app(\App\Services\AI\AITechnicalLogger::class)->event(
+                app(AITechnicalLogger::class)->event(
                     'ai_product_preflight',
                     'generation_preflight_blocked',
                     'Single Product generation stopped before job creation.',
@@ -569,11 +591,12 @@ class EditProduct extends EditRecord
                         fn (array $blocker, int $index): string => ($index + 1).'. '.$blocker['message'].' ['.$blocker['code'].']'
                     )->implode("\n"))
                     ->warning()->persistent()->send();
+
                 return null;
             }
         }
 
-        [$job, $item, $created] = app(\App\Services\AI\AiProductLifecycleService::class)
+        [$job, $item, $created] = app(AiProductLifecycleService::class)
             ->createGenerationOperation(
                 $this->record,
                 $this->normalizeAiConfig($data),
@@ -602,7 +625,7 @@ class EditProduct extends EditRecord
             ->persistent();
         if (! $worker['ready'] && auth()->user()?->can('ai_worker.manage')) {
             $notification->actions([
-                Action::make('manage_ai_worker')->label('Bật AI Worker')->url(\App\Filament\Pages\AIQueueHealth::getUrl()),
+                Action::make('manage_ai_worker')->label('Bật AI Worker')->url(AIQueueHealth::getUrl()),
             ]);
         }
         $notification->send();
@@ -613,6 +636,7 @@ class EditProduct extends EditRecord
     private function aiConfigForm(): array
     {
         return [
+            ContentStudioFields::make(true),
             CheckboxList::make('outputs')
                 ->label('Output cần tạo')
                 ->options([
@@ -671,6 +695,8 @@ class EditProduct extends EditRecord
             'depth' => $data['depth'] ?? 'seo',
             'tone' => $data['tone'] ?? 'hvac_expert',
             'batch_size' => 1,
+            'studio_task' => ($task = ContentStudioFields::task($data))
+                ? array_merge($task, ['products' => [$this->record->id]]) : null,
             'apply_mode' => 'needs_review',
             'outputs' => [
                 'content' => ! empty($selectedOutputs['content']),

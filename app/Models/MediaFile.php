@@ -14,6 +14,7 @@ class MediaFile extends Model
     protected function casts(): array
     {
         return [
+            'content_evidence_json' => 'array',
             'is_synced_to_r2' => 'boolean',
             'size' => 'integer',
         ];
