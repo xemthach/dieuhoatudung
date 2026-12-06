@@ -5,26 +5,26 @@ namespace App\Filament\Resources\Posts\Schemas;
 use App\Enums\AIReviewStatus;
 use App\Enums\PostStatus;
 use App\Enums\SearchIntent;
+use App\Filament\Resources\Shared\Forms\ContentStudioFields;
 use App\Filament\Traits\HasSEOFields;
 use App\Models\Brand;
 use App\Models\Product;
 use App\Services\AI\HVACSeoContentEngine;
 use App\Services\AI\PostAiWorkflowService;
+use App\Services\Media\MediaDiskService;
 use Filament\Forms\Components\DateTimePicker;
 use Filament\Forms\Components\FileUpload;
-use Filament\Forms\Components\Select;
-use Filament\Forms\Components\TextInput;
-use Filament\Forms\Components\Textarea;
-use Filament\Forms\Components\Toggle;
 use Filament\Forms\Components\RichEditor;
-use Filament\Schemas\Components\Tabs;
+use Filament\Forms\Components\Select;
+use Filament\Forms\Components\Textarea;
+use Filament\Forms\Components\TextInput;
+use Filament\Forms\Components\Toggle;
 use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Components\Group;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\View;
 use Filament\Schemas\Schema;
 use Illuminate\Support\Str;
-use App\Services\Media\MediaDiskService;
 
 class PostForm
 {
@@ -64,7 +64,7 @@ class PostForm
                                 ->fileAttachmentsDirectory(config('media.folders.blog'))
                                 ->columnSpanFull(),
                         ]),
-                        
+
                         Section::make('Hình ảnh / Media')->schema([
                             FileUpload::make('cover_image')
                                 ->label('Ảnh đại diện')
@@ -75,6 +75,7 @@ class PostForm
                         ])->columns(2),
 
                         Section::make('AI & SEO Content')->schema([
+                            ContentStudioFields::make(),
                             Grid::make(['default' => 1, 'md' => 2])->schema([
                                 Select::make('ai_content_category')
                                     ->label('Chủ đề nội dung')
@@ -165,5 +166,3 @@ class PostForm
             ]);
     }
 }
-
-

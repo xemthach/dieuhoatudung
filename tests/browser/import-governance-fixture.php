@@ -14,6 +14,10 @@ use Spatie\Permission\Models\Role;
 require dirname(__DIR__, 2).'/vendor/autoload.php';
 $app = require dirname(__DIR__, 2).'/bootstrap/app.php';
 $app->make(Kernel::class)->bootstrap();
+if (! app()->environment('testing') || config('database.default') !== 'sqlite'
+    || basename((string) config('database.connections.sqlite.database')) !== 'product-data-governance-browser-isolated.sqlite') {
+    throw new RuntimeException('Isolated browser database required.');
+}
 
 $statePath = storage_path('framework/testing/import-governance-browser-fixture.json');
 $mode = $argv[1] ?? 'setup';

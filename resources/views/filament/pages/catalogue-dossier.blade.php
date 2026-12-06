@@ -17,19 +17,32 @@
         <x-filament::section heading="Đối chiếu và duyệt nguồn" description="Liên kết Product phải được chọn rõ ràng. Chỉ duyệt khi PDF còn truy cập được và SHA-256 khớp; Product công khai chỉ đọc dòng đã duyệt.">
             @if(auth()->user()?->isSuperAdmin() || auth()->user()?->can('catalogue_dossier.review'))
                 <form wire:submit="linkProduct" class="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
-                    <select wire:model="linkModelId" required class="fi-input block w-full rounded-lg border-gray-300">
+                    <div class="min-w-0">
+                    <label for="dossier-model" class="sr-only">Model catalogue</label>
+                    <select id="dossier-model" wire:model="linkModelId" required class="fi-input block w-full rounded-lg border-gray-300" @error('linkModelId') aria-invalid="true" aria-describedby="dossier-model-error" @enderror>
                         <option value="">Chọn model catalogue</option>
                         @foreach($this->dossierModelOptions() as $id => $label)
                             <option value="{{ $id }}">{{ $label }}</option>
                         @endforeach
                     </select>
-                    <select wire:model="linkProductId" required class="fi-input block w-full rounded-lg border-gray-300">
+                    @error('linkModelId') <p id="dossier-model-error" role="alert" class="text-sm text-danger-600">{{ $message }}</p> @enderror
+                    </div>
+                    <div class="min-w-0">
+                    <label for="dossier-product" class="sr-only">Product</label>
+                    <select id="dossier-product" wire:model="linkProductId" required class="fi-input block w-full rounded-lg border-gray-300" @error('linkProductId') aria-invalid="true" aria-describedby="dossier-product-error" @enderror>
                         <option value="">Chọn Product (tối đa 1.000 đầu tiên)</option>
                         @foreach($this->productOptions() as $id => $label)<option value="{{ $id }}">{{ $label }}</option>@endforeach
                     </select>
-                    <input wire:model="reviewReason" required minlength="12" maxlength="2000" placeholder="Lý do đối chiếu" class="fi-input block w-full rounded-lg border-gray-300">
+                    @error('linkProductId') <p id="dossier-product-error" role="alert" class="text-sm text-danger-600">{{ $message }}</p> @enderror
+                    </div>
+                    <div class="min-w-0">
+                    <label for="dossier-review-reason" class="sr-only">Lý do đối chiếu</label>
+                    <input id="dossier-review-reason" wire:model="reviewReason" required minlength="12" maxlength="2000" placeholder="Lý do đối chiếu" class="fi-input block w-full rounded-lg border-gray-300" @error('reviewReason') aria-invalid="true" aria-describedby="dossier-reason-error" @enderror>
+                    </div>
                     <x-filament::button type="submit">Lưu liên kết chờ duyệt</x-filament::button>
                 </form>
+                @error('reviewReason') <p id="dossier-reason-error" role="alert" class="mt-2 text-sm text-danger-600">{{ $message }}</p> @enderror
+                <p class="mt-2 text-sm text-gray-500">Danh sách liên kết gồm các model đã xác định vai trò. Chuỗi OCR/ứng viên cần đối chiếu mã và trang PDF nguồn trước khi sử dụng.</p>
                 <div class="mt-5 space-y-3">
                     @foreach($this->dossierModels() as $model)
                         <article class="rounded-xl border border-gray-200 p-4 dark:border-gray-700">
@@ -37,6 +50,9 @@
                                 <div class="min-w-0 break-words">
                                     <div class="font-semibold">{{ $model->model_raw }} <span class="font-normal text-gray-500">· {{ $model->role }} · {{ $model->source?->source_code }}</span></div>
                                     <div class="mt-1 text-xs text-gray-500">{{ $model->source?->filename }} · {{ $model->statements->count() }} thông tin · trạng thái {{ $model->review_state }} · Product: {{ $model->product?->name ?? 'chưa liên kết' }}</div>
+                                    @if($model->role === 'unresolved_mention')
+                                        <p class="mt-2 text-sm text-warning-600">Ứng viên cần xác minh mã và vai trò trên PDF nguồn. Chọn model đã xác định vai trò để liên kết Product.</p>
+                                    @endif
                                 </div>
                                 @if($model->product_id && $model->review_state !== 'approved')
                                     <x-filament::button size="sm" color="success" wire:click="approveModel({{ $model->id }})" wire:confirm="Duyệt liên kết này? Cần PDF đúng checksum và lý do review.">Duyệt liên kết</x-filament::button>

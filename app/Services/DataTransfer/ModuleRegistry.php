@@ -2,6 +2,12 @@
 
 namespace App\Services\DataTransfer;
 
+use App\Models\BtuCalculation;
+use App\Models\Dealer;
+use App\Models\Lead;
+use App\Models\Product;
+use App\Models\QuoteRequest;
+
 /**
  * Registry of all importable/exportable modules and their field group configurations.
  */
@@ -13,9 +19,10 @@ class ModuleRegistry
     public static function modules(): array
     {
         return [
-            'product'         => 'Sản phẩm',
-            'lead'            => 'Lead',
-            'quote_request'   => 'Yêu cầu báo giá',
+            'product' => 'Sản phẩm',
+            'dealer' => 'Đại lý',
+            'lead' => 'Lead',
+            'quote_request' => 'Yêu cầu báo giá',
             'btu_calculation' => 'Lịch sử tính BTU',
         ];
     }
@@ -26,11 +33,12 @@ class ModuleRegistry
     public static function fieldGroups(string $module): array
     {
         return match ($module) {
-            'product'         => self::productFieldGroups(),
-            'lead'            => self::leadFieldGroups(),
-            'quote_request'   => self::quoteRequestFieldGroups(),
+            'product' => self::productFieldGroups(),
+            'dealer' => self::dealerFieldGroups(),
+            'lead' => self::leadFieldGroups(),
+            'quote_request' => self::quoteRequestFieldGroups(),
             'btu_calculation' => self::btuCalculationFieldGroups(),
-            default           => [],
+            default => [],
         };
     }
 
@@ -44,6 +52,7 @@ class ModuleRegistry
         foreach ($groups as $group) {
             $fields = array_merge($fields, $group['fields']);
         }
+
         return array_unique($fields);
     }
 
@@ -59,6 +68,7 @@ class ModuleRegistry
                 $fields = array_merge($fields, $groups[$key]['fields']);
             }
         }
+
         return array_unique($fields);
     }
 
@@ -68,11 +78,12 @@ class ModuleRegistry
     public static function matchingKeys(string $module): array
     {
         return match ($module) {
-            'product'         => ['id' => 'ID', 'sku' => 'SKU', 'slug' => 'Slug'],
-            'lead'            => ['id' => 'ID', 'phone' => 'Số điện thoại'],
-            'quote_request'   => ['id' => 'ID', 'phone' => 'SĐT + Nguồn'],
+            'product' => ['id' => 'ID', 'sku' => 'SKU', 'slug' => 'Slug'],
+            'dealer' => ['code' => 'Mã đại lý', 'slug' => 'Slug'],
+            'lead' => ['id' => 'ID', 'phone' => 'Số điện thoại'],
+            'quote_request' => ['id' => 'ID', 'phone' => 'SĐT + Nguồn'],
             'btu_calculation' => ['id' => 'ID'],
-            default           => ['id' => 'ID'],
+            default => ['id' => 'ID'],
         };
     }
 
@@ -82,11 +93,12 @@ class ModuleRegistry
     public static function requiredFields(string $module): array
     {
         return match ($module) {
-            'product'         => ['name'],
-            'lead'            => ['full_name', 'phone'],
-            'quote_request'   => ['full_name', 'phone'],
+            'product' => ['name'],
+            'dealer' => [],
+            'lead' => ['full_name', 'phone'],
+            'quote_request' => ['full_name', 'phone'],
             'btu_calculation' => ['area_m2', 'space_type', 'recommended_btu'],
-            default           => [],
+            default => [],
         };
     }
 
@@ -96,12 +108,30 @@ class ModuleRegistry
     public static function modelClass(string $module): string
     {
         return match ($module) {
-            'product'         => \App\Models\Product::class,
-            'lead'            => \App\Models\Lead::class,
-            'quote_request'   => \App\Models\QuoteRequest::class,
-            'btu_calculation' => \App\Models\BtuCalculation::class,
-            default           => throw new \InvalidArgumentException("Unknown module: {$module}"),
+            'product' => Product::class,
+            'dealer' => Dealer::class,
+            'lead' => Lead::class,
+            'quote_request' => QuoteRequest::class,
+            'btu_calculation' => BtuCalculation::class,
+            default => throw new \InvalidArgumentException("Unknown module: {$module}"),
         };
+    }
+
+    private static function dealerFieldGroups(): array
+    {
+        return [
+            'identity' => ['label' => 'Định danh', 'fields' => ['code', 'name', 'slug']],
+            'contact' => ['label' => 'Liên hệ', 'fields' => ['phone', 'hotline', 'email', 'website']],
+            'address' => ['label' => 'Địa chỉ và địa giới', 'fields' => ['address_line', 'legacy_address_line',
+                'province_code', 'province_slug', 'ward_code', 'ward_slug', 'legacy_province_code', 'legacy_province_slug',
+                'legacy_district_code', 'legacy_district_slug', 'legacy_ward_code', 'legacy_ward_slug', 'latitude', 'longitude',
+                'google_maps_url', 'openstreetmap_url']],
+            'content' => ['label' => 'Nội dung', 'fields' => ['short_description', 'description']],
+            'seo' => ['label' => 'SEO', 'fields' => ['seo_title', 'seo_description', 'is_indexable']],
+            'relations' => ['label' => 'Quan hệ (slug phân tách bằng |)', 'fields' => ['brand_slugs', 'category_slugs', 'service_slugs']],
+            'publishing' => ['label' => 'Trạng thái', 'fields' => ['is_active', 'is_featured', 'is_verified', 'review_enabled', 'reviews_visible', 'sort_order']],
+            'media' => ['label' => 'Media', 'fields' => ['logo', 'cover_image']],
+        ];
     }
 
     // ─── Product Field Groups ────────────────────────────────────────
@@ -110,7 +140,7 @@ class ModuleRegistry
     {
         return [
             'basic' => [
-                'label'  => 'Thông tin cơ bản',
+                'label' => 'Thông tin cơ bản',
                 'fields' => [
                     'id', 'name', 'slug', 'sku', 'model_code', 'brand_id', 'product_category_id',
                     'series', 'short_description', 'long_description', 'is_active', 'is_featured',
@@ -118,14 +148,14 @@ class ModuleRegistry
                 ],
             ],
             'pricing' => [
-                'label'  => 'Giá & bán hàng',
+                'label' => 'Giá & bán hàng',
                 'fields' => [
                     'regular_price', 'sale_price', 'discount_percent',
                     'promotion_start_at', 'promotion_end_at', 'stock_status',
                 ],
             ],
             'specs' => [
-                'label'  => 'Thông số kỹ thuật',
+                'label' => 'Thông số kỹ thuật',
                 'fields' => [
                     'btu', 'marketing_capacity_btu', 'technical_capacity_btu', 'capacity_kw',
                     'inverter', 'cooling_type', 'voltage', 'refrigerant_gas',
@@ -135,20 +165,20 @@ class ModuleRegistry
                 ],
             ],
             'seo' => [
-                'label'  => 'SEO',
+                'label' => 'SEO',
                 'fields' => [
                     'seo_title', 'seo_description', 'canonical_url', 'robots',
                     'og_title', 'og_description', 'og_image', 'schema_enabled',
                 ],
             ],
             'media' => [
-                'label'  => 'Media',
+                'label' => 'Media',
                 'fields' => [
                     'main_image', 'gallery_json', 'video_url', 'documents_json',
                 ],
             ],
             'merchant' => [
-                'label'  => 'Google Merchant',
+                'label' => 'Google Merchant',
                 'fields' => [
                     'condition', 'gtin', 'identifier_exists', 'google_product_category',
                     'product_type', 'shipping_weight', 'shipping_label',
@@ -165,27 +195,27 @@ class ModuleRegistry
     {
         return [
             'contact' => [
-                'label'  => 'Thông tin liên hệ',
+                'label' => 'Thông tin liên hệ',
                 'fields' => [
                     'id', 'full_name', 'phone', 'email', 'region',
                 ],
             ],
             'source' => [
-                'label'  => 'Nguồn / Tracking',
+                'label' => 'Nguồn / Tracking',
                 'fields' => [
                     'source_page', 'lead_type', 'intent_score',
                     'quote_request_id',
                 ],
             ],
             'product_context' => [
-                'label'  => 'Sản phẩm quan tâm',
+                'label' => 'Sản phẩm quan tâm',
                 'fields' => [
                     'interested_product_id', 'product_name', 'product_sku',
                     'product_url', 'brand_name', 'category_name', 'capacity_btu',
                 ],
             ],
             'status' => [
-                'label'  => 'Trạng thái & Ghi chú',
+                'label' => 'Trạng thái & Ghi chú',
                 'fields' => [
                     'status', 'admin_note', 'need_type', 'area', 'budget',
                     'usage_type', 'message', 'created_at',
@@ -200,21 +230,21 @@ class ModuleRegistry
     {
         return [
             'customer' => [
-                'label'  => 'Khách hàng',
+                'label' => 'Khách hàng',
                 'fields' => [
                     'id', 'full_name', 'phone', 'email', 'address',
                     'province_city', 'district', 'message',
                 ],
             ],
             'product_context' => [
-                'label'  => 'Sản phẩm',
+                'label' => 'Sản phẩm',
                 'fields' => [
                     'product_id', 'product_name', 'product_sku', 'product_model',
                     'product_brand', 'product_category', 'product_capacity_btu', 'product_url',
                 ],
             ],
             'hvac' => [
-                'label'  => 'Yêu cầu HVAC',
+                'label' => 'Yêu cầu HVAC',
                 'fields' => [
                     'project_type', 'area_m2', 'ceiling_height', 'estimated_volume_m3',
                     'number_of_rooms', 'number_of_people', 'sun_exposure', 'insulation_quality',
@@ -226,7 +256,7 @@ class ModuleRegistry
                 ],
             ],
             'tracking' => [
-                'label'  => 'Nguồn / Tracking',
+                'label' => 'Nguồn / Tracking',
                 'fields' => [
                     'lead_type', 'intent_score', 'source_page',
                     'utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content',
@@ -242,27 +272,27 @@ class ModuleRegistry
     {
         return [
             'customer' => [
-                'label'  => 'Khách hàng',
+                'label' => 'Khách hàng',
                 'fields' => [
                     'id', 'full_name', 'phone', 'email', 'note',
                 ],
             ],
             'input' => [
-                'label'  => 'Dữ liệu đầu vào',
+                'label' => 'Dữ liệu đầu vào',
                 'fields' => [
                     'area_m2', 'ceiling_height', 'space_type', 'people_count',
                     'direct_sunlight', 'heat_equipment', 'priority',
                 ],
             ],
             'result' => [
-                'label'  => 'Kết quả tính toán',
+                'label' => 'Kết quả tính toán',
                 'fields' => [
                     'recommended_btu', 'calculated_btu', 'cooling_w_per_m2',
                     'matched_product_ids',
                 ],
             ],
             'source' => [
-                'label'  => 'Nguồn',
+                'label' => 'Nguồn',
                 'fields' => [
                     'source_page', 'ip_address', 'created_at',
                 ],

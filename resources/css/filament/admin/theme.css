@@ -3,6 +3,20 @@
 @source '../../../../app/Filament/**/*';
 @source '../../../../resources/views/filament/**/*';
 
+/* Article preview is scoped to Studio; frontend typography is not loaded in Admin. */
+.content-studio-preview { line-height: 1.7; overflow-wrap: anywhere; min-width: 0; }
+.content-studio-preview h1 { font-size: 1.5rem; font-weight: 700; margin-block: 0 1rem; }
+.content-studio-preview h2 { font-size: 1.25rem; font-weight: 600; margin-block: 1.5rem .75rem; }
+.content-studio-preview h3 { font-size: 1.1rem; font-weight: 600; margin-block: 1rem .5rem; }
+.content-studio-preview p, .content-studio-preview figure { margin-block: .75rem; }
+.content-studio-preview img { max-width: 100%; height: auto; max-height: 32rem; object-fit: contain; }
+.content-studio-preview figcaption { font-size: .875rem; opacity: .75; margin-top: .5rem; }
+.content-studio-preview ul { list-style: disc; padding-inline-start: 1.5rem; }
+.content-studio-preview ol { list-style: decimal; padding-inline-start: 1.5rem; }
+.content-studio-preview table, .content-studio-preview pre { display: block; max-width: 100%; overflow-x: auto; }
+.content-studio-preview th, .content-studio-preview td { border: 1px solid currentColor; padding: .5rem; }
+.content-studio-preview a { text-decoration: underline; }
+
 /* Shared admin presentation primitives. Keep data/status semantics in PHP. */
 .admin-card-grid {
     display: grid;

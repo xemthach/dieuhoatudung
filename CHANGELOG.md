@@ -2,6 +2,33 @@
 
 All notable changes to this project will be documented in this file.
 
+## [Unreleased] — Import Governance reason validation
+
+- Sửa lỗi 500 `A change reason is required` khi lưu chính sách thiếu lý do. Form validate và hiển thị lỗi tại field, cho phép bổ sung lý do rồi lưu; service vẫn bắt buộc lý do/audit.
+- Kiểm quyền trước validation, chặn forged changes đối với integrity rules, validate mode và giới hạn lý do 2.000 ký tự. Không migration, không tự thay đổi policy/dữ liệu Local hoặc Production.
+- Kiểm chứng: ImportGovernanceTest 8 tests/54 assertions, browser Import Governance 1 scenario PASS, Blade view cache và diff check PASS. Tag v1.33.25-rc.1 giữ nguyên; fix bổ sung nằm trên nhánh release/v1.33.25-rc.1.
+
+## [1.33.25-rc.1] - 2026-12-06 — Candidate Content Studio, Dealer và catalogue review
+
+- Review sửa field selection AI Dealer, kiểm quyền worker, pin bản nháp/hash trước Apply, giữ địa giới legacy khi import, explicit clear và rollback nguyên lô Dealer. Thêm browser regression và round-trip sang ID đích khác.
+- Dealer public slug edit tái sử dụng Redirect 301; import bảo toàn URL cũ. Routing AUTO/preferred/manual, draft edit/reject và upload limits dùng cấu hình chung.
+- Chỉ là release candidate; readiness/giới hạn ở docs/release/v1.33.25-rc.1.md. Hướng dẫn staging/deploy có tag cụ thể ở docs/deploy-v1.33.25-rc.1.md. Không tự deploy Live.
+
+- Thêm planning/structured sections, chọn ảnh có evidence đúng Product và tạo minh họa qua AIManager hiện có; chỉnh section/ảnh/caption và preview responsive trong Product/Blog draft.
+- Routing theo capability, manual/preferred/AUTO, pricing/budget, step reuse và khóa rewrite; không gọi provider thật trong đợt kiểm chứng này.
+- Sửa ID chuỗi từ UI làm từ chối ảnh đúng; sửa nhánh Studio Blog bỏ qua quality settings; chặn approval mở rộng output ngoài yêu cầu.
+- Sửa HTML claim patcher giữ các đoạn hợp lệ khác; canonicalize URL/ảnh để ngăn javascript URL không có dấu nháy hoặc được encode.
+- Catalogue candidate chưa xác minh không còn là lựa chọn liên kết; validation lỗi theo field thay vì trang exception 422. Giữ nguyên kiểm tra quyền và provenance.
+- Migration additive nullable columns đã backup/restore thử và chạy Local; 101 bảng cũ/378 Product đối chiếu nguyên vẹn. Không rollback/drop khi có evidence.
+- deploy.sh lưu danh sách cột cũ có SHA-256 để đối soát dữ liệu qua migration additive. Hướng dẫn rehearsal tại docs/deploy-content-studio.md. Chưa tag/phát hành hoặc triển khai Live.
+
+### Dealer vNEXT (working tree)
+
+- Đăng ký Dealer trong Import/Export Center dùng field contract stable code/slug, geography code/slug, relation slugs và template XLSX/CSV/JSON.
+- Thêm preview/validation/atomic upsert cho Dealer, giữ field/quan hệ khi cột bị thiếu và chặn FK/slug không xác minh.
+- Thêm Dealer AI draft/review/apply dùng AIManager/AiContentJob hiện có; Apply có stale guard và không sửa identity. Web Research tùy chọn báo `NOT_CONFIGURED_OPTIONAL` khi chưa có provider.
+- Xem `docs/audits/dealer-vnext.md` và `docs/deploy-dealer-vnext.md`. Chưa tag/push/deploy.
+
 ## [1.33.24] - 2026-12-06 — Blog AI và catalogue pagination
 
 - Catalogue dùng pagination Filament, sửa icon phân trang phóng to do utility của Livewire vendor view thiếu trong theme Admin. Kiểm chứng 375/768/1024/1440/1920 px và chuyển trang.

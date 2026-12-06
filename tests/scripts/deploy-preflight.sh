@@ -29,7 +29,11 @@ MOCK
 cat > "$test_dir/bin/php" <<'MOCK'
 #!/usr/bin/env bash
 printf 'php %s\n' "$*" >> "$DEPLOY_TEST_LOG"
-if (($# == 0)); then cat >/dev/null; printf '{}\n'; fi
+if (($# == 0)); then
+    cat >/dev/null
+    if [[ "${DEPLOY_FINGERPRINT_CAPTURE:-}" == capture ]]; then printf '{}\n' > "$DEPLOY_FINGERPRINT_COLUMNS"; fi
+    printf '{}\n'
+fi
 MOCK
 for executable in composer flock; do
     printf '#!/usr/bin/env bash\nexit 0\n' > "$test_dir/bin/$executable"

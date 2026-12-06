@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\AiProviders\Schemas;
 
+use App\Services\AI\ProviderCapabilities;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
@@ -119,6 +120,27 @@ class AiProviderForm
                         ]),
 
                         Section::make('Tính năng hỗ trợ')->schema([
+                            Select::make('capabilities_json')->label('Capability đã xác nhận')->multiple()
+                                ->options(ProviderCapabilities::LABELS)
+                                ->afterStateHydrated(function ($component, $state, $record): void {
+                                    if ($state === null) {
+                                        $component->state(array_merge(['text', 'long_form', 'rewrite', 'seo'],
+                                            $record?->supports_json_mode ? ['structured'] : []));
+                                    }
+                                })
+                                ->helperText('Chỉ chọn capability của model/adapter đã kiểm tra. Vision, web research và chỉnh sửa ảnh sẽ báo chưa hỗ trợ ở adapter hiện tại.'),
+                            TextInput::make('routing_config_json.context_tokens')->label('Context tối đa (token)')->integer()->minValue(1),
+                            TextInput::make('routing_config_json.input_per_million')->label('USD / 1 triệu input token')->numeric()->minValue(0),
+                            TextInput::make('routing_config_json.output_per_million')->label('USD / 1 triệu output token')->numeric()->minValue(0),
+                            TextInput::make('routing_config_json.image_price_usd')->label('Trần USD / ảnh')->numeric()->minValue(0),
+                            Select::make('routing_config_json.output_permission')->label('Quyền sử dụng ảnh đầu ra')
+                                ->options(['owned' => 'Được phép sử dụng theo quyền sở hữu', 'licensed' => 'Được cấp phép sử dụng']),
+                            TextInput::make('routing_config_json.output_rights_source')->label('Nguồn điều khoản/quyền sử dụng ảnh')->maxLength(2000),
+                            Select::make('routing_config_json.image_size')->label('Kích thước ảnh đã báo giá')
+                                ->options(['1024x1024' => '1024 × 1024', '1536x1024' => '1536 × 1024', '1024x1536' => '1024 × 1536']),
+                            Select::make('routing_config_json.image_response_format')->label('Định dạng phản hồi ảnh')
+                                ->options(['b64_json' => 'Yêu cầu b64_json', 'native' => 'Base64 mặc định của model'])
+                                ->helperText('Dùng định dạng mà model thực tế hỗ trợ. Adapter chỉ nhận byte ảnh base64, không tự tải URL trả về.'),
                             Toggle::make('supports_json_mode')
                                 ->label('Hỗ trợ JSON Mode')
                                 ->default(false),
