@@ -151,6 +151,13 @@ final class PostAiWorkflowService
             throw new RuntimeException('AI_POST_TARGET_CONTENT_CHANGED');
         }
         $meta = (array) $job->output_meta;
+        $policyVersion = data_get($meta,'ai_governance.fact_check.policy_version');
+        if ($policyVersion && ! hash_equals($policyVersion,app(AiGuardPolicy::class)->factSnapshot()['version'])) {
+            throw new RuntimeException('AI_FACT_POLICY_CHANGED_REVIEW_REQUIRED');
+        }
+        if (($meta['quarantined'] ?? false) || data_get($meta,'ai_governance.blocked_claims',[])) {
+            throw new RuntimeException('AI_FACT_CHECK_BLOCKED');
+        }
         if ($studio = $meta['studio'] ?? null) {
             app(ContentDraftEditor::class)->assertReadyForApply($studio, $job->output_draft);
         }

@@ -71,7 +71,7 @@ trait HasDataTransferActions
                         'business_edit' => 'File nghiệp vụ — chỉnh sửa và nhập lại CSV/XLSX',
                         'product_transfer' => 'Product Transfer',
                     ] : ['normal' => 'Normal Export'])
-                    ->default('normal')
+                    ->default($module === 'product' ? 'business_edit' : 'normal')
                     ->live()
                     ->afterStateUpdated(fn ($set) => $set('file_type', 'xlsx'))
                     ->required(),

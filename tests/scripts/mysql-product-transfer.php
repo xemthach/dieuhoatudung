@@ -42,6 +42,7 @@ try {
     ], base_path(), $environment);
     $probe->mustRun();
     $test = new Process([PHP_BINARY, 'artisan', 'test',
+        'tests/Feature/ProductDataEditContractTest.php', 'tests/Feature/BusinessImportWorkflowTest.php',
         'tests/Feature/CatalogSourceIdentityTest.php', 'tests/Feature/ProductTransferCatalogLinkageTest.php',
         'tests/Feature/ProductTransferTest.php', 'tests/Feature/ProductTransferEightyOneRowTest.php',
         'tests/Feature/ProductSystemRestoreRoundTripTest.php', '--no-ansi',

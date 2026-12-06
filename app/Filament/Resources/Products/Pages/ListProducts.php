@@ -60,7 +60,7 @@ class ListProducts extends ListRecords
                 ->url(fn () => AiProductJobResource::getUrl('index'))
                 ->visible(fn () => auth()->user()?->can('product.ai_generate') ?? false),
         ])
-            ->label('AI Tools')
+            ->label('AI theo trang/bộ lọc')
             ->icon('heroicon-o-sparkles')
             ->color('gray')
             ->button()
@@ -123,7 +123,7 @@ class ListProducts extends ListRecords
 
             Notification::make()
                 ->title('Scope không hợp lệ cho AI Tools')
-                ->body('AI Tools không nhận checkbox selection. Hãy dùng Tác vụ hàng loạt > AI Product System để chạy sản phẩm đã chọn.')
+                ->body('Để xử lý sản phẩm đã tick, dùng Tác vụ hàng loạt > AI cho sản phẩm đã chọn.')
                 ->warning()
                 ->send();
 

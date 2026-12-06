@@ -49,7 +49,17 @@ final class ProductDataGovernancePage extends Page
 
     public function approveTaxonomy(): void
     {
+        abort_unless(auth()->user()?->isSuperAdmin() || auth()->user()?->can('product_taxonomy.approve'), 403);
         $review = $this->taxonomy();
+        if (! collect($review['rows'])->contains(fn (array $row): bool => in_array($row['classification'], ['KEEP', 'PROPOSE_UPDATE'], true))) {
+            Notification::make()->warning()->title('Không có đề xuất taxonomy đủ điều kiện để duyệt')
+                ->body('Hãy kiểm tra nguồn và danh sách sản phẩm, sau đó tạo lại danh sách rà soát.')->send();
+            return;
+        }
+        $this->taxonomyReason = trim($this->taxonomyReason);
+        $this->validate(['taxonomyReason' => ['required', 'string', 'max:2000']], [
+            'taxonomyReason.required' => 'Vui lòng nhập lý do duyệt taxonomy.',
+        ]);
         app(ProductDataApprovalService::class)->approveTaxonomy(
             $review['ledger_digest'], $review['rows'], $this->taxonomyReason, auth()->user(),
         );

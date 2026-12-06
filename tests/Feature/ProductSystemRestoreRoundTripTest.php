@@ -320,7 +320,7 @@ class ProductSystemRestoreRoundTripTest extends TestCase
         $workbook->disconnectWorksheets();
 
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage('Invalid or modified PRODUCT_SYSTEM_RESTORE manifest.');
+        $this->expectExceptionMessage('PRODUCT_SYSTEM_RESTORE: Checksum nội dung không khớp');
 
         app(DataImportService::class)->uploadAndPreview('product', $path, 'tampered.xlsx', 'xlsx');
     }

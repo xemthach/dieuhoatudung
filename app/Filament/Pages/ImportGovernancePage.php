@@ -3,6 +3,7 @@
 namespace App\Filament\Pages;
 
 use App\Models\ImportGovernanceAudit;
+use App\Models\SiteSetting;
 use App\Services\DataTransfer\ImportGovernanceService;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
@@ -59,13 +60,18 @@ class ImportGovernancePage extends Page
     {
         $service = app(ImportGovernanceService::class);
         $latest = ImportGovernanceAudit::query()->with('operator')->latest('changed_at')->get()->unique('policy_key')->keyBy('policy_key');
+        $saved = SiteSetting::query()->get(['group', 'key'])->mapWithKeys(fn (SiteSetting $setting): array => [
+            $setting->group.'.'.$setting->key => true,
+        ]);
 
-        return collect(ImportGovernanceService::definitions())->map(function ($definition, $key) use ($service, $latest) {
+        return collect(ImportGovernanceService::definitions())->map(function ($definition, $key) use ($service, $latest, $saved) {
             $audit = $latest->get($key);
 
             return $definition + [
                 'key' => $key,
                 'current' => $service->mode($key),
+                'active' => ImportGovernanceService::isActive($key),
+                'source' => ($definition['system_locked'] ?? false) ? 'Hệ thống' : ($saved->has($key) ? 'Site Settings' : 'Mặc định'),
                 'last_changed_by' => $audit?->operator?->name,
                 'last_changed_at' => $audit?->changed_at,
                 'last_reason' => $audit?->reason,
@@ -85,6 +91,7 @@ class ImportGovernancePage extends Page
         $definition = ImportGovernanceService::definitions()[$key] ?? null;
         abort_unless($definition, 422);
         abort_if($definition['system_locked'] ?? false, 403);
+        abort_unless(ImportGovernanceService::isActive($key), 422, 'Chính sách này chưa có consumer nên không thể thay đổi từ giao diện.');
         $stateKey = $this->stateKey($key);
         $reasonField = 'reasons.'.$stateKey;
         $modeField = 'modes.'.$stateKey;

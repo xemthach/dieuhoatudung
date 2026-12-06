@@ -2,7 +2,14 @@
 
 namespace App\Services\AI;
 
+use App\Models\User;
+use App\Services\AI\Governance\ClaimClassifier;
 use App\Services\Settings\SettingService;
+use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\Rule;
 
 /**
  * Single source of truth for Product-AI guard effects.
@@ -11,7 +18,9 @@ use App\Services\Settings\SettingService;
 final class AiGuardPolicy
 {
     public const BLOCK = 'BLOCK';
+
     public const WARN = 'WARN';
+
     public const IGNORE = 'IGNORE';
 
     private const LOCKED_PREFIXES = [
@@ -26,7 +35,180 @@ final class AiGuardPolicy
         'MISSING_MERCHANT' => 'merchant', 'MISSING_FAQ' => 'faq',
     ];
 
-    public function __construct(private readonly SettingService $settings) {}
+    public function __construct(private readonly SettingService $settings)
+    {
+        // A worker booted before this config file was added can load the new
+        // service with an old config repository. Load the same shipped registry,
+        // never substitute permissive rules or discard persisted policies.
+        if (config('ai_fact_policies') === null) {
+            config(['ai_fact_policies' => require config_path('ai_fact_policies.php')]);
+        }
+    }
+
+    public const FACT_MODES = ['OFF', 'WARN', 'AUTO_REWRITE', 'REVIEW_REQUIRED', 'BLOCK'];
+
+    public function factSnapshot(): array
+    {
+        $raw = $this->settings->get('ai_fact_check.policies');
+        $document = is_array($raw) ? $raw : [];
+
+        return ['document' => $document, 'invalid' => $raw !== null && ! is_array($raw),
+            'version' => 'fact-v1:'.hash('sha256', json_encode($this->canonical(['settings' => $document, 'definitions' => config('ai_fact_policies')]), JSON_THROW_ON_ERROR))];
+    }
+
+    private function canonical(array $value): array
+    {
+        foreach ($value as &$item) {
+            if (is_array($item)) {
+                $item = $this->canonical($item);
+            }
+        }
+        unset($item);
+        if (! array_is_list($value)) {
+            ksort($value);
+        }
+
+        return $value;
+    }
+
+    public function fact(string $rule, string $module, ?array $snapshot = null): array
+    {
+        $definition = config('ai_fact_policies.rules.'.$rule);
+        if (! is_array($definition) || ($module !== 'global' && ! array_key_exists($module, (array) config('ai_fact_policies.modules')))) {
+            throw new \InvalidArgumentException("Unknown fact rule/module: {$rule}/{$module}. Reload config and restart the worker after upgrading the policy registry.");
+        }
+        $snapshot ??= $this->factSnapshot();
+        $document = $snapshot['document'];
+        $mandatory = (bool) ($definition['mandatory'] ?? false);
+        $entry = $document['modules'][$module][$rule] ?? $document['global'][$rule] ?? null;
+        $source = isset($document['modules'][$module][$rule]) ? 'MODULE' : (isset($document['global'][$rule]) ? 'GLOBAL' : 'DEFAULT');
+        $mode = is_array($entry) ? ($entry['mode'] ?? null) : null;
+        $valid = in_array($mode, self::FACT_MODES, true);
+        $default = $module === 'global' ? $definition['default'] : config('ai_fact_policies.module_defaults.'.$module.'.'.$rule, $definition['default']);
+        if ($source === 'DEFAULT' && $default !== $definition['default']) {
+            $source = 'MODULE_DEFAULT';
+        }
+
+        return ['rule' => $rule, 'module' => $module, 'mode' => $mandatory ? 'BLOCK' : ($valid ? $mode : $default),
+            'source' => $mandatory ? 'SYSTEM' : ((! $valid && ($entry !== null || $snapshot['invalid'])) ? 'INVALID_CONFIG_FALLBACK' : $source),
+            'configured' => ! $mandatory && $valid, 'mandatory' => $mandatory,
+            'fallback' => is_array($entry) && in_array($entry['fallback'] ?? null, ['WARN', 'REVIEW_REQUIRED', 'BLOCK'], true) ? $entry['fallback'] : 'REVIEW_REQUIRED',
+            'version' => $snapshot['version']];
+    }
+
+    public function saveFact(string $scope, string $rule, string $mode, string $fallback, string $reason, string $expectedVersion, User $actor): void
+    {
+        abort_unless($actor->is_active && $actor->isSuperAdmin(), 403);
+        Validator::make(compact('scope', 'rule', 'mode', 'fallback', 'reason'), [
+            'scope' => ['required', Rule::in(['global', ...array_keys(config('ai_fact_policies.modules'))])],
+            'rule' => ['required', Rule::in(array_keys(config('ai_fact_policies.rules')))],
+            'mode' => ['required', Rule::in([...self::FACT_MODES, 'INHERIT'])],
+            'fallback' => ['required', 'in:WARN,REVIEW_REQUIRED,BLOCK'], 'reason' => ['required', 'string', 'max:2000'],
+        ])->validate();
+        if (trim($reason) === '' || config('ai_fact_policies.rules.'.$rule.'.mandatory', false)) {
+            throw new \InvalidArgumentException('Reason required; mandatory rules cannot be changed.');
+        }
+        $lock = Cache::lock('ai-fact-policy-change', 15);
+        if (! $lock->get()) {
+            throw new \RuntimeException('Policy change in progress. Reload and retry.');
+        }
+        try {
+            DB::transaction(function () use ($scope, $rule, $mode, $fallback, $reason, $expectedVersion, $actor) {
+                $snapshot = $this->factSnapshot();
+                if (! hash_equals($snapshot['version'], $expectedVersion)) {
+                    throw new \RuntimeException('Policy changed by another operator. Reload before saving.');
+                }
+                $document = $snapshot['document'];
+                $path = $scope === 'global' ? 'global.'.$rule : 'modules.'.$scope.'.'.$rule;
+                $old = data_get($document, $path);
+                if ($mode === 'INHERIT') {
+                    Arr::forget($document, $path);
+                } else {
+                    Arr::set($document, $path, compact('mode', 'fallback'));
+                }
+                $this->settings->set('ai_fact_check.policies', $document);
+                app(AITechnicalLogger::class)->event('ai_fact_policy', 'policy_changed', 'Fact-check policy updated.', [
+                    'actor_id' => $actor->id, 'scope' => $scope, 'rule' => $rule, 'old' => $old, 'new' => data_get($document, $path),
+                    'reason' => trim($reason), 'before_version' => $snapshot['version'], 'after_version' => $this->factSnapshot()['version'],
+                ]);
+            });
+        } finally {
+            $lock->release();
+        }
+    }
+
+    public function ruleForIssue(string $issue, string $text = ''): ?string
+    {
+        [$prefix, $detail] = array_pad(explode(':', strtolower($issue), 2), 2, '');
+        if (in_array($prefix, ['business_claim_needs_rewrite', 'claim_requires_rewrite', 'blocked_claim'], true)) {
+            $prefix = $detail;
+        }
+        if ($prefix === 'bao_hanh') {
+            return 'warranty';
+        }
+        if ($prefix === 'unverified_formula_claim') {
+            $sentence = app(ClaimClassifier::class)->extractSentenceContext($text, explode(':', $issue, 2)[1] ?? '');
+
+            return preg_match('/btu\s*\/\s*m[2²]/iu', $sentence) ? 'btu_per_m2' : 'specific_btu_result';
+        }
+        if (str_starts_with($prefix, 'unverified_price')) {
+            return 'price';
+        }
+        if (str_contains($prefix, 'capacity') && ! str_contains($prefix, 'marketing')) {
+            return 'verified_product_capacity';
+        }
+        if (in_array($prefix, ['unverified_technical_claim', 'contradicted_technical_claim'], true)) {
+            return 'verified_product_specifications';
+        }
+
+        return array_key_exists($prefix, config('ai_fact_policies.rules')) ? $prefix : null;
+    }
+
+    /** Resolve existing detector findings; unknown/security findings retain their original disposition. */
+    public function applyFacts(array $audit, string $text, string $module, ?array $snapshot = null): array
+    {
+        $snapshot ??= $this->factSnapshot();
+        $warnings = [];
+        $blocked = [];
+        $decisions = [];
+        foreach (['warnings', 'blocked_claims'] as $kind) {
+            foreach ($audit[$kind] ?? [] as $issue) {
+                $rule = $this->ruleForIssue($issue, $text);
+                if (! $rule) {
+                    if ($kind === 'warnings') {
+                        $warnings[] = $issue;
+                    } else {
+                        $blocked[] = $issue;
+                    }
+
+continue;
+                }
+                $decision = $this->fact($rule, $module, $snapshot);
+                $effect = $decision['mandatory'] ? ($kind === 'warnings' ? 'WARN' : 'BLOCK') : $decision['mode'];
+                $claim = explode(':', $issue, 2)[1] ?? $issue;
+                $evidence = collect($audit['technical_claims'] ?? [])->first(fn ($item) => ($item['original'] ?? null) === $claim);
+                $decisions[] = $decision + ['issue' => $issue, 'claim' => $claim, 'disposition' => $effect,
+                    'evidence_source' => $evidence['source'] ?? 'No matching verified evidence from detector',
+                    'verified_value' => $evidence['verified_value'] ?? null,
+                    'resolution' => $effect === 'AUTO_REWRITE' ? 'Omit unsupported claim and revalidate' : 'Review claim and source evidence'];
+                if ($effect === 'BLOCK') {
+                    $blocked[] = $issue;
+                } elseif ($effect !== 'OFF') {
+                    $warnings[] = $decision['configured'] ? 'fact_policy_'.strtolower($effect).':'.$rule.':'.$issue : $issue;
+                }
+            }
+        }
+        $audit['warnings'] = array_values(array_unique($warnings));
+        $audit['blocked_claims'] = array_values(array_unique($blocked));
+        $audit['policy_decisions'] = $decisions;
+        $audit['policy_version'] = $snapshot['version'];
+        $audit['policy_snapshot'] = $snapshot;
+        if (collect($decisions)->contains('configured', true)) {
+            $audit['status'] = $blocked ? 'blocked' : ($warnings ? 'completed_with_warnings' : 'verified');
+        }
+
+        return $audit;
+    }
 
     /** @return array{code:string,effect:string,overrideable:bool,source:string} */
     public function evaluate(string $code): array
@@ -62,8 +244,11 @@ final class AiGuardPolicy
     public function locked(string $code): bool
     {
         foreach (self::LOCKED_PREFIXES as $prefix) {
-            if ($code === $prefix || str_starts_with($code, $prefix)) return true;
+            if ($code === $prefix || str_starts_with($code, $prefix)) {
+                return true;
+            }
         }
+
         return false;
     }
 

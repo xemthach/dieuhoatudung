@@ -64,7 +64,7 @@ class DataImportService
         }
 
         try {
-            $workbook = $fileType === 'xlsx' && $module === 'product' ? $this->readWorkbook($disk->path($destination), true) : null;
+            $workbook = $fileType === 'xlsx' && $module === 'product' ? $this->readWorkbook($disk->path($destination), true, $intent) : null;
             $formatContext = $workbook['manifest'] ?? null;
             if (! in_array($intent, ['auto', 'business', 'product_transfer', 'system_restore'], true)) {
                 throw new \InvalidArgumentException('Mục đích import không hợp lệ.');
@@ -467,7 +467,7 @@ class DataImportService
     /**
      * Parse XLSX file.
      */
-    private function readWorkbook(string $path, bool $checkUnmarkedRestore = false): array
+    private function readWorkbook(string $path, bool $checkUnmarkedRestore = false, string $intent = 'auto'): array
     {
         $guard = app(SpreadsheetFileGuard::class);
         $guard->assertFile($path, 'xlsx');
@@ -482,6 +482,12 @@ class DataImportService
                 throw new \InvalidArgumentException('Workbook có manifest xung đột hoặc thiếu sheet metadata tương ứng.');
             }
             $manifest = $restore ?? $transfer;
+            if ($intent === 'business' && $manifest) {
+                throw new \InvalidArgumentException('File này là Product Transfer hoặc System Backup, không phải file chỉnh sửa nghiệp vụ. Hãy xuất File chỉnh sửa sản phẩm để sửa và nhập lại.');
+            }
+            if (($intent === 'product_transfer' && ! $transfer) || ($intent === 'system_restore' && ! $restore)) {
+                throw new \InvalidArgumentException('File không đúng hợp đồng đã chọn. Hãy chọn file gốc Product Transfer hoặc System Backup tương ứng.');
+            }
             $sheet = $spreadsheet->getSheetByName(ProductSystemRestoreContract::DATA_SHEET);
             if ($manifest && ! $sheet) {
                 throw new \InvalidArgumentException('Workbook có manifest nhưng thiếu sheet Data.');
@@ -970,11 +976,14 @@ class DataImportService
             && ($metadata['catalog_lineage_policy'] ?? '') !== 'PRESERVE_BY_SHA256_AND_SCOPED_NORMALIZED_IDENTITY') {
             throw new \InvalidArgumentException('Invalid PRODUCT_TRANSFER catalog lineage policy.');
         }
-        if ($fields !== $contract::fields((int) $version)
-            || ($metadata['product_count'] ?? null) !== (string) $rows->count()
-            || ! hash_equals(ProductSystemRestoreContract::columnsChecksum($fields), $metadata['columns_sha256'] ?? '')
-            || ! hash_equals(ProductSystemRestoreContract::contentChecksum($fields, $rows, (int) $version), $metadata['content_sha256'] ?? '')) {
-            throw new \InvalidArgumentException("Invalid or modified {$format} manifest.");
+        if ($fields !== $contract::fields((int) $version) || ! hash_equals(ProductSystemRestoreContract::columnsChecksum($fields), $metadata['columns_sha256'] ?? '')) {
+            throw new \InvalidArgumentException("{$format}: Cột hoặc thứ tự cột không khớp manifest. Hãy xuất lại file gốc; không chỉnh sửa file Transfer/Backup.");
+        }
+        if (($metadata['product_count'] ?? null) !== (string) $rows->count()) {
+            throw new \InvalidArgumentException("{$format}: Số dòng không khớp manifest. Hãy dùng file gốc chưa thêm hoặc xóa dòng.");
+        }
+        if (! hash_equals(ProductSystemRestoreContract::contentChecksum($fields, $rows, (int) $version), $metadata['content_sha256'] ?? '')) {
+            throw new \InvalidArgumentException("{$format}: Checksum nội dung không khớp; file có thể đã được chỉnh sửa. Để sửa sản phẩm, xuất File chỉnh sửa sản phẩm và nhập qua chế độ nghiệp vụ. Không sửa file Transfer/Backup.");
         }
 
         $metadata['contract'] = $isRestore ? 'SYSTEM_PRODUCT_RESTORE' : 'PRODUCT_TRANSFER';

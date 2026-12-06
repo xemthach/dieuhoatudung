@@ -21,11 +21,16 @@
         @if($taxonomy['approved'])
             <x-filament::badge color="success">APPROVED — exact digest</x-filament::badge>
         @elseif(auth()->user()?->isSuperAdmin() || auth()->user()?->can('product_taxonomy.approve'))
+            @if(collect($taxonomy['rows'])->whereIn('classification', ['KEEP', 'PROPOSE_UPDATE'])->isEmpty())
+                <p role="status" class="text-sm text-gray-600">Không có đề xuất taxonomy đủ điều kiện để duyệt. Hãy kiểm tra nguồn và danh sách sản phẩm.</p>
+            @else
             <div class="flex max-w-3xl gap-3">
                 <input wire:model="taxonomyReason" class="flex-1 rounded-lg border-gray-300" placeholder="Required approval reason">
                 <x-filament::button wire:click="approveTaxonomy" wire:confirm="Approve every deterministic KEEP/PROPOSE row bound to this exact digest?">Approve deterministic proposals</x-filament::button>
                 <x-filament::button color="gray" wire:click="exportTaxonomyLedger">Export ledger</x-filament::button>
             </div>
+            @error('taxonomyReason')<p role="alert" class="mt-2 text-sm text-danger-600">{{ $message }}</p>@enderror
+            @endif
         @endif
         <div class="mt-4 max-h-[34rem] overflow-auto">
             <table class="w-full text-sm">

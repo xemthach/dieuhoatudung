@@ -145,6 +145,7 @@ class AIProductHeaderActionTest extends TestCase
         Livewire::test(ListProducts::class)
             ->callTableBulkAction('export_selected_products', $selectedProducts, [
                 'file_type' => 'json',
+                'export_intent' => 'normal',
                 'field_groups' => [],
             ]);
 
@@ -165,6 +166,7 @@ class AIProductHeaderActionTest extends TestCase
             ->set('selectedTableRecords', array_map('strval', $selectedIds))
             ->callAction('export_data', [
                 'file_type' => 'json',
+                'export_intent' => 'normal',
                 'export_scope' => 'selected',
                 'field_groups' => [],
             ]);
@@ -184,6 +186,7 @@ class AIProductHeaderActionTest extends TestCase
         Livewire::test(ListProducts::class)
             ->callAction('export_data', [
                 'file_type' => 'json',
+                'export_intent' => 'normal',
                 'export_scope' => 'selected',
                 'field_groups' => [],
             ]);
@@ -199,6 +202,7 @@ class AIProductHeaderActionTest extends TestCase
         Livewire::test(ListProducts::class)
             ->callAction('export_data', [
                 'file_type' => 'json',
+                'export_intent' => 'normal',
                 'export_scope' => 'current_page',
                 'field_groups' => [],
             ]);
@@ -221,6 +225,7 @@ class AIProductHeaderActionTest extends TestCase
             ->filterTable('seo_score_lt_70')
             ->callAction('export_data', [
                 'file_type' => 'json',
+                'export_intent' => 'normal',
                 'export_scope' => 'filter',
                 'confirm_filter_scope' => true,
                 'field_groups' => [],
@@ -242,6 +247,7 @@ class AIProductHeaderActionTest extends TestCase
             ->filterTable('seo_score_lt_70')
             ->callAction('export_data', [
                 'file_type' => 'json',
+                'export_intent' => 'normal',
                 'export_scope' => 'filter',
                 'field_groups' => [],
             ]);

@@ -83,9 +83,9 @@ class ImportGovernanceTest extends TestCase
         $actor = User::factory()->create();
         $actor->assignRole($role);
         $service = app(ImportGovernanceService::class);
-        $service->change(ImportGovernanceService::DETACH_CATALOG_LINEAGE, 'ON', 'Controlled transfer test', $actor);
-        $this->assertTrue($service->catalogDetachEnabled());
-        $this->assertDatabaseHas('import_governance_audits', ['policy_key' => ImportGovernanceService::DETACH_CATALOG_LINEAGE, 'old_mode' => 'OFF', 'new_mode' => 'ON', 'changed_by' => $actor->id]);
+        $service->change('product_transfer.allow_update', 'ON', 'Controlled transfer test', $actor);
+        $this->assertTrue($service->enabled('product_transfer.allow_update'));
+        $this->assertDatabaseHas('import_governance_audits', ['policy_key' => 'product_transfer.allow_update', 'old_mode' => 'OFF', 'new_mode' => 'ON', 'changed_by' => $actor->id]);
         $this->assertSame('Controlled transfer test', ImportGovernanceAudit::firstOrFail()->reason);
     }
 
@@ -109,17 +109,31 @@ class ImportGovernanceTest extends TestCase
             ->assertOk()
             ->assertSee('product_transfer.detach_catalog_lineage')
             ->assertSee('LOCKED')
-            ->set('modes', ['product_transfer__detach_catalog_lineage' => 'ON'])
-            ->set('reasons', ['product_transfer__detach_catalog_lineage' => 'Browser governance certification'])
-            ->call('savePolicy', ImportGovernanceService::DETACH_CATALOG_LINEAGE)
+            ->assertSee('Chưa áp dụng')
+            ->set('modes', ['product_transfer__allow_update' => 'ON'])
+            ->set('reasons', ['product_transfer__allow_update' => 'Browser governance certification'])
+            ->call('savePolicy', 'product_transfer.allow_update')
             ->assertHasNoErrors()
             ->assertSee('Browser governance certification');
 
         $this->assertDatabaseHas('import_governance_audits', [
-            'policy_key' => ImportGovernanceService::DETACH_CATALOG_LINEAGE,
+            'policy_key' => 'product_transfer.allow_update',
             'new_mode' => 'ON',
             'changed_by' => $actor->id,
         ]);
+    }
+
+    public function test_inactive_policy_cannot_be_changed_or_presented_as_effective(): void
+    {
+        $actor = User::factory()->create(['is_active' => true]);
+        $actor->assignRole(Role::findOrCreate('super_admin', 'web'));
+        $this->actingAs($actor);
+
+        Livewire::test(ImportGovernancePage::class)
+            ->assertSee('Chưa áp dụng')
+            ->call('savePolicy', ImportGovernanceService::DETACH_CATALOG_LINEAGE)
+            ->assertStatus(422);
+        $this->assertDatabaseCount('import_governance_audits', 0);
     }
 
     public function test_required_permission_inventory_is_configured(): void

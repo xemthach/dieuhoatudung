@@ -16,6 +16,9 @@ class ForbiddenClaimEngine
         $matches = [];
 
         foreach ((array) config('ai_claim_rules.claims', []) as $code => $rule) {
+            $policy = app(\App\Services\AI\AiGuardPolicy::class);
+            $ruleKey = $code === 'bao_hanh' ? 'warranty' : $code;
+            if ($policy->fact($ruleKey, $context['policy_module'] ?? 'product', $context['fact_policy_snapshot'] ?? null)['mode'] === 'OFF') continue;
             foreach ((array) ($rule['patterns'] ?? []) as $pattern) {
                 if (! preg_match($pattern, $ascii) && ! preg_match($pattern, $text)) {
                     continue;
@@ -65,6 +68,7 @@ class ForbiddenClaimEngine
         $removed = [];
 
         foreach ((array) config('ai_claim_rules.claims', []) as $code => $rule) {
+            if ($this->hasExplicitPolicy($code, $context)) continue;
             if ($code === 'percent_100') {
                 continue;
             }
@@ -88,6 +92,7 @@ class ForbiddenClaimEngine
             if ($code === '' || $code === 'percent_100' || ($match['status'] ?? null) !== 'forbidden') {
                 continue;
             }
+            if ($this->hasExplicitPolicy($code, $context)) continue;
 
             $rewritten = $this->rewriteMatchingSentences($text, $code, $context);
             if ($rewritten !== $text) {
@@ -122,6 +127,12 @@ class ForbiddenClaimEngine
         }
 
         return false;
+    }
+
+    private function hasExplicitPolicy(string $code, array $context): bool
+    {
+        return app(\App\Services\AI\AiGuardPolicy::class)->fact($code==='bao_hanh'?'warranty':$code,
+            $context['policy_module']??'product',$context['fact_policy_snapshot']??null)['configured'];
     }
 
     private function sourceValueAllowsClaim(mixed $value): bool

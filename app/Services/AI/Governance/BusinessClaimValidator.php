@@ -84,6 +84,8 @@ class BusinessClaimValidator
         $log = [];
 
         foreach (self::BUSINESS_CLAIMS as $code => $definition) {
+            $ruleKey = $code === 'bao_hanh' ? 'warranty' : $code;
+            if (app(\App\Services\AI\AiGuardPolicy::class)->fact($ruleKey, $context['policy_module'] ?? 'product', $context['fact_policy_snapshot'] ?? null)['mode'] === 'OFF') continue;
             $detected = false;
 
             // Check with original text patterns

@@ -8,6 +8,7 @@ use App\Models\AiContentJob;
 use App\Models\AiProvider;
 use App\Models\Dealer;
 use App\Models\User;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
@@ -69,6 +70,7 @@ final class DealerAiWorkflowService
             throw new \RuntimeException('DEALER_AI_FIELDS_EMPTY');
         }
         $context = $this->context($dealer);
+        $context['fact_policy_snapshot'] = app(AiGuardPolicy::class)->factSnapshot();
         if (! hash_equals((string) ($payload['context_hash'] ?? ''), $this->contextHash($dealer))) {
             throw new \RuntimeException('DEALER_AI_DRAFT_STALE');
         }
@@ -92,7 +94,7 @@ final class DealerAiWorkflowService
             'input' => json_encode(['fields' => $fields, 'context' => $context], JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR),
         ], $options) : ['json' => $this->fallback($dealer, $fields), 'provider' => 'local_template', 'model' => null, 'tokens_used' => 0];
         $generated = $this->normalize($result['json'] ?? [], $fields);
-        $this->assertSafe($generated, $context);
+        $factAudit = $this->assertSafe($generated, $context);
         $job->refresh();
         if ($job->status === AIContentJobStatus::Cancelled) {
             return $job;
@@ -102,6 +104,7 @@ final class DealerAiWorkflowService
             'output_meta' => ['dealer_id' => $dealer->id, 'fields' => $fields, 'generated' => $generated, 'context' => $context,
                 'context_hash' => $this->contextHash($dealer), 'prompt_version' => config('ai-dealer.version'),
                 'template' => $payload['prompt_template'], 'research' => ['status' => $payload['research_status'] ?? 'not_requested'],
+                'fact_check' => $factAudit,
                 'source_type' => $provider ? 'ai_editorial_suggestion' : 'internal_template',
                 'provider' => $result['provider'] ?? null, 'model' => $result['model'] ?? null, 'tokens_used' => $result['tokens_used'] ?? 0],
             'provider' => $result['provider'] ?? null, 'model' => $result['model'] ?? null,
@@ -275,24 +278,43 @@ final class DealerAiWorkflowService
         return $out;
     }
 
-    private function assertSafe(array $generated, array $context): void
+    private function assertSafe(array &$generated, array $context): array
     {
+        $audit = app(AIContentGovernance::class)->validatePayload($generated,
+            ['policy_module' => 'dealer', 'fact_policy_snapshot' => $context['fact_policy_snapshot'] ?? app(AiGuardPolicy::class)->factSnapshot(), 'allowed_facts' => [], 'verified_fact_registry' => [], 'missing_facts' => []], array_keys($generated));
+        if ($audit['blocked_claims'] !== []) {
+            throw new \RuntimeException('DEALER_FACT_CHECK_BLOCKED:'.implode('|', $audit['blocked_claims']));
+        }
         $text = Str::ascii(Str::lower(implode(' ', $generated)));
         foreach (['chinh hang', 'doc quyen', 'tot nhat', 'bao hanh chinh hang', 'phan phoi doc quyen'] as $claim) {
+            $rule = match ($claim) {
+                'chinh hang' => 'chinh_hang', 'tot nhat' => 'tot_nhat', 'bao hanh chinh hang' => 'warranty', default => null
+            };
+            if ($rule) {
+                continue;
+            }
             if (Str::contains($text, $claim)) {
                 throw new \RuntimeException('DEALER_UNVERIFIED_CLAIM');
             }
         }
-        if (preg_match('/(?:\d+\s*nam\s*kinh nghiem|chung chi|chung nhan|duoc uy quyen|bao hanh\s*\d|re nhat|gia tot nhat)/u', $text)) {
+        if (preg_match('/(?:\d+\s*nam\s*kinh nghiem|chung chi|chung nhan|duoc uy quyen|re nhat)/u', $text)) {
             throw new \RuntimeException('DEALER_UNVERIFIED_BUSINESS_CLAIM');
         }
-        $source = Str::ascii(Str::lower(json_encode($context, JSON_UNESCAPED_UNICODE)));
-        preg_match_all('/\d[\d.,\s-]*\d|\d/u', $text, $numbers);
+        $source = Str::ascii(Str::lower(json_encode(Arr::except($context, ['fact_policy_snapshot']), JSON_UNESCAPED_UNICODE)));
+        $numericText = $text;
+        foreach (['warranty' => '/bao hanh\s*\d+\s*(?:nam|thang)/u', 'price' => '/\d[\d.,]*\s*(?:vnd|vnd|dong|d)\b/u'] as $rule => $pattern) {
+            if (app(AiGuardPolicy::class)->fact($rule, 'dealer')['mode'] !== 'BLOCK') {
+                $numericText = preg_replace($pattern, '', $numericText) ?? $numericText;
+            }
+        }
+        preg_match_all('/\d[\d.,\s-]*\d|\d/u', $numericText, $numbers);
         foreach ($numbers[0] as $number) {
             if (! str_contains(preg_replace('/\s+/', '', $source), preg_replace('/\s+/', '', $number))) {
                 throw new \RuntimeException('DEALER_UNVERIFIED_NUMERIC_CLAIM');
             }
         }
+
+        return $audit;
     }
 
     private function assertDealerJob(AiContentJob $job): void

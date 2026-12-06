@@ -238,6 +238,7 @@ class AIProductContentSystem
     public function generate(Product $product, array $config, ?AiProductJob $job = null, ?AiProductJobItem $item = null, ?int $userId = null): array
     {
         $config = $this->normalizeConfig($config);
+        $config['fact_policy_snapshot'] = app(\App\Services\AI\AiGuardPolicy::class)->factSnapshot();
         $product->loadMissing(['brand', 'category', 'tags', 'faqs', 'relatedProducts', 'posts']);
         $contentEligibility = $this->governance->contentEligibility($product, [
             'outputs' => $config['outputs'],
@@ -277,6 +278,8 @@ class AIProductContentSystem
             'depth' => $config['depth'],
             'tone' => $config['tone'],
         ]);
+        $guardContext['policy_module'] = 'product';
+        $guardContext['fact_policy_snapshot'] = $config['fact_policy_snapshot'];
         $input = $this->buildInput($product, $guardContext);
         $contextId = 'ai-product-'.$product->id.'-'.($job?->id ?? Str::uuid());
         $result = $config['studio_task']
@@ -1278,7 +1281,7 @@ class AIProductContentSystem
         $payload['warnings'] = $this->normalizeIssueList($payload['warnings'] ?? []);
         $payload['used_facts'] = is_array($payload['used_facts'] ?? null) ? $payload['used_facts'] : [];
         $payload['blocked_claims'] = $this->normalizeIssueList($payload['blocked_claims'] ?? []);
-        $payload = $this->neutralizeUnverifiedMarketingClaims($payload, $product);
+        $payload = $this->neutralizeUnverifiedMarketingClaims($payload, $product, $config['fact_policy_snapshot'] ?? null);
 
         $payload = $this->sanitizer->sanitizePayload($payload);
         if ($validate) {
@@ -1395,10 +1398,11 @@ class AIProductContentSystem
         }
     }
 
-    private function neutralizeUnverifiedMarketingClaims(array $payload, Product $product): array
+    private function neutralizeUnverifiedMarketingClaims(array $payload, Product $product, ?array $snapshot = null): array
     {
         $claimEngine = app(ForbiddenClaimEngine::class);
         $claimContext = $this->governance->buildProductContext($product);
+        $claimContext['fact_policy_snapshot'] = $snapshot ?? app(\App\Services\AI\AiGuardPolicy::class)->factSnapshot();
         $rules = [];
 
         $removed = [];
@@ -1476,6 +1480,7 @@ class AIProductContentSystem
             ];
 
             foreach ($fallbackRules as $code => [$needle, $pattern, $replacement]) {
+                if (app(\App\Services\AI\AiGuardPolicy::class)->fact($code,'product',$claimContext['fact_policy_snapshot'])['configured']) continue;
                 if ($this->claimAllowedByContext($code, $claimContext)) {
                     continue;
                 }

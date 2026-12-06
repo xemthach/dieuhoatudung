@@ -118,6 +118,8 @@ class HVACTechnicalFactValidator
 
             // Formula/calculation claims require verified BTU service
             if ($classification === 'formula_calculation_claim') {
+                $ruleKey = preg_match('/btu\s*\/\s*m[2²]/iu', $sentenceContext) ? 'btu_per_m2' : 'specific_btu_result';
+                if (app(\App\Services\AI\AiGuardPolicy::class)->fact($ruleKey, $context['policy_module'] ?? 'product', $context['fact_policy_snapshot'] ?? null)['mode'] === 'OFF') continue;
                 if ($btuServiceAvailable) {
                     // Verify against BTU calculation results in allowed facts
                     $match = $this->registry->findMatchingFact($registry, $claim);

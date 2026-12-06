@@ -21,6 +21,35 @@ class ProductTransferTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_edited_transfer_is_rejected_with_actionable_checksum_error(): void
+    {
+        $product = Product::factory()->create();
+        $export = app(DataExportService::class)->export('product', 'xlsx', selectedIds: [$product->id], scope: 'selected', intent: 'product_transfer');
+        $path = Storage::disk('local')->path($export->file_path);
+        $book = IOFactory::load($path);
+        $sheet = $book->getActiveSheet();
+        $headers = $sheet->rangeToArray('A1:'.$sheet->getHighestColumn().'1')[0];
+        $sheet->setCellValueExplicit([array_search('name', $headers, true) + 1, 2], 'Tên đã thay đổi', \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING);
+        IOFactory::createWriter($book, 'Xlsx')->save($path);
+        $book->disconnectWorksheets();
+        try {
+            try {
+                app(DataImportService::class)->uploadAndPreview('product', $path, 'edited.xlsx', 'xlsx', intent: 'business');
+                $this->fail('A transfer must not be imported as business edit.');
+            } catch (\InvalidArgumentException $error) {
+                $this->assertStringContainsString('không phải file chỉnh sửa nghiệp vụ', $error->getMessage());
+            }
+            app(DataImportService::class)->uploadAndPreview('product', $path, 'transfer.xlsx', 'xlsx', intent: 'product_transfer');
+            $this->fail('Modified transfer must not be imported.');
+        } catch (\InvalidArgumentException $error) {
+            $this->assertStringContainsString('Checksum nội dung không khớp', $error->getMessage());
+            $this->assertStringContainsString('File chỉnh sửa sản phẩm', $error->getMessage());
+        } finally {
+            Storage::disk('local')->delete($export->file_path);
+        }
+        $this->assertNotSame('Tên đã thay đổi', $product->fresh()->name);
+    }
+
     public function test_selected_product_transfer_preserves_source_values_without_granting_verification(): void
     {
         $brand = Brand::factory()->create(['slug' => 'transfer-brand']);

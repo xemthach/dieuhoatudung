@@ -9,6 +9,11 @@ final class ArticleEvidenceValidator
     public function validate(string $text, array $context): array
     {
         $governance = app(AIContentGovernance::class);
+        $context['policy_module'] = 'studio';
+        $context['fact_policy_snapshot'] ??= app(AiGuardPolicy::class)->factSnapshot();
+        $payload = ['content' => $text];
+        $governance->validatePayload($payload, $context, ['content']);
+        $text = $payload['content'];
         $audit = $governance->validateText($text, $context);
         $removed = [];
         // An ambiguous capacity must never be published. Remove that sentence

@@ -81,7 +81,7 @@ final class ProductDataImportContract implements ImportHandlerInterface
             $errors[] = 'Product is soft deleted; restore it separately before editing.';
         }
         if ($mode === 'create' && $target) {
-            $errors[] = 'Product already exists; use update or upsert.';
+            $errors[] = 'Phát hiện sản phẩm đã tồn tại. Chế độ hiện tại chỉ cho phép tạo mới; chọn cập nhật hoặc tạo mới và cập nhật nếu phù hợp.';
         }
         if ($mode === 'update' && ! $target) {
             $errors[] = 'Product matching key does not exist.';

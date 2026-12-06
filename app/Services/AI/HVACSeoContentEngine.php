@@ -53,6 +53,8 @@ class HVACSeoContentEngine
         }
         $input = $this->inputFor($job);
         $guardContext = $this->governance->buildBlogContext($job, $input);
+        $guardContext['policy_module'] = 'blog';
+        $guardContext['fact_policy_snapshot'] = app(AiGuardPolicy::class)->factSnapshot();
         $prompt = $this->buildPrompt($input, $guardContext);
         $lastException = null;
 
@@ -75,6 +77,12 @@ class HVACSeoContentEngine
 
             try {
                 $output = $this->normalizeOutput($json, $input);
+                // Provider self-report is untrusted metadata, not a server verdict.
+                // Retain it for review; only detectors evaluating actual content
+                // may put claims into the authoritative blocked list.
+                $providerClaims = $output['blocked_claims'];
+                $output['blocked_claims'] = [];
+                foreach ($providerClaims as $claim) $output['warnings'][] = 'provider_declared_issue:'.$claim;
                 $factCheck = $this->governance->validatePayload($output, $guardContext, [
                     'title',
                     'excerpt',
@@ -89,6 +97,7 @@ class HVACSeoContentEngine
                 $output['blocked_claims'] = IssueList::normalize($output['blocked_claims'] ?? [], $factCheck['blocked_claims']);
                 $output['used_facts'] = IssueList::normalize($factCheck['used_facts']);
                 $output['fact_check'] = $factCheck;
+                $output['fact_check']['provider_declared_claims'] = $providerClaims;
                 $output['governance_context'] = $this->governance->publicContext($guardContext);
                 $output['provider'] = $result['provider'] ?? null;
                 $output['model'] = $result['model'] ?? null;
@@ -127,7 +136,7 @@ class HVACSeoContentEngine
         $output['warnings'] = $warnings;
         $output['guard_diagnostics'] = $diagnostics;
         if ($output['blocked_claims'] !== []) {
-            throw new RuntimeException('AI output bi chan fact-check: '.implode(', ', array_unique($output['blocked_claims'])));
+            throw new FactCheckBlockedException($output);
         }
 
         return $output;

@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [Unreleased] — Product Import và Fact Check
+
+- Phân biệt file Business Edit với Transfer/Restore trước khi xử lý; Transfer vẫn bắt buộc checksum hợp lệ. Import tạo mới báo rõ khi Product đã tồn tại.
+- Sửa hiển thị chính sách Global Fact Check theo default Global; bổ sung bảng tìm kiếm/lọc và hiển thị giá trị hiệu lực sau khi lưu.
+- Điều tra Local Product rỗng và kết quả kiểm thử tại `docs/audits/p0-product-incident-2026-12-06.md`. Chưa chứng nhận phát hành; còn các hạng mục kiểm chứng và UI được nêu trong báo cáo.
+
 ## [1.33.25-rc.2] - 2026-12-06 — Governance validation và đồng bộ source
 
 - Kế thừa đầy đủ source/config/migration/assets từ RC1 và bản sửa governance sau tag; không thay đổi tag đã công bố.

@@ -593,6 +593,10 @@ class AIProductDraftApplyService
 
     private function assertFactCheck(array $payload): void
     {
+        $version = data_get($payload,'fact_check.policy_version');
+        if ($version && ! hash_equals($version,app(\App\Services\AI\AiGuardPolicy::class)->factSnapshot()['version'])) {
+            throw new RuntimeException('AI_FACT_POLICY_CHANGED_REVIEW_REQUIRED');
+        }
         $blocked = $payload['blocked_claims'] ?? data_get($payload, 'fact_check.blocked_claims', []);
         if (! empty($blocked)) {
             throw new RuntimeException('FACT_CHECK_BLOCKED');

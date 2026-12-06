@@ -27,21 +27,22 @@ test.describe.serial('Import governance admin', () => {
         await page.goto('/admin/import-export-governance');
 
         await expect(page.getByText('product_transfer.detach_catalog_lineage', { exact: true })).toBeVisible();
+        await expect(page.locator('[data-policy-save="product_transfer.detach_catalog_lineage"]')).toHaveCount(0);
         await expect(page.getByText(/LOCKED/).first()).toBeVisible();
         await expect(page.locator('[data-policy-save="integrity.manifest"]')).toHaveCount(0);
 
-        const mode = page.locator('[data-policy-mode="product_transfer.detach_catalog_lineage"]');
-        const reason = page.locator('[data-policy-reason="product_transfer.detach_catalog_lineage"]');
+        const mode = page.locator('[data-policy-mode="product_transfer.allow_update"]');
+        const reason = page.locator('[data-policy-reason="product_transfer.allow_update"]');
         page.once('dialog', dialog => dialog.accept());
         await mode.selectOption(fixture.changed_mode);
-        await page.locator('[data-policy-save="product_transfer.detach_catalog_lineage"]').click();
-        await expect(page.locator('#reason-error-product_transfer__detach_catalog_lineage')).toContainText('Vui lòng nhập lý do');
+        await page.locator('[data-policy-save="product_transfer.allow_update"]').click();
+        await expect(page.locator('#reason-error-product_transfer__allow_update')).toContainText('Vui lòng nhập lý do');
         expect(fixtureCommand('snapshot').mode).toBe(fixture.original_mode);
         expect(fixtureCommand('snapshot').audit_count).toBe(0);
         await expect(reason).toHaveAttribute('aria-invalid', 'true');
         page.once('dialog', dialog => dialog.accept());
         await reason.fill('Playwright governed policy certification');
-        await page.locator('[data-policy-save="product_transfer.detach_catalog_lineage"]').click();
+        await page.locator('[data-policy-save="product_transfer.allow_update"]').click();
         await expect.poll(() => fixtureCommand('snapshot').mode).toBe(fixture.changed_mode);
 
         await page.reload();
@@ -49,7 +50,7 @@ test.describe.serial('Import governance admin', () => {
         page.once('dialog', dialog => dialog.accept());
         await mode.selectOption(fixture.original_mode);
         await reason.fill('Restore pre-test governance state');
-        await page.locator('[data-policy-save="product_transfer.detach_catalog_lineage"]').click();
+        await page.locator('[data-policy-save="product_transfer.allow_update"]').click();
         await expect.poll(() => fixtureCommand('snapshot').mode).toBe(fixture.original_mode);
         expect(fixtureCommand('snapshot').audit_count).toBe(2);
         expect(runtimeErrors, runtimeErrors.join('\n')).toEqual([]);

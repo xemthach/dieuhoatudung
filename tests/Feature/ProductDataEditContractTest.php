@@ -22,6 +22,58 @@ class ProductDataEditContractTest extends TestCase
 
     private array $files = [];
 
+    public function test_300_product_edits_are_reimportable_without_duplicate_records(): void
+    {
+        $products = Product::factory()->count(300)->create();
+        $export = app(DataExportService::class)->export('product', 'xlsx', selectedIds: $products->modelKeys(), scope: 'selected', intent: 'business_edit');
+        $this->files[] = $export->file_path;
+        $service = app(DataImportService::class);
+        for ($attempt = 0; $attempt < 2; $attempt++) {
+            $job = $service->uploadAndPreview('product', Storage::disk('local')->path($export->file_path), 'products.xlsx', 'xlsx', 'upsert', 'sku', intent: 'business');
+            $this->files[] = $job->file_path;
+            $this->assertSame(300, $job->total_rows);
+            $this->assertSame(0, $job->failed_rows, json_encode($job->error_report_json));
+            $this->assertSame('completed', $service->confirmImport($job)->status);
+            $this->assertSame(300, Product::count());
+        }
+    }
+
+    public function test_editable_xlsx_can_change_name_and_price_without_changing_technical_data(): void
+    {
+        $product = Product::factory()->create(['technical_capacity_btu' => 16400, 'regular_price' => 100]);
+        $export = app(DataExportService::class)->export('product', 'xlsx', selectedIds: [$product->id], scope: 'selected', intent: 'business_edit');
+        $this->files[] = $export->file_path;
+        $path = Storage::disk('local')->path($export->file_path);
+        $book = IOFactory::load($path);
+        $sheet = $book->getActiveSheet();
+        $headers = $sheet->rangeToArray('A1:'.$sheet->getHighestColumn().'1')[0];
+        $sheet->setCellValueExplicit([array_search('name', $headers, true) + 1, 2], 'Tên đã chỉnh sửa', DataType::TYPE_STRING);
+        $sheet->setCellValueExplicit([array_search('regular_price', $headers, true) + 1, 2], '250', DataType::TYPE_STRING);
+        IOFactory::createWriter($book, 'Xlsx')->save($path);
+        $book->disconnectWorksheets();
+        $job = app(DataImportService::class)->uploadAndPreview('product', $path, 'edit.xlsx', 'xlsx', 'update', 'sku', intent: 'business');
+        $this->files[] = $job->file_path;
+        $this->assertSame('previewing', $job->status, json_encode($job->error_report_json));
+        $this->assertSame(0, $job->failed_rows, json_encode($job->error_report_json));
+        $this->assertSame('completed', app(DataImportService::class)->confirmImport($job)->status);
+        $this->assertSame('Tên đã chỉnh sửa', $product->fresh()->name);
+        $this->assertEquals(250, $product->fresh()->regular_price);
+        $this->assertSame(16400, $product->fresh()->technical_capacity_btu);
+    }
+
+    public function test_create_only_reports_existing_product_without_mutating_it(): void
+    {
+        $product = Product::factory()->create();
+        $export = app(DataExportService::class)->export('product', 'xlsx', selectedIds: [$product->id], scope: 'selected', intent: 'business_edit');
+        $this->files[] = $export->file_path;
+        $job = app(DataImportService::class)->uploadAndPreview('product', Storage::disk('local')->path($export->file_path), 'edit.xlsx', 'xlsx', 'create', 'sku', intent: 'business');
+        $this->files[] = $job->file_path;
+        $this->assertSame(1, $job->failed_rows);
+        $this->assertStringContainsString('chỉ cho phép tạo mới', json_encode($job->error_report_json, JSON_UNESCAPED_UNICODE));
+        $this->assertSame(1, Product::count());
+        $this->assertSame($product->name, $product->fresh()->name);
+    }
+
     protected function tearDown(): void
     {
         foreach ($this->files as $file) {

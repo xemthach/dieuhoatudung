@@ -176,6 +176,10 @@ class GenerateBlogDraftJob implements ShouldQueue
                 'model' => $output['model'] ?? null,
             ], $job);
         } catch (\Throwable $e) {
+            if ($e instanceof \App\Services\AI\FactCheckBlockedException) {
+                $job->update(['output_draft' => app(\App\Services\Content\RichHtmlSanitizer::class)->sanitize((string) ($e->draft['content'] ?? '')),
+                    'output_meta' => ['quarantined' => true, 'ai_governance' => ['fact_check' => $e->draft['fact_check'] ?? [], 'blocked_claims' => $e->draft['blocked_claims'] ?? []]]]);
+            }
             if ($this->isRateLimit($e) && $this->attempts() < $this->tries) {
                 $job->update([
                     'status' => AIContentJobStatus::Queued,
