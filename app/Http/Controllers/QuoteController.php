@@ -132,7 +132,7 @@ class QuoteController extends Controller
             // Prefer POST (hidden fields from modal) → fallback to DB model
             'product_brand'              => $validated['product_brand'] ?? $productModel?->brand?->name,
             'product_category'           => $validated['product_category'] ?? $productModel?->category?->name,
-            'product_capacity_btu'       => $validated['product_capacity_btu'] ?? ($productModel ? app(\App\Services\Product\ProductTechnicalFactResolver::class)->getDisplay($productModel, 'marketing_capacity_btu')['value'] : null),
+            'product_capacity_btu'       => $validated['product_capacity_btu'] ?? ($snapshot['btu'] ?? null),
             'selected_product_snapshot'  => $snapshot,
             'source_page'                => $validated['source_page'] ?? url()->current(),
             'utm_source'                 => $validated['utm_source'] ?? null,

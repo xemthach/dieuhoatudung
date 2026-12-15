@@ -36,7 +36,7 @@ class StoreQuickQuoteRequest extends FormRequest
             'product_url' => ['nullable', 'url', 'max:500'],
             'product_brand' => ['nullable', 'string', 'max:100'],
             'product_category' => ['nullable', 'string', 'max:100'],
-            'product_capacity_btu' => ['nullable', 'integer'],
+            'product_capacity_btu' => ['nullable', 'integer', 'between:0,4294967295'],
             'source_page' => ['nullable', 'url', 'max:255'],
             'utm_source' => ['nullable', 'string', 'max:100'],
             'utm_medium' => ['nullable', 'string', 'max:100'],
