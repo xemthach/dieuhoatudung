@@ -2,7 +2,7 @@
 
 ## Release candidate v1.33.25-rc.4
 
-Xem [ki?m tra staging v? quy tr?nh RC4](docs/deploy-v1.33.25-rc.4.md).
+Xem [runbook RC4](docs/deploy-v1.33.25-rc.4.md).
 
 ## Release candidate v1.33.25-rc.3
 

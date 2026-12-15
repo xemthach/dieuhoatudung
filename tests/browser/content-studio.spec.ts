@@ -90,7 +90,7 @@ test('Product Studio creates an image draft and applies selected content without
     expect(fixture('snapshot').draft.normalized_output_json.content_html).toContain('<img');
     await page.reload();
     await page.getByRole('button', { name: 'Duyệt và áp dụng', exact: true }).click();
-    const apply = page.getByRole('alertdialog').last();
+    const apply = page.getByRole('alertdialog', { name: 'Duyệt và áp dụng nội dung AI', exact: true });
     await apply.getByRole('switch', { name: 'Tôi đã đọc và chấp nhận các cảnh báo nội dung', exact: true }).click();
     await apply.getByRole('textbox', { name: /Mã xác nhận áp dụng/ }).fill(fixture('snapshot').confirmation);
     await apply.getByRole('button', { name: 'Xác nhận', exact: true }).click();
