@@ -121,7 +121,7 @@ class PostForm
                             ]),
                         ])->collapsed(),
 
-                        Section::make('SEO')->schema([
+                        Group::make()->schema([
                             HasSEOFields::getSEOFields(),
                             Section::make('Open Graph Settings')->schema([
                                 TextInput::make('og_title')
@@ -138,7 +138,7 @@ class PostForm
                                     ->default(true)
                                     ->required(),
                             ])->collapsed(),
-                        ])->columns(2)->collapsible(),
+                        ]),
                     ])->columnSpan(['default' => 1, 'md' => 2]),
 
                     Group::make()->schema([

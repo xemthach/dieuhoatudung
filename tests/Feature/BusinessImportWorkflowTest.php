@@ -99,7 +99,9 @@ class BusinessImportWorkflowTest extends TestCase
             [['sku'=>$product->sku, 'is_active'=>'invalid-boolean']],
         ] as $rows) {
             $job = $this->preview($rows);
-            $this->assertSame('failed', $job->status);
+            $this->assertSame('previewing', $job->status);
+            $this->assertGreaterThan(0, $job->failed_rows);
+            $this->assertSame('blocked', app(DataImportService::class)->confirmImport($job)->status);
             $this->assertSame(0, DB::table('data_import_receipts')->where('data_import_job_id', $job->id)->count());
         }
     }
@@ -108,7 +110,9 @@ class BusinessImportWorkflowTest extends TestCase
     {
         $product = Product::factory()->create(['product_category_id'=>$this->category()->id]);
         $job = $this->preview([['sku'=>'different-sku', 'slug'=>$product->slug, 'name'=>'Must not overwrite']], 'upsert');
-        $this->assertSame('failed', $job->status);
+        $this->assertSame('previewing', $job->status);
+        $this->assertGreaterThan(0, $job->failed_rows);
+        $this->assertSame('blocked', app(DataImportService::class)->confirmImport($job)->status);
         $this->assertNotSame('Must not overwrite', $product->fresh()->name);
     }
 

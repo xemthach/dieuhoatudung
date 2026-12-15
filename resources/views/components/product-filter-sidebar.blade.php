@@ -23,7 +23,7 @@
     @if(isset($brands) && $brands->isNotEmpty())
         <fieldset class="mb-6 border-t border-surface-100 pt-4">
             <legend class="mb-3 text-sm font-semibold">Thương hiệu</legend>
-            <div class="space-y-2">@foreach($brands as $brand)<label class="flex cursor-pointer items-center gap-3"><input type="checkbox" name="brand[]" value="{{ $brand->slug }}" class="h-4 w-4 rounded" {{ in_array($brand->slug, $selectedBrands, true) ? 'checked' : '' }}><span class="flex-1 text-sm">{{ $brand->name }}</span><span class="text-xs text-surface-400">({{ $brand->products_count }})</span></label>@endforeach</div>
+            <div class="space-y-2">@foreach($brands as $brand)<label class="flex cursor-pointer items-center gap-3"><input type="checkbox" name="brand[]" value="{{ $brand->slug }}" class="h-4 w-4 rounded" {{ in_array($brand->slug, $selectedBrands, true) ? 'checked' : '' }}><span class="flex-1 text-sm">{{ $brand->name }}</span><span class="text-xs text-surface-500">({{ $brand->products_count }})</span></label>@endforeach</div>
         </fieldset>
     @endif
     <fieldset class="mb-6 border-t border-surface-100 pt-4">
@@ -44,8 +44,8 @@
     <fieldset class="mb-6 border-t border-surface-100 pt-4">
         <legend class="mb-3 text-sm font-semibold">Khoảng giá hiệu lực</legend>
         <div class="grid grid-cols-2 gap-2">
-            <label class="text-xs">Từ<input type="number" min="0" step="1000" name="price_min" value="{{ $filters['price_min'] ?? '' }}" class="mt-1 w-full rounded-lg border-surface-300 text-sm" placeholder="0"></label>
-            <label class="text-xs">Đến<input type="number" min="0" step="1000" name="price_max" value="{{ $filters['price_max'] ?? '' }}" class="mt-1 w-full rounded-lg border-surface-300 text-sm" placeholder="Không giới hạn"></label>
+            <label class="text-xs">Từ<input type="number" min="0" step="1000" name="price_min" value="{{ $filters['price_min'] ?? '' }}" class="mt-1 w-full rounded-lg border-surface-300 text-sm placeholder:text-surface-500" placeholder="0"></label>
+            <label class="text-xs">Đến<input type="number" min="0" step="1000" name="price_max" value="{{ $filters['price_max'] ?? '' }}" class="mt-1 w-full rounded-lg border-surface-300 text-sm placeholder:text-surface-500" placeholder="Không giới hạn"></label>
         </div>
     </fieldset>
     <label class="mb-6 flex cursor-pointer items-center gap-3 border-t border-surface-100 pt-4"><input type="checkbox" name="is_sale" value="1" class="h-4 w-4 rounded" {{ ($filters['is_sale'] ?? false) ? 'checked' : '' }}><span class="text-sm font-medium">Đang khuyến mãi</span></label>

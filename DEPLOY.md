@@ -1,5 +1,9 @@
 # Triển khai Điều Hòa Tủ Đứng
 
+## Release candidate v1.33.25-rc.3
+
+Dùng [runbook v1.33.25-rc.3](docs/deploy-v1.33.25-rc.3.md) để nâng cấp theo tag, đối chiếu bản sao và kiểm tra Product Business Edit cùng Fact Check. Xác nhận SHA đang chạy trực tiếp trên máy chủ trước khi chuẩn bị proof.
+
 ## Release candidate v1.33.25-rc.2
 
 Runbook hiện hành: [docs/deploy-v1.33.25-rc.2.md](docs/deploy-v1.33.25-rc.2.md). Bản này bao gồm source RC1, sửa Import Governance và bảo vệ owner/umask khi deploy. Tag RC1 giữ nguyên; source cần review ở nhánh `release/v1.33.25-rc.2`. Báo cáo kiểm thử/đồng bộ: [docs/releases/v1.33.25-rc.2.md](docs/releases/v1.33.25-rc.2.md). Nhiệm vụ này không triển khai hoặc sửa dữ liệu Live. Phiên bản Live phải đọc trực tiếp bởi operator trước khi lập proof, không suy luận từ main.

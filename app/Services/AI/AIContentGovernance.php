@@ -387,7 +387,7 @@ class AIContentGovernance
                 'decisions' => $audit['policy_decisions'] ?? [], 'rewrites' => $rewrites,
             ]);
         }
-        if ($rewrites !== []) {
+        if ($rewrites !== [] || $audit['blocked_claims'] !== []) {
             $audit['status'] = $audit['blocked_claims'] ? 'blocked' : ($audit['warnings'] ? 'completed_with_warnings' : 'verified');
         }
 

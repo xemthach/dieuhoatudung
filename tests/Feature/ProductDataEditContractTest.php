@@ -106,7 +106,7 @@ class ProductDataEditContractTest extends TestCase
         $this->assertSame(0, $job->failed_rows, json_encode($job->error_report_json));
         $result = app(DataImportService::class)->confirmImport($job);
         $this->assertSame('completed', $result->status, json_encode($result->error_report_json));
-        $this->assertNull($product->fresh()->sale_price);
+        $this->assertSame('500.00', $product->fresh()->sale_price);
         $this->assertSame("First line\nSecond line", $product->fresh()->short_description);
         $this->assertSame('approved', $product->fresh()->ai_status);
         $this->assertSame(16400, $product->fresh()->technical_capacity_btu);

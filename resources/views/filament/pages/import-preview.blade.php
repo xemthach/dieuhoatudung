@@ -35,6 +35,7 @@
         .ip-dt th { position: sticky; top: 0; z-index: 10; white-space: nowrap; padding: 0.625rem 0.75rem; font-weight: 600; font-size: 0.6875rem; text-transform: uppercase; letter-spacing: 0.05em; background: #f9fafb; color: #6b7280; border-bottom: 2px solid #e5e7eb; }
         .dark .ip-dt th { background: rgba(255,255,255,.03); color: #9ca3af; border-color: rgba(255,255,255,.1); }
         .ip-dt td { padding: 0.5rem 0.75rem; white-space: nowrap; max-width: 220px; overflow: hidden; text-overflow: ellipsis; color: #374151; }
+        .ip-dt td.diff-value { white-space: pre-wrap; overflow-wrap: anywhere; max-width: 24rem; }
         .dark .ip-dt td { color: #d1d5db; }
         .ip-dt tbody tr { transition: background-color 0.1s; border-bottom: 1px solid rgba(0,0,0,.03); }
         .ip-dt tbody tr:nth-child(even) { background: rgba(0,0,0,.015); }
@@ -236,7 +237,30 @@
         </div>
 
         {{-- ═══ 4. Preview Data Table ══════════════════════════════ --}}
-        @if($job->preview_data_json && count($job->preview_data_json) > 0)
+        @if(data_get($job->format_context_json, 'contract') === 'PRODUCT_DATA_EDIT' && $job->preview_data_json)
+        @php
+            $businessRows = collect($job->preview_data_json);
+            $unchanged = $businessRows->where('action', 'unchanged')->count();
+            $missing = $businessRows->filter(fn ($row) => ($row['action'] ?? '') === 'skip' && !empty($row['errors']))->count();
+        @endphp
+        <div class="ip-card">
+            <div class="ip-card-header"><h2 class="text-sm font-semibold">Thay đổi sản phẩm trước khi xác nhận</h2></div>
+            <div class="ip-card-body">
+                <p class="mb-3 text-sm">Nhận diện: {{ $businessRows->whereIn('action', ['update', 'unchanged'])->count() }} · Tạo mới: {{ $job->created_rows }} · Cập nhật: {{ $job->updated_rows }} · Không đổi: {{ $unchanged }} · Bị chặn: {{ $job->failed_rows }} · Không tìm thấy: {{ $missing }}</p>
+                <p class="mb-3 text-sm">Ô trống và cột thiếu giữ nguyên giá trị. Xác nhận chỉ áp dụng sau khi kiểm tra lại dữ liệu.</p>
+                <div class="ip-tw"><table class="ip-dt"><thead><tr><th>SKU</th><th>Sản phẩm</th><th>Trường</th><th>Giá trị cũ</th><th>Giá trị mới</th><th>Thao tác</th><th>Trạng thái</th></tr></thead><tbody>
+                    @foreach($businessRows as $row)
+                        @forelse(($row['diff'] ?? []) as $field => $change)
+                            <tr><td>{{ $row['data']['sku'] ?? '—' }}</td><td>{{ $row['data']['name'] ?? '—' }}</td><td>{{ $field }}</td><td class="diff-value">{{ is_scalar($change['old']) ? $change['old'] : json_encode($change['old'], JSON_UNESCAPED_UNICODE) }}</td><td class="diff-value">{{ is_scalar($change['new']) ? $change['new'] : json_encode($change['new'], JSON_UNESCAPED_UNICODE) }}</td><td>UPDATE</td><td>{{ empty($row['errors']) ? 'Hợp lệ' : 'Bị chặn' }}</td></tr>
+                        @empty
+                            <tr><td>{{ $row['data']['sku'] ?? '—' }}</td><td>{{ $row['data']['name'] ?? '—' }}</td><td>—</td><td>—</td><td>—</td><td>{{ strtoupper($row['action'] ?? '') }}</td><td>{{ empty($row['errors']) ? 'Hợp lệ' : implode('; ', $row['errors']) }}</td></tr>
+                        @endforelse
+                    @endforeach
+                </tbody></table></div>
+            </div>
+        </div>
+        @endif
+        @if(data_get($job->format_context_json, 'contract') !== 'PRODUCT_DATA_EDIT' && $job->preview_data_json && count($job->preview_data_json) > 0)
         <div class="ip-card">
             <div class="ip-card-header">
                 <h3 class="text-sm font-semibold text-gray-950 dark:text-white flex items-center gap-2">

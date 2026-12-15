@@ -7,7 +7,7 @@
     <div class="space-y-4">
         @foreach($this->policies() as $policy)
             <x-filament::section>
-                <div class="grid gap-3 md:grid-cols-2 xl:grid-cols-7">
+                <div class="governance-policy-grid grid gap-3 md:grid-cols-2 xl:grid-cols-4">
                     <div class="md:col-span-2"><div class="font-semibold">{{ $policy['key'] }}</div><div class="text-sm text-gray-500">{{ $policy['description'] }}</div></div>
                     <div><div class="text-xs text-gray-500">Phạm vi</div>{{ $policy['module'] }}</div>
                     <div><div class="text-xs text-gray-500">Risk / Default</div>{{ $policy['risk'] }} / {{ $policy['default'] }}</div>
@@ -16,10 +16,10 @@
                         <div class="mb-2 text-xs text-gray-500">Cấu hình: {{ $policy['current'] }} · Nguồn: {{ $policy['source'] }}</div>
                         @if($policy['system_locked'] ?? false)
                             <x-filament::badge color="danger">LOCKED — SYSTEM INTEGRITY</x-filament::badge>
-                            <p class="mt-2 text-xs text-gray-600">Hiệu lực: {{ $policy['current'] }} · Bắt buộc để bảo vệ dữ liệu.</p>
+                            <p class="mt-2 text-xs text-gray-600" style="text-wrap: balance">Hiệu lực: {{ $policy['current'] }} · Bắt buộc để bảo vệ dữ&nbsp;liệu.</p>
                         @elseif(! $policy['active'])
                             <x-filament::badge color="warning">Chưa áp dụng</x-filament::badge>
-                            <p class="mt-2 text-xs text-gray-600">Luồng hiện tại không đọc policy này. Giá trị đã lưu chỉ là cấu hình lịch sử và không mở thao tác Import/Export.</p>
+                            <p class="mt-2 text-xs text-gray-600" style="text-wrap: balance">Luồng hiện tại không đọc policy này. Giá trị đã lưu chỉ là cấu hình lịch sử và không mở thao tác Import/Export.</p>
                         @else
                             <div class="mb-2 text-xs text-gray-500">Hiệu lực: {{ $policy['current'] }} trong phạm vi {{ $policy['module'] }}</div>
                             @php($stateKey = $this->stateKey($policy['key']))
@@ -28,7 +28,7 @@
                             </select>
                             @error('modes.'.$stateKey)<p role="alert" class="mt-1 text-sm text-red-600">{{ $message }}</p>@enderror
                             <label for="reason-{{ $stateKey }}" class="mt-2 block text-sm">Lý do thay đổi <span aria-hidden="true">*</span></label>
-                            <input id="reason-{{ $stateKey }}" wire:model="reasons.{{ $stateKey }}" aria-required="true" aria-invalid="{{ $errors->has('reasons.'.$stateKey) ? 'true' : 'false' }}" aria-describedby="reason-error-{{ $stateKey }}" class="mt-1 w-full rounded-lg border-gray-300 dark:bg-gray-900" placeholder="Nhập lý do để ghi nhật ký" data-policy-reason="{{ $policy['key'] }}">
+                            <input id="reason-{{ $stateKey }}" wire:model="reasons.{{ $stateKey }}" aria-required="true" aria-invalid="{{ $errors->has('reasons.'.$stateKey) ? 'true' : 'false' }}" aria-describedby="reason-error-{{ $stateKey }}" class="governance-reason mt-1 w-full rounded-lg border-gray-300 dark:bg-gray-900" placeholder="Nhập lý do để ghi nhật ký" data-policy-reason="{{ $policy['key'] }}">
                             <p id="reason-error-{{ $stateKey }}" role="alert" class="mt-1 text-sm text-red-600">@error('reasons.'.$stateKey){{ $message }}@enderror</p>
                         @endif
                     </div>

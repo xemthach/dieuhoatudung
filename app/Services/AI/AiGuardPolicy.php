@@ -49,7 +49,9 @@ final class AiGuardPolicy
 
     public function factSnapshot(): array
     {
-        $raw = $this->settings->get('ai_fact_check.policies');
+        // Workers may use process-local cache stores; read committed settings for
+        // every new snapshot while an in-flight job retains its own snapshot.
+        $raw = $this->settings->get('ai_fact_check.policies', fresh: true);
         $document = is_array($raw) ? $raw : [];
 
         return ['document' => $document, 'invalid' => $raw !== null && ! is_array($raw),
@@ -98,38 +100,58 @@ final class AiGuardPolicy
 
     public function saveFact(string $scope, string $rule, string $mode, string $fallback, string $reason, string $expectedVersion, User $actor): void
     {
+        $this->saveFacts($scope, [$rule => compact('mode', 'fallback')], $reason, $expectedVersion, $actor);
+    }
+
+    public function saveFacts(string $scope, array $changes, string $reason, string $expectedVersion, User $actor): void
+    {
         abort_unless($actor->is_active && $actor->isSuperAdmin(), 403);
-        Validator::make(compact('scope', 'rule', 'mode', 'fallback', 'reason'), [
+        Validator::make(compact('scope', 'changes', 'reason'), [
             'scope' => ['required', Rule::in(['global', ...array_keys(config('ai_fact_policies.modules'))])],
-            'rule' => ['required', Rule::in(array_keys(config('ai_fact_policies.rules')))],
-            'mode' => ['required', Rule::in([...self::FACT_MODES, 'INHERIT'])],
-            'fallback' => ['required', 'in:WARN,REVIEW_REQUIRED,BLOCK'], 'reason' => ['required', 'string', 'max:2000'],
+            'changes' => ['required', 'array', 'min:1'],
+            'changes.*.mode' => ['required', Rule::in([...self::FACT_MODES, 'INHERIT'])],
+            'changes.*.fallback' => ['required', 'in:WARN,REVIEW_REQUIRED,BLOCK'], 'reason' => ['required', 'string', 'max:2000'],
         ])->validate();
-        if (trim($reason) === '' || config('ai_fact_policies.rules.'.$rule.'.mandatory', false)) {
-            throw new \InvalidArgumentException('Reason required; mandatory rules cannot be changed.');
+        foreach ($changes as $rule => $change) {
+            if (! array_key_exists($rule, config('ai_fact_policies.rules')) || config('ai_fact_policies.rules.'.$rule.'.mandatory', false)) {
+                throw new \InvalidArgumentException('Unknown or mandatory rule cannot be changed.');
+            }
         }
+        if (trim($reason) === '') throw new \InvalidArgumentException('Reason required.');
         $lock = Cache::lock('ai-fact-policy-change', 15);
         if (! $lock->get()) {
             throw new \RuntimeException('Policy change in progress. Reload and retry.');
         }
         try {
-            DB::transaction(function () use ($scope, $rule, $mode, $fallback, $reason, $expectedVersion, $actor) {
+            DB::transaction(function () use ($scope, $changes, $reason, $expectedVersion, $actor) {
+                // The unique settings row serializes writers even when PHP
+                // processes use different local cache stores.
+                DB::table('site_settings')->upsert([
+                    'group' => 'ai_fact_check', 'key' => 'policies', 'type' => 'json', 'value' => '[]',
+                    'created_at' => now(), 'updated_at' => now(),
+                ], ['group', 'key'], ['key']);
                 $snapshot = $this->factSnapshot();
                 if (! hash_equals($snapshot['version'], $expectedVersion)) {
                     throw new \RuntimeException('Policy changed by another operator. Reload before saving.');
                 }
                 $document = $snapshot['document'];
-                $path = $scope === 'global' ? 'global.'.$rule : 'modules.'.$scope.'.'.$rule;
-                $old = data_get($document, $path);
-                if ($mode === 'INHERIT') {
-                    Arr::forget($document, $path);
-                } else {
-                    Arr::set($document, $path, compact('mode', 'fallback'));
+                $events = [];
+                foreach ($changes as $rule => $change) {
+                    $path = $scope === 'global' ? 'global.'.$rule : 'modules.'.$scope.'.'.$rule;
+                    $old = data_get($document, $path);
+                    $new = $change['mode'] === 'INHERIT' ? null : ['mode' => $change['mode'], 'fallback' => $change['fallback']];
+                    if ($old === $new) continue;
+                    if ($new === null) Arr::forget($document, $path);
+                    else Arr::set($document, $path, $new);
+                    $events[$rule] = compact('old', 'new');
                 }
+                if ($events === []) return;
                 $this->settings->set('ai_fact_check.policies', $document);
-                app(AITechnicalLogger::class)->event('ai_fact_policy', 'policy_changed', 'Fact-check policy updated.', [
-                    'actor_id' => $actor->id, 'scope' => $scope, 'rule' => $rule, 'old' => $old, 'new' => data_get($document, $path),
-                    'reason' => trim($reason), 'before_version' => $snapshot['version'], 'after_version' => $this->factSnapshot()['version'],
+                $after = $this->factSnapshot();
+                if ($after['document'] != $document) throw new \RuntimeException('Không xác minh được giá trị policy vừa lưu.');
+                foreach ($events as $rule => $event) app(AITechnicalLogger::class)->event('ai_fact_policy', 'policy_changed', 'Fact-check policy updated.', [
+                    'actor_id' => $actor->id, 'scope' => $scope, 'rule' => $rule, 'old' => $event['old'], 'new' => $event['new'],
+                    'reason' => trim($reason), 'before_version' => $snapshot['version'], 'after_version' => $after['version'],
                 ]);
             });
         } finally {

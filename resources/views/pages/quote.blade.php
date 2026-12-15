@@ -146,8 +146,8 @@
             </div>
 
             <div class="overflow-hidden rounded-2xl border border-surface-200 bg-white shadow-lg">
-                <div class="bg-gradient-to-r from-primary-600 to-primary-800 px-6 py-4 text-white">
-                    <p class="text-sm text-primary-100">3 bước ngắn — chỉ tên và số điện thoại là bắt buộc</p>
+                <div class="bg-gradient-to-r from-primary-700 to-primary-800 px-6 py-4 text-white">
+                    <p class="text-sm text-white">3 bước ngắn — chỉ tên và số điện thoại là bắt buộc</p>
                 </div>
                 <div class="p-6">
                     <x-quote-form
@@ -175,7 +175,7 @@
                 </a>
                 @endif
                 @if(setting('general.working_hours'))
-                <p class="mt-2 text-sm text-primary-600">{{ setting('general.working_hours') }}</p>
+                <p class="mt-2 text-sm text-primary-700">{{ setting('general.working_hours') }}</p>
                 @endif
             </div>
 

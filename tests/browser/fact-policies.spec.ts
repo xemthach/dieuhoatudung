@@ -17,14 +17,15 @@ test('Owner saves global and module fact policies and verifies effective fixture
     await page.getByLabel('Tìm rule').clear();
     await page.getByLabel('Mode btu_per_m2',{exact:true}).selectOption('BLOCK');
     await page.getByLabel('Lý do thay đổi').fill('Block unsupported calculation fixture');
-    await page.getByRole('button',{name:'Lưu Công thức BTU/m²',exact:true}).click();
+    await page.getByRole('button',{name:/Lưu thay đổi \(1\)/}).click();
+    await expect(page.getByText('Đã lưu 1 chính sách')).toBeVisible();
     await page.reload();
     await expect(page.getByLabel('Mode btu_per_m2',{exact:true})).toHaveValue('BLOCK');
     await page.getByLabel('Phạm vi').selectOption('blog');
     await expect(page.getByLabel('Mode btu_per_m2',{exact:true})).toHaveValue('INHERIT');
     await page.getByLabel('Mode btu_per_m2',{exact:true}).selectOption('WARN');
     await page.getByLabel('Lý do thay đổi').fill('Educational Blog review warning');
-    await page.getByRole('button',{name:'Lưu Công thức BTU/m²',exact:true}).click();
+    await page.getByRole('button',{name:/Lưu thay đổi \(1\)/}).click();
     await expect(page.getByRole('row').filter({hasText:'btu_per_m2'})).toContainText('WARN · MODULE');
     await page.getByRole('button',{name:'Test fixture BTU/m²',exact:true}).click();
     await expect(page.getByRole('status').filter({hasText:'fact_policy_warn'})).toBeVisible();

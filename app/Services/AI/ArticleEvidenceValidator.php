@@ -12,9 +12,8 @@ final class ArticleEvidenceValidator
         $context['policy_module'] = 'studio';
         $context['fact_policy_snapshot'] ??= app(AiGuardPolicy::class)->factSnapshot();
         $payload = ['content' => $text];
-        $governance->validatePayload($payload, $context, ['content']);
+        $audit = $governance->validatePayload($payload, $context, ['content']);
         $text = $payload['content'];
-        $audit = $governance->validateText($text, $context);
         $removed = [];
         // An ambiguous capacity must never be published. Remove that sentence
         // and verify the remainder; contradictions are still hard failures.
@@ -31,7 +30,11 @@ final class ArticleEvidenceValidator
             $text = $patch['patched_field_content'];
             $removed[] = 'unsafe_claim_omitted:'.$issue;
         }
-        $audit = $governance->validateText($text, $context);
+        if ($text !== $payload['content']) {
+            $payload['content'] = $text;
+            $audit = $governance->validatePayload($payload, $context, ['content']);
+            $text = $payload['content'];
+        }
         if ($audit['blocked_claims'] !== []) {
             throw new RuntimeException('CONTENT_FACT_CHECK_BLOCKED:'.implode('|', $audit['blocked_claims']));
         }
@@ -48,7 +51,11 @@ final class ArticleEvidenceValidator
             $text = $patch['patched_field_content'];
             $removed[] = 'unverified_claim_removed:'.$claim;
         }
-        $audit = $governance->validateText($text, $context);
+        if ($text !== $payload['content']) {
+            $payload['content'] = $text;
+            $audit = $governance->validatePayload($payload, $context, ['content']);
+            $text = $payload['content'];
+        }
         if ($audit['blocked_claims'] !== [] || collect($audit['warnings'])->contains(fn ($issue) => str_starts_with($issue, 'unverified_'))) {
             throw new RuntimeException('CONTENT_REQUIRED_CLAIM_EVIDENCE_MISSING');
         }

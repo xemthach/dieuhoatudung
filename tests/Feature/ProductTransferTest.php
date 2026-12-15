@@ -39,6 +39,12 @@ class ProductTransferTest extends TestCase
             } catch (\InvalidArgumentException $error) {
                 $this->assertStringContainsString('không phải file chỉnh sửa nghiệp vụ', $error->getMessage());
             }
+            try {
+                app(DataImportService::class)->uploadAndPreview('product', $path, 'edited.xlsx', 'xlsx', intent: 'detect');
+                $this->fail('Auto detection must not downgrade a tampered transfer.');
+            } catch (\InvalidArgumentException $error) {
+                $this->assertStringContainsString('Checksum nội dung không khớp', $error->getMessage());
+            }
             app(DataImportService::class)->uploadAndPreview('product', $path, 'transfer.xlsx', 'xlsx', intent: 'product_transfer');
             $this->fail('Modified transfer must not be imported.');
         } catch (\InvalidArgumentException $error) {

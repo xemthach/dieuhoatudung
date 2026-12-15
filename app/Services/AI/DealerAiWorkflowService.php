@@ -280,8 +280,10 @@ final class DealerAiWorkflowService
 
     private function assertSafe(array &$generated, array $context): array
     {
+        $policy = app(AiGuardPolicy::class);
+        $snapshot = $context['fact_policy_snapshot'] ?? $policy->factSnapshot();
         $audit = app(AIContentGovernance::class)->validatePayload($generated,
-            ['policy_module' => 'dealer', 'fact_policy_snapshot' => $context['fact_policy_snapshot'] ?? app(AiGuardPolicy::class)->factSnapshot(), 'allowed_facts' => [], 'verified_fact_registry' => [], 'missing_facts' => []], array_keys($generated));
+            ['policy_module' => 'dealer', 'fact_policy_snapshot' => $snapshot, 'allowed_facts' => [], 'verified_fact_registry' => [], 'missing_facts' => []], array_keys($generated));
         if ($audit['blocked_claims'] !== []) {
             throw new \RuntimeException('DEALER_FACT_CHECK_BLOCKED:'.implode('|', $audit['blocked_claims']));
         }
@@ -303,7 +305,7 @@ final class DealerAiWorkflowService
         $source = Str::ascii(Str::lower(json_encode(Arr::except($context, ['fact_policy_snapshot']), JSON_UNESCAPED_UNICODE)));
         $numericText = $text;
         foreach (['warranty' => '/bao hanh\s*\d+\s*(?:nam|thang)/u', 'price' => '/\d[\d.,]*\s*(?:vnd|vnd|dong|d)\b/u'] as $rule => $pattern) {
-            if (app(AiGuardPolicy::class)->fact($rule, 'dealer')['mode'] !== 'BLOCK') {
+            if ($policy->fact($rule, 'dealer', $snapshot)['mode'] !== 'BLOCK') {
                 $numericText = preg_replace($pattern, '', $numericText) ?? $numericText;
             }
         }

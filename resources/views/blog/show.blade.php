@@ -120,9 +120,9 @@
                     @endif
 
                     {{-- CTA --}}
-                    <div class="mt-6 rounded-xl bg-gradient-to-br from-primary-600 to-primary-800 p-6 text-center text-white">
+                    <div class="mt-6 rounded-xl bg-gradient-to-br from-primary-700 to-primary-800 p-6 text-center text-white">
                         <h3 class="text-lg font-bold">Cần tư vấn?</h3>
-                        <p class="mt-2 text-sm text-primary-100">Chuyên gia sẵn sàng hỗ trợ bạn.</p>
+                        <p class="mt-2 text-sm text-white">Chuyên gia sẵn sàng hỗ trợ bạn.</p>
                         <a href="{{ route('quote.index') }}" class="mt-4 inline-block rounded-lg bg-white px-6 py-2.5 text-sm font-semibold text-primary-700 transition-colors hover:bg-primary-50">
                             Nhận báo giá
                         </a>

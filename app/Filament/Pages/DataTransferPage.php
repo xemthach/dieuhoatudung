@@ -8,6 +8,7 @@ use App\Services\DataTransfer\DataExportService;
 use App\Services\DataTransfer\DataImportService;
 use App\Services\DataTransfer\DealerTemplateService;
 use App\Services\DataTransfer\ModuleRegistry;
+use App\Services\DataTransfer\ProductDataImportContract;
 use Filament\Actions\Action;
 use Filament\Forms\Components\CheckboxList;
 use Filament\Forms\Components\FileUpload;
@@ -83,9 +84,28 @@ class DataTransferPage extends Page
     {
         return [
             $this->getTemplateAction(),
+            $this->getProductTemplateAction(),
             $this->getExportAction(),
             $this->getImportAction(),
         ];
+    }
+
+    protected function getProductTemplateAction(): Action
+    {
+        return Action::make('product_template')
+            ->label('Template sản phẩm CSV')
+            ->icon('heroicon-o-document-arrow-down')
+            ->color('gray')
+            ->visible(fn () => (bool) (auth()->user()?->isSuperAdmin() || auth()->user()?->can('product.import')))
+            ->action(function () {
+                $this->authorizeTransfer('product', 'import');
+
+                return response()->streamDownload(function (): void {
+                    $stream = fopen('php://output', 'wb');
+                    fputcsv($stream, ProductDataImportContract::fields(), escape: '');
+                    fclose($stream);
+                }, 'product-business-edit-template.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
+            });
     }
 
     protected function getTemplateAction(): Action
@@ -223,12 +243,17 @@ class DataTransferPage extends Page
                     ->options($this->getImportableModules())
                     ->required()
                     ->live()
-                    ->afterStateUpdated(fn ($state, $set) => $set('matching_key', $state === 'product' ? 'sku' : ($state === 'dealer' ? 'code' : 'id'))),
+                    ->afterStateUpdated(function ($state, $set, $get): void {
+                        $set('matching_key', $state === 'product' ? 'sku' : ($state === 'dealer' ? 'code' : 'id'));
+                        if (! $get('mode')) {
+                            $set('mode', $state === 'product' ? 'update' : 'create');
+                        }
+                    }),
 
                 Select::make('file_type')
                     ->label('Định dạng file')
                     ->options(fn ($get): array => $get('module') === 'product'
-                        ? (($get('import_intent') ?? 'business') === 'business'
+                        ? (in_array($get('import_intent') ?? 'business', ['business', 'detect'], true)
                             ? ['xlsx' => 'Excel (XLSX)', 'csv' => 'CSV (UTF-8)']
                             : ['xlsx' => 'Excel (XLSX) có manifest'])
                         : ['xlsx' => 'Excel (XLSX)', 'csv' => 'CSV (UTF-8)', 'json' => 'JSON'])
@@ -236,15 +261,15 @@ class DataTransferPage extends Page
                     ->required(),
 
                 Select::make('import_intent')->label('Mục đích nhập Product')
-                    ->helperText('Chọn File chỉnh sửa cho Excel/CSV thông thường. Ô trống của trường nullable sẽ xóa giá trị; cột không có trong file giữ nguyên. Product Transfer và System Restore yêu cầu file gốc chưa chỉnh sửa, kèm manifest và checksum hợp lệ.')
-                    ->options(['business' => 'File nghiệp vụ chỉnh sửa', 'product_transfer' => 'Product Transfer', 'system_restore' => 'System Restore'])
+                    ->helperText('Chọn File chỉnh sửa cho Excel/CSV thông thường. Ô trống và cột không có trong file đều giữ nguyên; không dùng ô trống để xóa dữ liệu. Product Transfer và System Restore yêu cầu file gốc chưa chỉnh sửa, kèm manifest và checksum hợp lệ.')
+                    ->options(['business' => 'File nghiệp vụ chỉnh sửa', 'detect' => 'Tự nhận diện contract', 'product_transfer' => 'Product Transfer', 'system_restore' => 'System Restore'])
                     ->default('business')->required(fn ($get) => $get('module') === 'product')
                     ->live()->afterStateUpdated(fn ($set) => $set('file_type', 'xlsx'))
                     ->visible(fn ($get) => $get('module') === 'product'),
                 KeyValue::make('column_mapping')->label('Mapping cột (tùy chọn)')
                     ->keyLabel('Tên cột trong file')->valueLabel('Tên trường hệ thống')
-                    ->helperText('Ví dụ: Giá bán → regular_price; dùng _skip để bỏ cột. SKU/slug không được trùng. Brand/category dùng brand_slug hoặc category_slug.')
-                    ->visible(fn ($get) => $get('module') === 'product' && ($get('import_intent') ?? 'business') === 'business'),
+                    ->helperText('Ví dụ: Giá bán → regular_price. Dùng _skip để bỏ cột. Đối chiếu theo SKU. Brand/category dùng brand_slug hoặc category_slug.')
+                    ->visible(fn ($get) => $get('module') === 'product' && in_array($get('import_intent') ?? 'business', ['business', 'detect'], true)),
 
                 Select::make('mode')
                     ->label('Chế độ import')
@@ -253,10 +278,9 @@ class DataTransferPage extends Page
                         'update' => 'Chỉ cập nhật (Update existing)',
                         'upsert' => 'Tạo mới + Cập nhật (Upsert)',
                     ])
-                    ->default('create')
                     ->required()
                     ->live()
-                    ->visible(fn ($get): bool => $get('module') !== 'product' || ($get('import_intent') ?? 'business') === 'business'),
+                    ->visible(fn ($get): bool => $get('module') !== 'product' || in_array($get('import_intent') ?? 'business', ['business', 'detect'], true)),
 
                 Select::make('matching_key')
                     ->label('Trường khóa để match (cho Update/Upsert)')
@@ -266,12 +290,12 @@ class DataTransferPage extends Page
                             return ['id' => 'ID'];
                         }
 
-                        return $module === 'product' ? ['sku' => 'SKU', 'slug' => 'Slug'] : ModuleRegistry::matchingKeys($module);
+                        return $module === 'product' ? ['sku' => 'SKU'] : ModuleRegistry::matchingKeys($module);
                     })
                     ->default(fn ($get): string => $get('module') === 'product' ? 'sku' : ($get('module') === 'dealer' ? 'code' : 'id'))
                     ->required()
                     ->visible(fn ($get): bool => in_array($get('mode'), ['update', 'upsert'], true)
-                        && ($get('module') !== 'product' || ($get('import_intent') ?? 'business') === 'business')),
+                        && ($get('module') !== 'product' || in_array($get('import_intent') ?? 'business', ['business', 'detect'], true))),
 
                 FileUpload::make('import_file')
                     ->label('Chọn file')

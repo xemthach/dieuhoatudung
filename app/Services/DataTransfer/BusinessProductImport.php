@@ -10,10 +10,10 @@ use Illuminate\Validation\ValidationException;
 
 final class BusinessProductImport
 {
-    public function map(Collection $rows, array $mapping, string $matchingKey): Collection
+    public function map(Collection $rows, array $mapping, string $matchingKey, ?array &$mappingErrors = null): Collection
     {
-        if (! in_array($matchingKey, ['sku', 'slug'], true)) {
-            throw new \InvalidArgumentException('Nhập nghiệp vụ Product chỉ ghép theo SKU hoặc slug.');
+        if ($matchingKey !== 'sku') {
+            throw new \InvalidArgumentException('Nhập nghiệp vụ Product chỉ đối chiếu theo SKU.');
         }
         $destinations = array_values(array_filter($mapping, static fn ($value) => $value !== '' && $value !== '_skip'));
         if (count($destinations) !== count(array_unique($destinations))) {
@@ -35,6 +35,9 @@ final class BusinessProductImport
                     }
                     $row[$target] = $value;
                 }
+                // Blank spreadsheet cells mean "leave unchanged". Explicit
+                // clearing requires a separate workflow, never an empty cell.
+                $row = array_filter($row, static fn ($value) => $value !== null && (! is_string($value) || trim($value) !== ''));
                 foreach (['technical_capacity_status', 'marketing_capacity_status', 'taxonomy_status', 'catalog_source_id', 'catalog_model_id', 'ai_status'] as $protected) {
                     if (filled($row[$protected] ?? null)) {
                         throw new \InvalidArgumentException('Không nhập trực tiếp trường quản trị: '.$protected);
@@ -71,18 +74,20 @@ final class BusinessProductImport
                             throw new \InvalidArgumentException('FK và slug/name không khớp: '.$prefix);
                         }
                         $row[$foreign] = $matches->sole()->id;
-                    } elseif (array_key_exists($prefix.'_slug', $row) || array_key_exists($prefix.'_name', $row) || array_key_exists($foreign, $row)) {
-                        $row[$foreign] = null;
                     }
                     unset($row[$prefix.'_slug'], $row[$prefix.'_name']);
                 }
                 $key = trim((string) ($row[$matchingKey] ?? ''));
                 $normalized = mb_strtolower($key);
                 if ($key === '' || isset($seen[$matchingKey][$normalized])) {
-                    throw new \InvalidArgumentException('SKU/slug thiếu hoặc trùng trong file: '.$key);
+                    throw new \InvalidArgumentException('SKU thiếu hoặc trùng trong file: '.$key);
                 }
                 $row[$matchingKey] = $key;
-                $target = Product::withTrashed()->where($matchingKey, $key)->first();
+                $matches = Product::withTrashed()->where($matchingKey, $key)->limit(2)->get();
+                if ($matches->count() > 1) {
+                    throw new \InvalidArgumentException('Product matching key is ambiguous: '.$matchingKey.' '.$key);
+                }
+                $target = $matches->first();
                 if ($target?->trashed()) {
                     throw new \InvalidArgumentException('Sản phẩm đã xóa mềm; cần phục hồi riêng trước khi nhập.');
                 }
@@ -118,7 +123,10 @@ final class BusinessProductImport
             }
         });
         if ($rowErrors !== []) {
-            throw ValidationException::withMessages($rowErrors);
+            if (func_num_args() < 4) {
+                throw ValidationException::withMessages($rowErrors);
+            }
+            $mappingErrors = $rowErrors;
         }
 
         return $mapped;

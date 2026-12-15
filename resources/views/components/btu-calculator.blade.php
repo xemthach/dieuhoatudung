@@ -13,9 +13,9 @@
 <div class="mx-auto max-w-3xl" id="btu-calculator">
     <div class="overflow-hidden rounded-2xl border border-surface-200 bg-white shadow-lg">
         {{-- Header --}}
-        <div class="bg-gradient-to-r from-primary-600 to-primary-800 px-6 py-5 text-white">
+        <div class="bg-gradient-to-r from-primary-700 to-primary-800 px-6 py-5 text-white">
             <h2 class="text-xl font-bold"> Tính Công Suất Điều Hòa Phù Hợp</h2>
-            <p class="mt-1 text-sm text-primary-100">Ước tính công suất tham khảo theo điều kiện không gian</p>
+            <p class="mt-1 text-sm text-white">Ước tính công suất tham khảo theo điều kiện không gian</p>
         </div>
 
         {{-- Errors --}}
@@ -41,7 +41,7 @@
                             class="mt-1 h-4 w-4 accent-primary-600">
                         <span>
                             <span class="block text-sm font-semibold text-surface-800">Theo diện tích</span>
-                            <span class="mt-1 block text-xs leading-relaxed text-surface-500">Ước tính nhanh cho phòng có chiều cao thông thường.</span>
+                            <span class="mt-1 block text-xs leading-relaxed text-surface-600">Ước tính nhanh cho phòng có chiều cao thông thường.</span>
                         </span>
                     </label>
                     <label class="flex cursor-pointer gap-3 rounded-xl border border-surface-300 p-4 has-[:checked]:border-primary-500 has-[:checked]:bg-primary-50">
@@ -50,7 +50,7 @@
                             class="mt-1 h-4 w-4 accent-primary-600">
                         <span>
                             <span class="block text-sm font-semibold text-surface-800">Theo thể tích</span>
-                            <span class="mt-1 block text-xs leading-relaxed text-surface-500">Đưa chiều cao trực tiếp vào thể tích không gian cần làm lạnh.</span>
+                            <span class="mt-1 block text-xs leading-relaxed text-surface-600">Đưa chiều cao trực tiếp vào thể tích không gian cần làm lạnh.</span>
                         </span>
                     </label>
                 </div>
@@ -98,10 +98,10 @@
                             type="number" id="area_m2" name="area_m2"
                             value="{{ old('area_m2') }}"
                             min="5" max="5000" step="0.5" required
-                            class="w-full rounded-lg border border-surface-300 py-2.5 pl-4 pr-12 text-sm focus:border-primary-500 focus:ring-2 focus:ring-primary-200 @error('area_m2') border-red-400 @enderror"
+                            class="w-full rounded-lg border border-surface-300 py-2.5 pl-4 pr-12 text-sm placeholder:text-surface-500 focus:border-primary-500 focus:ring-2 focus:ring-primary-200 @error('area_m2') border-red-400 @enderror"
                             placeholder="vd: 40"
                         >
-                        <span class="absolute right-4 top-1/2 -translate-y-1/2 text-sm text-surface-400">m²</span>
+                        <span class="absolute right-4 top-1/2 -translate-y-1/2 text-sm text-surface-500">m²</span>
                     </div>
                 </div>
 
@@ -109,7 +109,7 @@
                 <div>
                     <label class="mb-1.5 block text-sm font-semibold text-surface-700" for="ceiling_height">
                         Chiều cao trần
-                        <span class="font-normal text-surface-400">(mặc định 3m)</span>
+                        <span class="font-normal text-surface-500">(mặc định 3m)</span>
                     </label>
                     <div class="relative">
                         <input
@@ -118,7 +118,7 @@
                             min="2" max="15" step="0.1"
                             class="w-full rounded-lg border border-surface-300 py-2.5 pl-4 pr-10 text-sm focus:border-primary-500 focus:ring-2 focus:ring-primary-200"
                         >
-                        <span class="absolute right-4 top-1/2 -translate-y-1/2 text-sm text-surface-400">m</span>
+                        <span class="absolute right-4 top-1/2 -translate-y-1/2 text-sm text-surface-500">m</span>
                     </div>
                 </div>
 
@@ -128,7 +128,7 @@
                         Loại không gian <span class="text-red-500">*</span>
                     </label>
                     <select name="space_type" required
-                        class="w-full rounded-lg border border-surface-300 py-2.5 px-4 text-sm focus:border-primary-500 focus:ring-2 focus:ring-primary-200 @error('space_type') border-red-400 @enderror">
+                        class="w-full rounded-lg border border-surface-300 py-2.5 px-4 text-sm placeholder:text-surface-500 focus:border-primary-500 focus:ring-2 focus:ring-primary-200 @error('space_type') border-red-400 @enderror">
                         <option value="">-- Chọn loại không gian --</option>
                         @foreach(\App\Services\Calculator\BtuCalculatorService::spaceTypeGroupedLabels() as $group => $items)
                         <optgroup label="{{ $group }}">
@@ -149,7 +149,7 @@
                         type="number" id="people_count" name="people_count"
                         value="{{ old('people_count', 0) }}"
                         min="0" max="5000"
-                        class="w-full rounded-lg border border-surface-300 py-2.5 px-4 text-sm focus:border-primary-500 focus:ring-2 focus:ring-primary-200"
+                        class="w-full rounded-lg border border-surface-300 py-2.5 px-4 text-sm placeholder:text-surface-500 focus:border-primary-500 focus:ring-2 focus:ring-primary-200"
                         placeholder="Ví dụ: 20"
                     >
                 </div>
@@ -160,7 +160,7 @@
                         Ưu tiên khi chọn máy
                     </label>
                     <select id="priority" name="priority"
-                        class="w-full rounded-lg border border-surface-300 py-2.5 px-4 text-sm focus:border-primary-500 focus:ring-2 focus:ring-primary-200">
+                        class="w-full rounded-lg border border-surface-300 py-2.5 px-4 text-sm placeholder:text-surface-500 focus:border-primary-500 focus:ring-2 focus:ring-primary-200">
                         @foreach(\App\Services\Calculator\BtuCalculatorService::priorityOptions() as $value => $label)
                             <option value="{{ $value }}" {{ old('priority') === $value ? 'selected' : '' }}>{{ $label }}</option>
                         @endforeach
@@ -190,20 +190,20 @@
             </div>
 
             {{-- Optional contact --}}
-            <div class="rounded-xl border border-surface-200 bg-surface-50 p-4">
+            <div class="border-t border-surface-200 pt-5">
                 <p class="mb-3 text-sm font-medium text-surface-600"> Nhận tư vấn qua điện thoại <span class="font-normal">(không bắt buộc)</span></p>
                 <div class="grid gap-3 sm:grid-cols-2">
                     <input type="text" name="full_name" value="{{ old('full_name') }}"
-                        class="rounded-lg border border-surface-300 py-2.5 px-4 text-sm focus:border-primary-500 focus:ring-2 focus:ring-primary-200"
+                        class="rounded-lg border border-surface-300 bg-white py-2.5 px-4 text-sm placeholder:text-surface-500 focus:border-primary-500 focus:ring-2 focus:ring-primary-200"
                         placeholder="Họ và tên">
                     <input type="tel" name="phone" value="{{ old('phone') }}"
-                        class="rounded-lg border border-surface-300 py-2.5 px-4 text-sm focus:border-primary-500 focus:ring-2 focus:ring-primary-200"
+                        class="rounded-lg border border-surface-300 bg-white py-2.5 px-4 text-sm placeholder:text-surface-500 focus:border-primary-500 focus:ring-2 focus:ring-primary-200"
                         placeholder="Số điện thoại">
                 </div>
                 <p class="mt-2 text-xs text-surface-500">Thông tin liên hệ chỉ được lưu và gửi cho bộ phận tư vấn khi bạn cung cấp số điện thoại.</p>
             </div>
 
-            <div class="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs leading-relaxed text-amber-900">
+            <div class="border-l-4 border-amber-300 pl-3 text-xs leading-relaxed text-amber-900">
                 Kết quả mang tính tham khảo. Công suất thực tế có thể thay đổi theo hướng nắng, vật liệu, số người, thiết bị sinh nhiệt và điều kiện công trình.
             </div>
 

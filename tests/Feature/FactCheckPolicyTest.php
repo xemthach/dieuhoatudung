@@ -132,6 +132,41 @@ class FactCheckPolicyTest extends TestCase
         $this->assertSame('MODULE_DEFAULT', $policy->fact('warranty', 'dealer')['source']);
     }
 
+    public function test_batch_save_persists_multiple_modes_atomically_and_noop_keeps_version(): void
+    {
+        $actor = $this->actor();
+        $policy = app(AiGuardPolicy::class);
+        $before = $policy->factSnapshot()['version'];
+        Livewire::actingAs($actor)->test(FactCheckPolicies::class)
+            ->set('modes.btu_per_m2', 'REVIEW_REQUIRED')
+            ->set('modes.price', 'OFF')
+            ->set('reason', 'Cập nhật chính sách')
+            ->call('saveChanges')->assertHasNoErrors();
+        $after = $policy->factSnapshot();
+        $this->assertNotSame($before, $after['version']);
+        $this->assertSame('REVIEW_REQUIRED', $policy->fact('btu_per_m2', 'blog')['mode']);
+        $this->assertSame('OFF', $policy->fact('price', 'product')['mode']);
+        $this->assertDatabaseHas('site_settings', ['group' => 'ai_fact_check', 'key' => 'policies']);
+        $policy->saveFact('global', 'price', 'OFF', 'REVIEW_REQUIRED', 'No change', $after['version'], $actor);
+        $this->assertSame($after['version'], $policy->factSnapshot()['version']);
+    }
+
+    public function test_new_snapshot_reads_committed_setting_even_with_process_local_cache(): void
+    {
+        $settings = app(SettingService::class);
+        $settings->set('ai_fact_check.policies', ['global' => ['btu_per_m2' => ['mode' => 'BLOCK', 'fallback' => 'REVIEW_REQUIRED']]]);
+        $policy = app(AiGuardPolicy::class);
+        $previous = $policy->factSnapshot();
+        $settings->get('ai_fact_check.policies'); // prime this process's cache
+        \App\Models\SiteSetting::where('group', 'ai_fact_check')->where('key', 'policies')->update([
+            'value' => json_encode(['global' => ['btu_per_m2' => ['mode' => 'WARN', 'fallback' => 'REVIEW_REQUIRED']]]),
+        ]);
+        $next = $policy->factSnapshot();
+        $this->assertSame('BLOCK', $policy->fact('btu_per_m2', 'blog', $previous)['mode']);
+        $this->assertSame('WARN', $policy->fact('btu_per_m2', 'blog', $next)['mode']);
+        $this->assertNotSame($previous['version'], $next['version']);
+    }
+
     public function test_blog_job_warn_persists_draft_and_block_keeps_quarantined_draft(): void
     {
         AiProvider::create(['provider' => 'custom', 'name' => 'Fixture', 'model' => 'mock', 'api_key' => 'fixture', 'status' => 'active', 'priority' => 'primary', 'weight' => 1]);

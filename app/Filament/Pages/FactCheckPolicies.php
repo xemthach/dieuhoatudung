@@ -8,6 +8,7 @@ use App\Services\AI\AiGuardPolicy;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Illuminate\Validation\Rule;
+use Livewire\Attributes\Locked;
 
 final class FactCheckPolicies extends Page
 {
@@ -19,16 +20,29 @@ final class FactCheckPolicies extends Page
 
     public array $fallbacks = [];
 
+    #[Locked]
+    public array $savedModes = [];
+
+    #[Locked]
+    public array $savedFallbacks = [];
+
     public string $reason = '';
 
+    #[Locked]
     public string $version = '';
 
+    private ?array $policySnapshot = null;
+
     public array $fixtureResult = [];
+
+    public string $saveResult = '';
 
     public string $search = '';
     public string $category = '';
     public string $filterMode = '';
     public string $filterSource = '';
+
+    public string $sampleContent = 'Công thức là 600 BTU/m2. Cần khảo sát công trình.';
 
     public static function getNavigationGroup(): ?string
     {
@@ -63,13 +77,52 @@ final class FactCheckPolicies extends Page
     public function reloadPolicy(): void
     {
         abort_unless(self::canAccess(), 403);
-        $snapshot = app(AiGuardPolicy::class)->factSnapshot();
+        $snapshot = $this->policySnapshot = app(AiGuardPolicy::class)->factSnapshot();
         $this->version = $snapshot['version'];
         foreach (config('ai_fact_policies.rules') as $key => $rule) {
             $entry = $this->scope === 'global' ? ($snapshot['document']['global'][$key] ?? null) : ($snapshot['document']['modules'][$this->scope][$key] ?? null);
             $this->modes[$key] = $entry['mode'] ?? 'INHERIT';
             $this->fallbacks[$key] = $entry['fallback'] ?? 'REVIEW_REQUIRED';
         }
+        $this->savedModes = $this->modes;
+        $this->savedFallbacks = $this->fallbacks;
+    }
+
+    public function changes(): array
+    {
+        $changes = [];
+        foreach (config('ai_fact_policies.rules') as $key => $rule) {
+            if ($rule['mandatory'] ?? false) continue;
+            $mode = $this->modes[$key] ?? 'INHERIT';
+            $fallback = $this->fallbacks[$key] ?? 'REVIEW_REQUIRED';
+            if ($mode !== ($this->savedModes[$key] ?? 'INHERIT')
+                || ($mode === 'AUTO_REWRITE' && $fallback !== ($this->savedFallbacks[$key] ?? 'REVIEW_REQUIRED'))) {
+                $changes[$key] = compact('mode', 'fallback');
+            }
+        }
+        return $changes;
+    }
+
+    public function saveChanges(): void
+    {
+        abort_unless(self::canAccess(), 403);
+        $this->validate(['reason' => ['required', 'string', 'max:2000']]);
+        $changes = $this->changes();
+        if ($changes === []) {
+            Notification::make()->warning()->title('Không có thay đổi để lưu')->send();
+            return;
+        }
+        try {
+            app(AiGuardPolicy::class)->saveFacts($this->scope, $changes, trim($this->reason), $this->version, auth()->user());
+        } catch (\RuntimeException|\InvalidArgumentException $error) {
+            $this->addError('reason', $error->getMessage());
+            return;
+        }
+        $this->reason = '';
+        $this->reloadPolicy();
+        $this->saveResult = 'Đã lưu '.count($changes).' chính sách · '.now()->format('d/m/Y H:i:s').' · '.auth()->user()->name.' · '.substr($this->version, 0, 20);
+        Notification::make()->success()->title('Đã lưu '.count($changes).' chính sách')
+            ->body('Cấu hình đã được đọc lại. Phiên bản: '.substr($this->version, 0, 20))->send();
     }
 
     public function saveRule(string $rule): void
@@ -92,7 +145,10 @@ final class FactCheckPolicies extends Page
 
     public function effective(string $rule): array
     {
-        return app(AiGuardPolicy::class)->fact($rule, $this->scope);
+        $policy = app(AiGuardPolicy::class);
+        $this->policySnapshot ??= $policy->factSnapshot();
+
+        return $policy->fact($rule, $this->scope, $this->policySnapshot);
     }
 
     public function filteredRules(): array
@@ -116,12 +172,27 @@ final class FactCheckPolicies extends Page
         return AiTechnicalLog::where('module', 'ai_fact_decision')->latest('id')->limit(10)->get();
     }
 
+    public function summary(): array
+    {
+        $rules = config('ai_fact_policies.rules');
+        $effective = collect(array_keys($rules))->map(fn (string $key) => $this->effective($key));
+        return [
+            'total' => count($rules),
+            'configurable' => collect($rules)->filter(fn ($rule) => ! ($rule['mandatory'] ?? false))->count(),
+            'system' => collect($rules)->filter(fn ($rule) => (bool) ($rule['mandatory'] ?? false))->count(),
+            'configured' => collect($this->savedModes)->filter(fn ($mode) => $mode !== 'INHERIT')->count(),
+            'review' => $effective->where('mode', 'REVIEW_REQUIRED')->count(),
+        ];
+    }
+
     public function testPolicy(): void
     {
         abort_unless(self::canAccess(), 403);
-        $payload = ['content' => '<p>Công thức là 600 BTU/m2.</p><p>Cần khảo sát công trình.</p>'];
+        $this->validate(['sampleContent' => ['required', 'string', 'max:5000']]);
+        $payload = ['content' => '<p>'.e($this->sampleContent).'</p>'];
         $audit = app(AIContentGovernance::class)->validatePayload($payload,
             ['policy_module' => $this->scope === 'global' ? 'blog' : $this->scope, 'allowed_facts' => [], 'verified_fact_registry' => [], 'missing_facts' => []], ['content']);
-        $this->fixtureResult = ['status' => $audit['status'], 'text' => strip_tags($payload['content']), 'warnings' => $audit['warnings'], 'blocked' => $audit['blocked_claims']];
+        $this->fixtureResult = ['status' => $audit['status'], 'text' => strip_tags($payload['content']), 'warnings' => $audit['warnings'], 'blocked' => $audit['blocked_claims'],
+            'decisions' => $audit['policy_decisions'] ?? [], 'version' => $audit['policy_version'] ?? null];
     }
 }

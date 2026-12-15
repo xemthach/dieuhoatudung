@@ -2,11 +2,14 @@
 
 All notable changes to this project will be documented in this file.
 
-## [Unreleased] — Product Import và Fact Check
+## [1.33.25-rc.3] - 2026-12-15 — Product Business Edit và Fact Check
 
 - Phân biệt file Business Edit với Transfer/Restore trước khi xử lý; Transfer vẫn bắt buộc checksum hợp lệ. Import tạo mới báo rõ khi Product đã tồn tại.
 - Sửa hiển thị chính sách Global Fact Check theo default Global; bổ sung bảng tìm kiếm/lọc và hiển thị giá trị hiệu lực sau khi lưu.
-- Điều tra Local Product rỗng và kết quả kiểm thử tại `docs/audits/p0-product-incident-2026-12-06.md`. Chưa chứng nhận phát hành; còn các hạng mục kiểm chứng và UI được nêu trong báo cáo.
+- Product Business Edit đối chiếu theo SKU, giữ giá trị của ô trống, hiển thị thay đổi trước khi xác nhận và bỏ qua dòng không đổi. Data Transfer Center có mẫu CSV và chế độ tự nhận diện loại tệp.
+- Fact Check Policy Center lưu nhiều rule cùng lúc, yêu cầu lý do và hiển thị giá trị đã lưu cùng phiên bản policy. Snapshot mới đọc lại policy từ nơi lưu trữ.
+- Cập nhật kiểu chữ, độ tương phản và bố cục cho giao diện công khai và Admin. Vite assets đi kèm tag.
+- Không phát sinh migration so với RC2. Hướng dẫn staging và Live tại `docs/deploy-v1.33.25-rc.3.md`.
 
 ## [1.33.25-rc.2] - 2026-12-06 — Governance validation và đồng bộ source
 

@@ -6,6 +6,7 @@ use App\Jobs\ExecuteDataImport;
 use App\Models\Brand;
 use App\Models\DataImportJob;
 use App\Models\DataImportReceipt;
+use App\Models\Product;
 use App\Models\ProductCategory;
 use App\Models\User;
 use App\Support\EncodingGuard;
@@ -66,6 +67,18 @@ class DataImportService
         try {
             $workbook = $fileType === 'xlsx' && $module === 'product' ? $this->readWorkbook($disk->path($destination), true, $intent) : null;
             $formatContext = $workbook['manifest'] ?? null;
+            $requestedIntent = $intent;
+            if ($intent === 'detect') {
+                if ($module !== 'product' || ! in_array($fileType, ['xlsx', 'csv'], true)) {
+                    throw new \InvalidArgumentException('Tự nhận diện chỉ hỗ trợ Product XLSX hoặc CSV.');
+                }
+                $intent = match ($formatContext['contract'] ?? null) {
+                    'PRODUCT_TRANSFER' => 'product_transfer',
+                    'SYSTEM_PRODUCT_RESTORE' => 'system_restore',
+                    null => 'business',
+                    default => throw new \InvalidArgumentException('Contract Product không được hỗ trợ.'),
+                };
+            }
             if (! in_array($intent, ['auto', 'business', 'product_transfer', 'system_restore'], true)) {
                 throw new \InvalidArgumentException('Mục đích import không hợp lệ.');
             }
@@ -78,6 +91,10 @@ class DataImportService
             }
             if ($formatContext !== null) {
                 $mode = $formatContext['contract'] === 'PRODUCT_TRANSFER' ? 'product_transfer' : 'system_restore';
+                if ($requestedIntent === 'detect') {
+                    $actor = $userId !== null ? User::find($userId) : auth()->user();
+                    abort_unless($actor?->is_active && ($actor->isSuperAdmin() || $actor->can($mode.'.run')), 403);
+                }
                 $matchingKey = $mode === 'system_restore' ? 'id' : 'sku';
                 $formatContext['governance_snapshot'] = app(ImportGovernanceService::class)->snapshot();
             }
@@ -89,6 +106,7 @@ class DataImportService
         $formatContext ??= [];
         $formatContext['file_sha256'] = hash_file('sha256', Storage::disk('local')->path($destination));
         $formatContext['intent'] = $intent;
+        $formatContext['requested_intent'] = $requestedIntent;
         $formatContext['column_mapping'] = $columnMapping;
         $formatContext['previewed_by'] = $userId ?? auth()->id();
         $formatContext['previewed_at'] = now()->toIso8601String();
@@ -117,8 +135,10 @@ class DataImportService
             // Parse the file
             $rows = $workbook['rows'] ?? $this->parseFile($destination, $fileType);
             $job->update(['total_rows' => $rows->count()]);
+            $sourceRows = $rows;
+            $mappingErrors = [];
             if ($intent === 'business') {
-                $rows = app(BusinessProductImport::class)->map($rows, $columnMapping, $matchingKey);
+                $rows = app(BusinessProductImport::class)->map($rows, $columnMapping, $matchingKey, $mappingErrors);
             }
 
             if ($rows->isEmpty()) {
@@ -134,6 +154,17 @@ class DataImportService
             // Validate each row
             $handler = $this->getModuleHandler($module, $mode, $intent);
             $validationResult = $this->validateRows($rows, $module, $mode, $matchingKey, $handler);
+            foreach ($mappingErrors as $line => $errors) {
+                $index = $line - 2;
+                if (! isset($validationResult['row_errors'][$index])) {
+                    $validationResult['valid_count']--;
+                    $validationResult['error_count']++;
+                }
+                $validationResult['row_errors'][$index] = $errors;
+                $validationResult['row_actions'][$index] = 'blocked';
+                $validationResult['all_errors'] = array_values(array_filter($validationResult['all_errors'], fn ($entry) => $entry['row'] !== $line));
+                $validationResult['all_errors'][] = ['row' => $line, 'errors' => $errors];
+            }
 
             if (isset($formatContext['contract'])) {
                 $formatContext['preview_summary'] = [
@@ -150,17 +181,33 @@ class DataImportService
                 }
             }
 
-            if ($validationResult['error_count'] === 0) {
+            if ($intent !== 'business' && $validationResult['error_count'] === 0) {
                 $formatContext['target_hashes'] = $this->targetHashes($rows, $handler, $matchingKey);
             }
 
-            // Build preview data (first 20 rows)
-            $previewRows = $rows->take(20)->map(fn ($row, $i) => [
-                'row_number' => $i + 2,
-                'data' => $row,
-                'errors' => $validationResult['row_errors'][$i] ?? [],
-                'action' => $validationResult['row_actions'][$i] ?? 'create',
-            ])->values()->toArray();
+            // Product edits need a reviewable diff for every row, not just the
+            // first page of a potentially large workbook.
+            $previewSource = $intent === 'business' ? $rows : $rows->take(20);
+            $previewRows = $previewSource->map(function ($row, $i) use ($validationResult, $handler, $matchingKey, $mappingErrors, $sourceRows, &$formatContext) {
+                $action = $validationResult['row_actions'][$i] ?? 'create';
+                $errors = $validationResult['row_errors'][$i] ?? [];
+                $diff = [];
+                if ($handler instanceof ProductDataImportContract && $errors === []) {
+                    $target = $handler->findExisting($row, $matchingKey);
+                    $diff = $target ? $handler->diff($row, $target) : [];
+                    if ($validationResult['error_count'] === 0) {
+                        $formatContext['target_hashes'][$i] = $handler->targetHash($row, $target);
+                    }
+                }
+
+                return [
+                    'row_number' => $i + 2,
+                    'data' => isset($mappingErrors[$i + 2]) ? $sourceRows[$i] : $row,
+                    'errors' => $errors,
+                    'action' => $action,
+                    'diff' => $diff,
+                ];
+            })->values()->toArray();
 
             $job->update([
                 'status' => 'previewing',
@@ -275,6 +322,9 @@ class DataImportService
                 : null;
             $rows = $workbook['rows'] ?? $this->parseFile($job->file_path, $job->file_type);
             if (data_get($job->format_context_json, 'intent') === 'business') {
+                if (data_get($job->format_context_json, 'format_version') !== ProductDataImportContract::VERSION) {
+                    throw new \RuntimeException('Quy tắc nhập nghiệp vụ đã thay đổi. Vui lòng tải file lên và xem trước lại.');
+                }
                 $rows = app(BusinessProductImport::class)->map($rows, data_get($job->format_context_json, 'column_mapping', []), $job->matching_key);
             }
             $handler = $this->getModuleHandler($job->module, $job->mode, data_get($job->format_context_json, 'intent'));
@@ -339,6 +389,18 @@ class DataImportService
                 DB::beginTransaction();
             }
             try {
+                if ($handler instanceof ProductDataImportContract) {
+                    // Lock the exact identities and recheck the preview inside
+                    // the transaction, closing the race before the first write.
+                    $keys = $remaining->pluck($job->matching_key)->unique()->values()->all();
+                    Product::withTrashed()->whereIn($job->matching_key, $keys)->lockForUpdate()->get();
+                    $lockedTargets = $this->targetHashes($rows, $handler, $job->matching_key);
+                    foreach ($expectedTargets as $index => $hash) {
+                        if (! isset($receipts[$index + 1]) && $hash !== ($lockedTargets[$index] ?? null)) {
+                            throw new \RuntimeException('Dữ liệu đích đã thay đổi sau Preview. Vui lòng xem trước lại.');
+                        }
+                    }
+                }
                 foreach ($rows->chunk($chunkSize) as $chunk) {
                     foreach ($chunk as $index => $row) {
                         if (isset($receipts[$index + 1])) {
@@ -415,8 +477,10 @@ class DataImportService
     {
         return $rows->map(function ($row) use ($handler, $matchingKey) {
             $record = $handler->findExisting($row, $matchingKey);
+            if ($handler instanceof ProductDataImportContract) {
+                return $handler->targetHash($row, $record);
+            }
             $references = match (true) {
-                $handler instanceof ProductDataImportContract => array_intersect_key($row, array_flip(['brand_id', 'product_category_id'])),
                 $handler instanceof Modules\ProductTransferImportHandler => [
                     'brand_id' => Brand::where('slug', $row['brand_slug'] ?? '')->value('id'),
                     'product_category_id' => ProductCategory::where('slug', $row['category_slug'] ?? '')->value('id'),
@@ -803,8 +867,12 @@ class DataImportService
             } elseif ($mode === 'update' || $mode === 'upsert') {
                 $exists = $handler->findExisting($row, $matchingKey);
                 if ($exists) {
-                    $action = 'update';
-                    $updateCount++;
+                    if ($handler instanceof ProductDataImportContract && $errors === [] && $handler->diff($row, $exists) === []) {
+                        $action = 'unchanged';
+                    } else {
+                        $action = 'update';
+                        $updateCount++;
+                    }
                 } elseif ($mode === 'update') {
                     if (! empty($row[$matchingKey] ?? null)) {
                         $errors[] = "Không tìm thấy bản ghi để update (key: {$matchingKey} = ".($row[$matchingKey] ?? '').')';
@@ -818,6 +886,10 @@ class DataImportService
             }
 
             if (! empty($errors)) {
+                if ($handler instanceof ProductDataImportContract) {
+                    if ($action === 'update') $updateCount--;
+                    if ($action === 'create') $createCount--;
+                }
                 $errorCount++;
                 $rowErrors[$index] = $errors;
                 $allErrors[] = [

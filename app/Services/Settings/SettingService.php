@@ -16,7 +16,7 @@ class SettingService
      * Get a setting value. Key format: 'group.key' or pass group separately.
      * Never throws — returns $default on any error.
      */
-    public function get(string $key, mixed $default = null, ?string $group = null): mixed
+    public function get(string $key, mixed $default = null, ?string $group = null, bool $fresh = false): mixed
     {
         try {
             // Guard: bảng chưa tồn tại (fresh install)
@@ -44,7 +44,7 @@ class SettingService
                     'encrypted' => (bool) $setting->is_encrypted, 'type' => $setting->type];
             };
             // Never publish uncommitted settings to a cache shared by requests.
-            $record = \Illuminate\Support\Facades\DB::transactionLevel() > 0
+            $record = $fresh || \Illuminate\Support\Facades\DB::transactionLevel() > 0
                 ? $loadRecord()
                 : Cache::rememberForever($cacheKey, $loadRecord);
 

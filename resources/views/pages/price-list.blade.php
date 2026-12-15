@@ -110,7 +110,7 @@
                 <input type="number" name="price_min" min="0" step="0.5"
                     value="{{ $filters['price_min'] ?? '' }}"
                     placeholder="vd: 15"
-                    class="w-full rounded-lg border border-surface-300 py-2 px-3 text-sm">
+                    class="w-full rounded-lg border border-surface-300 py-2 px-3 text-sm placeholder:text-surface-500">
             </div>
 
             {{-- Giá tối đa --}}
@@ -119,7 +119,7 @@
                 <input type="number" name="price_max" min="0" step="0.5"
                     value="{{ $filters['price_max'] ?? '' }}"
                     placeholder="vd: 50"
-                    class="w-full rounded-lg border border-surface-300 py-2 px-3 text-sm">
+                    class="w-full rounded-lg border border-surface-300 py-2 px-3 text-sm placeholder:text-surface-500">
             </div>
 
             {{-- Stock status --}}
@@ -162,7 +162,7 @@
             <span class="text-sm font-semibold text-surface-700">
                 {{ number_format($products->total()) }} sản phẩm
             </span>
-            <span class="text-xs text-surface-400">
+            <span class="text-xs text-surface-500">
                 Trang {{ $products->currentPage() }} / {{ $products->lastPage() }}
             </span>
         </div>
@@ -222,7 +222,7 @@
                                 <div class="min-w-0">
                                     <span class="line-clamp-2 text-sm leading-snug">{{ $product->name }}</span>
                                     @if($product->model_code)
-                                    <span class="text-xs text-surface-400">{{ $product->model_code }}</span>
+                                    <span class="text-xs text-surface-500">{{ $product->model_code }}</span>
                                     @endif
                                     <div class="mt-1">
                                         <x-product-badges :product="$product" :limit="2" />
@@ -245,7 +245,7 @@
                             @if($product->inverter)
                             <span class="text-green-600 font-bold text-xs"> Có</span>
                             @else
-                            <span class="text-surface-400 text-xs">—</span>
+                            <span class="text-surface-500 text-xs">—</span>
                             @endif
                         </td>
                         {{-- Voltage --}}
@@ -259,11 +259,11 @@
                         {{-- Giá gốc --}}
                         <td class="px-4 py-3 text-right">
                             @if($product->regular_price)
-                            <span class="{{ $product->sale_price ? 'text-xs text-surface-400 line-through' : 'font-semibold text-surface-800' }}">
+                            <span class="{{ $product->sale_price ? 'text-xs text-surface-500 line-through' : 'font-semibold text-surface-800' }}">
                                 {{ number_format($product->regular_price, 0, ',', '.') }}đ
                             </span>
                             @else
-                            <span class="text-surface-400">—</span>
+                            <span class="text-surface-500">—</span>
                             @endif
                         </td>
                         {{-- Giá KM --}}
@@ -273,7 +273,7 @@
                                 {{ number_format($product->sale_price, 0, ',', '.') }}đ
                             </span>
                             @else
-                            <span class="text-surface-400 text-xs">—</span>
+                            <span class="text-surface-500 text-xs">—</span>
                             @endif
                         </td>
                         {{-- % Giảm --}}
@@ -344,7 +344,7 @@
                         @if($product->sale_price)
                         <span class="font-bold text-red-600 text-sm">{{ number_format($product->sale_price, 0, ',', '.') }}đ</span>
                         @if($product->regular_price)
-                        <span class="text-xs text-surface-400 line-through">{{ number_format($product->regular_price, 0, ',', '.') }}đ</span>
+                        <span class="text-xs text-surface-500 line-through">{{ number_format($product->regular_price, 0, ',', '.') }}đ</span>
                         @endif
                         @if($discountPct > 0)
                         <span class="rounded bg-red-100 px-1 text-[10px] font-bold text-red-600">-{{ $discountPct }}%</span>
@@ -352,7 +352,7 @@
                         @elseif($product->regular_price)
                         <span class="font-bold text-surface-800 text-sm">{{ number_format($product->regular_price, 0, ',', '.') }}đ</span>
                         @else
-                        <span class="text-xs text-surface-400">Liên hệ báo giá</span>
+                        <span class="text-xs text-surface-500">Liên hệ báo giá</span>
                         @endif
                     </div>
                 </div>
@@ -375,9 +375,9 @@
     </div>
 
     {{-- ── CTA BLOCK ───────────────────────────────────── --}}
-    <div class="mt-8 overflow-hidden rounded-2xl bg-gradient-to-r from-primary-600 to-primary-800 p-6 text-center text-white sm:p-8">
+    <div class="mt-8 overflow-hidden rounded-2xl bg-gradient-to-r from-primary-700 to-primary-800 p-6 text-center text-white sm:p-8">
         <h2 class="text-xl font-bold sm:text-2xl"> Nhận Báo Giá Chính Xác</h2>
-        <p class="mt-2 text-sm text-primary-100">
+        <p class="mt-2 text-sm text-white">
             Bảng giá trên chỉ mang tính tham khảo. Liên hệ để nhận báo giá chính xác theo nhu cầu thực tế của bạn.
         </p>
         <div class="mt-4 flex flex-wrap justify-center gap-3">
