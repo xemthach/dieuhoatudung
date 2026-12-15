@@ -29,6 +29,19 @@ test('Owner saves global and module fact policies and verifies effective fixture
     await expect(page.getByRole('row').filter({hasText:'btu_per_m2'})).toContainText('WARN · MODULE');
     await page.getByRole('button',{name:'Test fixture BTU/m²',exact:true}).click();
     await expect(page.getByRole('status').filter({hasText:'fact_policy_warn'})).toBeVisible();
+    for (const mode of ['REVIEW_REQUIRED', 'WARN']) {
+        await page.getByLabel('Mode btu_per_m2', { exact: true }).selectOption(mode);
+        await page.getByLabel('Lý do thay đổi').fill('Verify saved Blog policy: ' + mode);
+        await page.getByRole('button', { name: /Lưu thay đổi \(1\)/ }).click();
+        await expect(page.getByRole('row').filter({ hasText: 'btu_per_m2' })).toContainText(mode + ' · MODULE');
+        await page.reload();
+        await page.getByLabel('Phạm vi').selectOption('blog');
+        await expect(page.getByLabel('Mode btu_per_m2', { exact: true })).toHaveValue(mode);
+        const worker = JSON.parse(execFileSync('php', ['tests/browser/import-governance-fixture.php', 'fact-policy'], { encoding: 'utf8' }));
+        expect(worker).toEqual({ stored: mode, effective: mode });
+        await page.getByRole('button', { name: 'Test fixture BTU/m²', exact: true }).click();
+        await expect(page.getByRole('status').filter({ hasText: 'fact_policy_' + mode.toLowerCase() })).toBeVisible();
+    }
     for (const width of [375, 768, 1024, 1440, 1920]) {
         await page.setViewportSize({width, height:900});
         const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);

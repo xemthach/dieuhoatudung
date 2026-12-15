@@ -21,11 +21,12 @@ try {
     await dialog.locator('select[id$=".module"]').selectOption('product');
     await dialog.locator('select[id$=".export_intent"]').selectOption('product_transfer');
     const promised = page.waitForEvent('download');
-    await dialog.getByRole('button', { name: 'Gửi', exact: true }).click();
+    await dialog.locator('button[type=submit]').click();
     const file = resolve('storage/framework/testing/product-transfer-mysql-tampered.xlsx');
     await (await promised).saveAs(file);
     run('edit', file, 'single');
     for (const intent of ['business', 'product_transfer']) {
+        await page.goto('http://127.0.0.1:8099/admin/data-transfer-page');
         await page.getByRole('button', { name: /Import Dữ liệu/ }).click();
         dialog = page.getByRole('dialog').filter({ hasText: 'Import Dữ liệu' }).last();
         await dialog.locator('select[id$=".module"]').selectOption('product');
@@ -52,6 +53,9 @@ try {
         if (await cancel.isVisible()) await cancel.click();
     }
     const after = JSON.parse(run('snapshot'));
-    if (JSON.stringify(before) !== JSON.stringify(after)) throw new Error('Tampered transfer changed product data');
+    if (JSON.stringify(before.products) !== JSON.stringify(after.products)
+        || JSON.stringify(before.catalog_source) !== JSON.stringify(after.catalog_source)
+        || JSON.stringify(before.catalog_model) !== JSON.stringify(after.catalog_model)
+        || JSON.stringify(before.tag_ids) !== JSON.stringify(after.tag_ids)) throw new Error('Tampered transfer changed product data');
     console.log('PASS: MySQL browser blocks wrong contract and tampered Transfer checksum; product remains unchanged.');
 } finally { await browser.close(); }

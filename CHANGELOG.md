@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.33.25-rc.4] - 2026-12-16
+
+- Quick Quote lưu được yêu cầu cho Product thiếu BTU và tái sử dụng snapshot an toàn.
+- Cập nhật dependency PHP và CSS build theo advisory của lockfile. Đồng bộ tài nguyên Filament theo bản đã khóa.
+- Bổ sung Playwright Quick Quote desktop/mobile, vòng hai chiều của Fact Check Policy và kiểm tra Excel năm sản phẩm.
+- Xem [runbook RC4](docs/deploy-v1.33.25-rc.4.md).
+
 ## [1.33.25-rc.3] - 2026-12-15 — Product Business Edit và Fact Check
 
 - Phân biệt file Business Edit với Transfer/Restore trước khi xử lý; Transfer vẫn bắt buộc checksum hợp lệ. Import tạo mới báo rõ khi Product đã tồn tại.

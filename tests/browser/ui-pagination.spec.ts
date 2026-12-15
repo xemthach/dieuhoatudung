@@ -3,7 +3,8 @@ import fs from 'node:fs';
 import { expect, test } from '@playwright/test';
 
 test('catalogue pagination stays proportional at supported viewport widths', async ({ page }) => {
-    test.setTimeout(180_000);
+    // This scenario loads and captures 50 route and viewport combinations.
+    test.setTimeout(300_000);
     const state = JSON.parse(execFileSync('php', ['tests/browser/ui-pagination-fixture.php'], { encoding: 'utf8' }));
     const evidence = 'storage/framework/testing/ui-pagination';
     fs.mkdirSync(evidence, { recursive: true });

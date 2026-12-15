@@ -1,5 +1,9 @@
 # Triển khai Điều Hòa Tủ Đứng
 
+## Release candidate v1.33.25-rc.4
+
+Xem [ki?m tra staging v? quy tr?nh RC4](docs/deploy-v1.33.25-rc.4.md).
+
 ## Release candidate v1.33.25-rc.3
 
 Dùng [runbook v1.33.25-rc.3](docs/deploy-v1.33.25-rc.3.md) để nâng cấp theo tag, đối chiếu bản sao và kiểm tra Product Business Edit cùng Fact Check. Xác nhận SHA đang chạy trực tiếp trên máy chủ trước khi chuẩn bị proof.

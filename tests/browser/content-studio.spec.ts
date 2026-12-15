@@ -46,7 +46,9 @@ test('Blog Studio generates grounded sections and image, edits caption and saves
     for (const width of [375, 768, 1024, 1440, 1920]) {
         await page.setViewportSize({ width, height: 900 });
         await expect(preview.locator('article img')).toHaveCount(1);
-        expect(await preview.locator('article img').evaluate((image: HTMLImageElement) => image.complete && image.naturalWidth > 0)).toBe(true);
+        const image = preview.locator('article img');
+        await image.scrollIntoViewIfNeeded();
+        await expect.poll(() => image.evaluate((element: HTMLImageElement) => element.complete && element.naturalWidth > 0)).toBe(true);
         expect(await preview.evaluate(element => element.scrollWidth <= element.clientWidth + 2)).toBe(true);
         await preview.locator('article h1').scrollIntoViewIfNeeded();
         await page.screenshot({ path: `storage/framework/testing/content-studio-preview-${width}.png` });

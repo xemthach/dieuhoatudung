@@ -19,7 +19,7 @@ if (! app()->environment('testing') || config('database.default') !== 'mysql'
 }
 $stateFile = storage_path('framework/testing/product-edit-mysql-state.json');
 $command = $argv[1] ?? '';
-if ($command === 'setup') {
+if (in_array($command, ['setup', 'setup-five'], true)) {
     $password = bin2hex(random_bytes(20));
     $user = User::factory()->create(['password' => Hash::make($password), 'is_active' => true]);
     $user->assignRole(Role::findOrCreate('super_admin', 'web'));
@@ -41,6 +41,18 @@ if ($command === 'setup') {
     ]);
     $tag = Tag::firstOrCreate(['slug' => 'e2e-business-tag'], ['name' => 'E2E business tag']);
     $product->tags()->syncWithoutDetaching([$tag->id]);
+    if ($command === 'setup-five') {
+        for ($row = 2; $row <= 5; $row++) {
+            $sku = sprintf('E2E-BUSINESS-%03d', $row);
+            if (! Product::where('sku', $sku)->exists()) {
+                Product::factory()->create([
+                    'sku' => $sku,
+                    'technical_capacity_btu' => 11800,
+                    'marketing_capacity_btu' => 12000,
+                ]);
+            }
+        }
+    }
     file_put_contents($stateFile, json_encode(['email' => $user->email, 'password' => $password, 'id' => $product->id]));
     echo 'Fixture ready';
 } elseif ($command === 'edit') {
@@ -65,6 +77,8 @@ if ($command === 'setup') {
     $product = Product::findOrFail($state['id']);
     echo json_encode([
         'product' => $product->getRawOriginal(),
+        'products' => Product::orderBy('id')->get()->map->getRawOriginal()->all(),
+        'latest_import' => App\Models\DataImportJob::latest('id')->first()?->only(['status', 'updated_rows', 'skipped_rows', 'created_rows', 'failed_rows']),
         'tag_ids' => $product->tags()->orderBy('tags.id')->pluck('tags.id')->all(),
         'catalog_source' => $product->catalogSource?->getRawOriginal(),
         'catalog_model' => $product->catalogModel?->getRawOriginal(),

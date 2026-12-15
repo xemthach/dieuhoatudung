@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, rmSync, symlinkSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 
 const browserDatabase = resolve('storage/framework/testing/product-data-governance-browser-isolated.sqlite');
@@ -8,6 +8,7 @@ export default function globalSetup(): void {
     const browserEnvironment = {
         ...process.env,
         APP_ENV: 'testing',
+        APP_LOCALE: 'vi',
         BROWSER_ALLOW_REAL_PROVIDER: '0',
         AI_PRODUCT_REAL_PROVIDER_TEST: '0',
         AI_GUARD_REAL_PROVIDER_TEST: '0',
@@ -26,6 +27,13 @@ export default function globalSetup(): void {
         SESSION_DRIVER: 'database',
         MAIL_MAILER: 'array',
     };
+
+    const mediaRoot = resolve('storage/app/public');
+    const mediaLink = resolve('public/storage');
+    if (!existsSync(mediaLink)) {
+        mkdirSync(mediaRoot, { recursive: true });
+        symlinkSync(mediaRoot, mediaLink, process.platform === 'win32' ? 'junction' : 'dir');
+    }
 
     mkdirSync(dirname(browserDatabase), { recursive: true });
     rmSync(resolve(browserEnvironment.APP_CONFIG_CACHE), { force: true });

@@ -4,10 +4,10 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 const run = (command, ...args) => execFileSync('php', ['tests/browser/product-business-mysql-fixture.php', command, ...args], { encoding: 'utf8' });
-run('setup');
+const variant = ['single', 'unchanged', 'five'].includes(process.env.PRODUCT_E2E_VARIANT) ? process.env.PRODUCT_E2E_VARIANT : 'multi';
+run(variant === 'five' ? 'setup-five' : 'setup');
 const state = JSON.parse(readFileSync('storage/framework/testing/product-edit-mysql-state.json', 'utf8'));
 const before = JSON.parse(run('snapshot'));
-const variant = ['single', 'unchanged'].includes(process.env.PRODUCT_E2E_VARIANT) ? process.env.PRODUCT_E2E_VARIANT : 'multi';
 const browser = await chromium.launch({ executablePath: 'C:/Program Files/Google/Chrome/Application/chrome.exe', headless: true });
 const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
 const assert = (condition, message) => { if (!condition) throw new Error(message); };
@@ -24,7 +24,7 @@ try {
     await dialog.locator('select[id$=".export_intent"]').waitFor();
     await dialog.locator('select[id$=".export_intent"]').selectOption('business_edit');
     const downloadPromise = page.waitForEvent('download', { timeout: 15000 }).catch(() => null);
-    await dialog.getByRole('button', { name: 'Gửi', exact: true }).click();
+    await dialog.locator('button[type=submit]').click();
     const download = await downloadPromise;
     if (!download) {
         console.error('Export dialog:', await dialog.innerText().catch(() => 'closed'));
@@ -32,7 +32,7 @@ try {
     }
     const file = resolve('storage/framework/testing/product-edit-mysql-e2e.xlsx');
     await download.saveAs(file);
-    if (variant !== 'unchanged') execFileSync('powershell.exe', ['-NoProfile', '-File', 'tests/browser/product-business-edit-excel.ps1', '-WorkbookPath', file, '-Variant', variant], { stdio: 'pipe' });
+    if (variant !== 'unchanged') execFileSync('powershell.exe', ['-NoProfile', '-File', 'tests/browser/product-business-edit-excel.ps1', '-WorkbookPath', file, '-Variant', variant === 'five' ? 'single' : variant], { stdio: 'pipe' });
     await page.getByRole('button', { name: /Import Dữ liệu/ }).click();
     dialog = page.getByRole('dialog').filter({ hasText: 'Import Dữ liệu' }).last();
     await dialog.locator('select[id$=".module"]').selectOption('product');
@@ -52,6 +52,7 @@ try {
     await page.getByText('E2E Old Product Name', { exact: true }).first().waitFor();
     if (variant !== 'unchanged') await page.getByText('E2E New Product Name', { exact: true }).first().waitFor();
     else await page.getByText(/Không đổi: 1/).waitFor();
+    if (variant === 'five') await page.getByText(/Không đổi: 4/).waitFor();
     if (variant === 'multi') {
         for (const value of ['E2E Original Short Description', 'E2E New Short Description', 'E2E Original SEO', 'E2E New SEO', 'E2E Original SEO Description', 'E2E New SEO Description']) {
             await page.getByText(value, { exact: true }).first().waitFor();
@@ -61,6 +62,13 @@ try {
     await page.getByRole('button', { name: /và Import/i }).click();
     await page.waitForURL(/import-result-page/, { timeout: 30000 });
     const afterSnapshot = JSON.parse(run('snapshot'));
+    if (variant === 'five') {
+        assert(before.products.length === 5 && afterSnapshot.products.length === 5, 'Expected five products with no duplicates');
+        assert(JSON.stringify(before.products.slice(1)) === JSON.stringify(afterSnapshot.products.slice(1)), 'Unchanged products were modified');
+        const result = afterSnapshot.latest_import;
+        assert(result.status === 'completed' && result.updated_rows === 1 && result.skipped_rows === 4
+            && result.created_rows === 0 && result.failed_rows === 0, 'Unexpected import result');
+    }
     const after = afterSnapshot.product;
     const original = before.product;
     const changed = variant === 'unchanged' ? [] : ['name', 'updated_at', ...(variant === 'multi' ? ['short_description', 'seo_title', 'seo_description'] : [])];
@@ -79,10 +87,11 @@ try {
     await dialog.locator('select[id$=".module"]').selectOption('product');
     await dialog.locator('select[id$=".export_intent"]').selectOption('business_edit');
     const reexportPromise = page.waitForEvent('download');
-    await dialog.getByRole('button', { name: 'Gửi', exact: true }).click();
+    await dialog.locator('button[type=submit]').click();
     const reexport = await reexportPromise;
     const reexportFile = resolve('storage/framework/testing/product-edit-mysql-reexport.xlsx');
     await reexport.saveAs(reexportFile);
     run('verify-export', reexportFile, variant);
+    if (variant === 'five') console.log('Updated: 1 | Unchanged: 4 | Duplicates: 0 | Technical data changed: 0');
     console.log(`PASS: MySQL browser export, ${variant} edit, preview old/new, confirm, unrelated product columns preserved, re-export verified.`);
 } finally { await browser.close(); }
