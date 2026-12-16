@@ -2,6 +2,12 @@
 
 Ứng viên kế tiếp của v1.33.25-rc.3. Quick Quote dùng giá trị công suất đã đọc từ snapshot, giữ NULL khi catalogue chưa có công suất hiển thị và kiểm tra phạm vi kiểu dữ liệu MySQL. Các bản cập nhật Laravel, Filament, Livewire, Symfony và dependency liên quan xử lý advisory của lockfile. Vite và tài nguyên Filament được dựng lại theo phiên bản đã khóa.
 
+## Evidence riêng cho Product Governance
+
+Bộ kiểm thử và môi trường staging cần bản coverage tại `storage/app/private/reports/marketing_capacity_pdf_source_coverage.json` cùng hai PDF Gree khai báo trong `resources/catalog/gree_physical_category_sections_reviewed.json`. Cấp các tệp này qua kênh lưu trữ riêng. Dùng đường dẫn tương đối và SHA-256 của từng PDF trong manifest để đối chiếu trước khi sao chép. Kiểm tra coverage thuộc đúng phiên bản dữ liệu đang diễn tập.
+
+Chạy `php artisan products:governance-health --json` trên staging. Nếu nhận `EVIDENCE_MISSING` hoặc `EVIDENCE_MISMATCH`, bổ sung đúng tệp đã xác minh rồi kiểm tra lại trước khi duyệt. [Hướng dẫn catalogue](catalogue-dataset-release.md)
+
 ## Điều kiện staging
 
 1. Xác minh SHA nhánh, trạng thái migration và lockfile. RC4 kế thừa migration AI Content/Media từ RC1, cấu hình AI và registry Dealer. Từ RC3 hiện tại chỉ có thay đổi code, dependency, asset và test.

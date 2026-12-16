@@ -79,6 +79,7 @@ $u->assignRole(Role::firstOrCreate(['name' => 'super_admin', 'guard_name' => 'we
 foreach ([['name' => 'Dealer Nearby', 'latitude' => 10.01, 'longitude' => 106], ['name' => 'Dealer Far', 'latitude' => 11, 'longitude' => 106], ['name' => 'Dealer No Coordinates']] as $row) {
     Dealer::firstOrCreate(['name' => $row['name']], $row + ['address_line' => '123 Dealer Street', 'province_id' => $p->id, 'ward_id' => $w->id, 'is_active' => true]);
 }
+Dealer::where('name', 'Dealer Far')->firstOrFail()->brands()->syncWithoutDetaching([$b->id]);
 $state = ['email' => $u->email, 'password' => $password, 'province' => $p->id, 'ward' => $w->id, 'province2' => $p2->id, 'ward2' => $w2->id,
     'legacy_province' => $lp->id, 'legacy_district' => $ld->id, 'legacy_ward' => $lw->id, 'brand' => $b->id, 'category' => $c->id, 'service' => $s->id, 'user_id' => $u->id];
 file_put_contents($path, json_encode($state));
