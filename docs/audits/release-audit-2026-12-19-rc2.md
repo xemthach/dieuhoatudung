@@ -80,7 +80,7 @@ All are additive. The disposable MySQL rehearsal `rc2_rehearsal_tmp_20261219` ra
 pm run build passed on the merge worktree.
 - Product #739 was not mutated during candidate preparation. Its ID, SKU, model and category were read from the separate Local database. Product #650 authenticated admin E2E has no dedicated candidate fixture and remains staging/manual coverage.
 - Quick Quote server-authoritative capacity behavior is covered by the adapted RC4 assertion. An explicit client capacity cannot override the catalogue snapshot.
-- Migration rehearsal before counts were products=0, aqs=0, aqables=0, quote_requests=0, leads=0, dealers=0, catalog_sources=0, catalog_models=0, i_product_jobs=0, i_product_drafts=0, and the two HVAC bundle tables absent. After counts preserved all existing zero values and created hvac_bundles=0, hvac_bundle_items=0.
+- Migration rehearsal before counts were products=0, faqs=0, faqables=0, quote_requests=0, leads=0, dealers=0, catalog_sources=0, catalog_models=0, ai_product_jobs=0, ai_product_drafts=0, and the two HVAC bundle tables absent. After counts preserved all existing zero values and created hvac_bundles=0, hvac_bundle_items=0.
 ## Known blockers and limits
 
 - The 144 historical FAQ Product pivots pointing to missing Product IDs remain preserved and unmapped. This candidate does not infer remappings.
