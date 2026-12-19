@@ -26,7 +26,7 @@ test('Owner saves global and module fact policies and verifies effective fixture
     await page.getByLabel('Mode btu_per_m2',{exact:true}).selectOption('WARN');
     await page.getByLabel('Lý do thay đổi').fill('Educational Blog review warning');
     await page.getByRole('button',{name:/Lưu thay đổi \(1\)/}).click();
-    await expect(page.getByRole('row').filter({hasText:'btu_per_m2'})).toContainText('WARN · MODULE');
+    await expect(page.locator('tr[wire\\:key="fact-policy-blog-btu_per_m2"]')).toContainText('WARN · MODULE');
     await page.getByRole('button',{name:'Test fixture BTU/m²',exact:true}).click();
     await expect(page.getByRole('status').filter({hasText:'fact_policy_warn'})).toBeVisible();
     for (const width of [375, 768, 1024, 1440, 1920]) {

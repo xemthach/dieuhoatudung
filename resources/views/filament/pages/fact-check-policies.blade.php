@@ -1,56 +1,27 @@
 <x-filament-panels::page>
     @php($summary = $this->summary())
-    <div class="grid grid-cols-2 gap-4 md:grid-cols-5">
-        @foreach(['total'=>'Tổng quy tắc','configurable'=>'Có thể chỉnh','system'=>'Bắt buộc','configured'=>'Đã tùy chỉnh','review'=>'Cần duyệt'] as $key=>$label)
-            <x-filament::section><span class="text-sm text-gray-500">{{ $label }}</span><strong class="block text-xl">{{ $summary[$key] }}</strong></x-filament::section>
-        @endforeach
-    </div>
-    <x-filament::section heading="Global và Module Overrides">
-        <p>Chính sách nội dung không thay đổi quyền, protected fields, provenance, hash hoặc transaction. Quy tắc kỹ thuật bắt buộc được ghi rõ SYSTEM.</p>
-        <label>Phạm vi<select wire:model.live="scope"><option value="global">Global</option>@foreach(config('ai_fact_policies.modules') as $key=>$label)<option value="{{ $key }}">{{ $label }}</option>@endforeach</select></label>
-        <label>Lý do thay đổi<input wire:model="reason" maxlength="2000" class="w-full rounded-lg border" aria-required="true"></label>
-        @error('reason')<p role="alert">{{ $message }}</p>@enderror
-        <details><summary class="text-xs">Phiên bản {{ substr($version, 0, 20) }}…</summary><code class="break-all text-xs">{{ $version }}</code></details>
-        <x-filament::button wire:click="saveChanges" wire:loading.attr="disabled">Lưu thay đổi ({{ count($this->changes()) }})</x-filament::button>
-        <x-filament::button color="gray" wire:click="reloadPolicy" wire:confirm="Bỏ các thay đổi chưa lưu?">Bỏ thay đổi</x-filament::button>
-        @if($saveResult)<p role="status" class="mt-2 text-sm text-success-600">{{ $saveResult }}</p>@endif
-        <label class="mt-3 block">Nội dung kiểm tra <textarea wire:model="sampleContent" maxlength="5000" class="w-full rounded-lg border-gray-300"></textarea></label>
-        @error('sampleContent')<p role="alert">{{ $message }}</p>@enderror
-        <x-filament::button wire:click="testPolicy">Test fixture BTU/m²</x-filament::button>
-        @if($fixtureResult)<div role="status"><p>{{ $fixtureResult['status'] }} · {{ $fixtureResult['text'] }}</p><p class="break-all text-xs">{{ $fixtureResult['version'] }}</p>@foreach($fixtureResult['decisions'] as $decision)<p>{{ $decision['rule'] }} · {{ $decision['disposition'] }} · {{ $decision['source'] }} · {{ $decision['resolution'] }}</p>@endforeach @foreach(array_merge($fixtureResult['warnings'],$fixtureResult['blocked']) as $issue)<p>{{ $issue }}</p>@endforeach</div>@endif
-    </x-filament::section>
-    <x-filament::section heading="Danh sách quy tắc">
-        <p class="mb-3 text-sm text-gray-600">Giá trị hiệu lực lấy từ cấu hình đã lưu. Đổi các lựa chọn rồi nhấn Lưu thay đổi. Khôi phục mặc định xóa override của phạm vi hiện tại. Job đang chạy giữ snapshot lúc bắt đầu.</p>
-        <div class="mb-4 grid gap-4 md:grid-cols-4">
-            <label>Tìm rule <input wire:model.live.debounce.300ms="search" class="w-full rounded-lg border-gray-300"></label>
-            <label>Nhóm <select wire:model.live="category" class="w-full rounded-lg border-gray-300"><option value="">Tất cả</option>@foreach(collect(config('ai_fact_policies.rules'))->pluck('category')->unique() as $category)<option value="{{ $category }}">{{ $category }}</option>@endforeach</select></label>
-            <label>Hiệu lực <select wire:model.live="filterMode" class="w-full rounded-lg border-gray-300"><option value="">Tất cả</option>@foreach(\App\Services\AI\AiGuardPolicy::FACT_MODES as $mode)<option value="{{ $mode }}">{{ $mode }}</option>@endforeach</select></label>
-            <label>Loại <select wire:model.live="filterSource" class="w-full rounded-lg border-gray-300"><option value="">Tất cả</option><option value="SYSTEM">Bắt buộc</option><option value="CONFIGURABLE">Có thể chỉnh</option></select></label>
+    <div class="cml-admin-page">
+        <header class="cml-admin-page__header">
+            <div><div class="cml-admin-page__eyebrow">AI · Governance</div><h1 class="cml-admin-page__title">Chính sách kiểm tra nội dung AI</h1><p class="cml-admin-page__description">Quản lý chính sách global/module với snapshot version, nguồn hiệu lực và audit. Các rule SYSTEM không thể bị thay đổi từ UI.</p></div>
+            <span class="cml-admin-status cml-admin-status--muted">Version {{ substr($version, 0, 20) }}…</span>
+        </header>
+        <div class="cml-admin-summary-grid">
+            @foreach(['total'=>'Tổng quy tắc','configurable'=>'Có thể chỉnh','system'=>'SYSTEM locked','configured'=>'Đã tùy chỉnh','review'=>'Cần review'] as $key => $label)<div class="cml-admin-summary-card"><span class="cml-admin-summary-card__label">{{ $label }}</span><strong class="cml-admin-summary-card__value">{{ $summary[$key] }}</strong></div>@endforeach
         </div>
-        <div class="overflow-x-auto"><table class="w-full text-sm"><thead><tr><th class="px-3 py-3 text-left">Rule / nhóm</th><th class="px-3 py-3 text-left">Đã lưu</th><th class="px-3 py-3 text-left">Hiệu lực / nguồn</th><th class="px-3 py-3 text-left">Thay đổi</th></tr></thead><tbody>
-        @foreach($this->filteredRules() as $key=>$rule)
-            @php($effective=$this->effective($key))
-            <tr wire:key="fact-policy-{{ $scope }}-{{ $key }}" class="border-t border-gray-200 dark:border-white/10">
-                <td class="px-3 py-3"><strong>{{ $rule['label'] }}</strong><div class="text-xs text-gray-500">{{ $key }} · {{ $rule['category'] }}</div></td>
-                <td class="px-3 py-3">{{ ($rule['mandatory'] ?? false) ? 'Bắt buộc' : (($savedModes[$key] ?? 'INHERIT') === 'INHERIT' ? 'Chưa tùy chỉnh' : $savedModes[$key]) }}</td>
-                <td class="px-3 py-3">{{ $effective['mode'] }} · {{ $effective['source'] }}</td>
-                @if($rule['mandatory'] ?? false)
-                    <td class="px-3 py-3" colspan="2">SYSTEM — kiểm tra bắt buộc với dữ kiện kỹ thuật.</td>
-                @else
-                    <td class="px-3 py-3"><select wire:model.live="modes.{{ $key }}" aria-label="Mode {{ $key }}" class="rounded-lg border-gray-300"><option value="INHERIT">{{ $scope==='global'?'Dùng mặc định (xóa tùy chỉnh)':'Kế thừa Global' }}</option>@foreach(\App\Services\AI\AiGuardPolicy::FACT_MODES as $mode)<option value="{{ $mode }}">{{ $mode }}</option>@endforeach</select>
-                        @if(($modes[$key] ?? '') === 'AUTO_REWRITE')<label class="block text-xs">Nếu viết lại không thành công <select wire:model.live="fallbacks.{{ $key }}" aria-label="Fallback {{ $key }}" class="rounded-lg border-gray-300">@foreach(['WARN','REVIEW_REQUIRED','BLOCK'] as $mode)<option value="{{ $mode }}">{{ $mode }}</option>@endforeach</select></label>@endif</td>
-                @endif
-            </tr>
-        @endforeach
-        </tbody></table></div>
-    </x-filament::section>
-    <x-filament::section heading="Lịch sử policy">
-        @forelse($this->audits() as $audit)<p class="break-words text-sm">{{ $audit->created_at }} · {{ data_get($audit->context_json,'scope', 'Không rõ') }} · {{ data_get($audit->context_json,'rule', 'Không rõ') }} · Người #{{ data_get($audit->context_json,'actor_id', '?') }} · {{ data_get($audit->context_json,'old.mode', 'Kế thừa') }} → {{ data_get($audit->context_json,'new.mode', 'Kế thừa') }} · {{ data_get($audit->context_json,'reason', 'Không có chứng cứ') }}</p>@empty<p>Chưa có lịch sử thay đổi.</p>@endforelse
-    </x-filament::section>
-    <x-filament::section heading="Quyết định gần đây">
-        @foreach($this->decisions() as $audit)
-            <div class="mb-3"><p>{{ $audit->created_at }} · {{ data_get($audit->context_json,'module') }}</p>
-            @foreach(data_get($audit->context_json,'decisions',[]) as $decision)<p class="break-words">{{ $decision['rule'] }} · {{ $decision['disposition'] }} · {{ $decision['claim'] }} · {{ $decision['source'] }}</p>@endforeach</div>
-        @endforeach
-    </x-filament::section>
+        <x-filament::section heading="Scope và thao tác" description="Thay đổi chỉ được lưu khi có lý do; worker đang chạy giữ snapshot lúc bắt đầu.">
+            <div class="cml-admin-toolbar">
+                <label class="block text-sm font-medium">Phạm vi<select wire:model.live="scope" class="mt-1 block w-full rounded-lg border-gray-300 dark:border-gray-700 dark:bg-gray-900"><option value="global">Global</option>@foreach(config('ai_fact_policies.modules') as $key => $label)<option value="{{ $key }}">{{ $label }}</option>@endforeach</select></label>
+                <label class="block text-sm font-medium md:col-span-2">Lý do thay đổi<input wire:model="reason" maxlength="2000" aria-required="true" class="mt-1 block w-full rounded-lg border-gray-300 dark:border-gray-700 dark:bg-gray-900" placeholder="Ghi rõ lý do và phạm vi ảnh hưởng"></label>
+                <div class="flex gap-2"><x-filament::button wire:click="saveChanges" wire:loading.attr="disabled">Lưu thay đổi ({{ count($this->changes()) }})</x-filament::button><x-filament::button color="gray" wire:click="reloadPolicy" wire:confirm="Bỏ các thay đổi chưa lưu?">Hoàn tác</x-filament::button></div>
+            </div>
+            @error('reason')<p role="alert" class="mt-2 text-sm text-red-600">{{ $message }}</p>@enderror
+            @if($saveResult)<p role="status" class="mt-3 text-sm text-teal-700 dark:text-teal-300">{{ $saveResult }}</p>@endif
+        </x-filament::section>
+        <x-filament::section heading="Policy matrix" description="Configured, effective và source được lấy từ policy snapshot backend.">
+            <div class="cml-admin-toolbar mb-4"><label class="block text-sm font-medium">Tìm rule<input wire:model.live.debounce.300ms="search" class="mt-1 block w-full rounded-lg border-gray-300 dark:border-gray-700 dark:bg-gray-900" placeholder="Tên hoặc technical key"></label><label class="block text-sm font-medium">Nhóm<select wire:model.live="category" class="mt-1 block w-full rounded-lg border-gray-300 dark:border-gray-700 dark:bg-gray-900"><option value="">Tất cả</option>@foreach(collect(config('ai_fact_policies.rules'))->pluck('category')->unique() as $item)<option value="{{ $item }}">{{ $item }}</option>@endforeach</select></label><label class="block text-sm font-medium">Hiệu lực<select wire:model.live="filterMode" class="mt-1 block w-full rounded-lg border-gray-300 dark:border-gray-700 dark:bg-gray-900"><option value="">Tất cả</option>@foreach(\App\Services\AI\AiGuardPolicy::FACT_MODES as $mode)<option value="{{ $mode }}">{{ $mode }}</option>@endforeach</select></label><label class="block text-sm font-medium">Nguồn<select wire:model.live="filterSource" class="mt-1 block w-full rounded-lg border-gray-300 dark:border-gray-700 dark:bg-gray-900"><option value="">Tất cả</option><option value="SYSTEM">SYSTEM locked</option><option value="CONFIGURABLE">Có thể chỉnh</option></select></label></div>
+            <div class="cml-admin-table-wrap"><table class="cml-admin-table"><thead><tr><th>Rule</th><th>Configured</th><th>Effective</th><th>Action</th></tr></thead><tbody>@forelse($this->filteredRules() as $key => $rule) @php($effective = $this->effective($key))<tr wire:key="fact-policy-{{ $scope }}-{{ $key }}"><td><strong>{{ $rule['label'] }}</strong><div class="cml-admin-muted text-xs">{{ $rule['category'] }} · <code>{{ $key }}</code></div></td><td>{{ ($rule['mandatory'] ?? false) ? 'SYSTEM' : (($savedModes[$key] ?? 'INHERIT') === 'INHERIT' ? 'INHERITED' : $savedModes[$key]) }}</td><td><span class="cml-admin-status {{ ($effective['mandatory'] ?? false) ? 'cml-admin-status--danger' : 'cml-admin-status--success' }}">{{ $effective['mode'] }} · {{ $effective['source'] }}</span></td><td>@if($rule['mandatory'] ?? false)<span class="cml-admin-status cml-admin-status--danger">SYSTEM LOCKED</span>@else<select wire:model.live="modes.{{ $key }}" aria-label="Mode {{ $key }}" class="rounded-lg border-gray-300 text-sm dark:border-gray-700 dark:bg-gray-900"><option value="INHERIT">{{ $scope === 'global' ? 'Xóa override' : 'Kế thừa Global' }}</option>@foreach(\App\Services\AI\AiGuardPolicy::FACT_MODES as $mode)<option value="{{ $mode }}">{{ $mode }}</option>@endforeach</select>@if(($modes[$key] ?? '') === 'AUTO_REWRITE')<select wire:model.live="fallbacks.{{ $key }}" aria-label="Fallback {{ $key }}" class="mt-2 rounded-lg border-gray-300 text-sm dark:border-gray-700 dark:bg-gray-900"><option value="WARN">WARN</option><option value="REVIEW_REQUIRED">REVIEW_REQUIRED</option><option value="BLOCK">BLOCK</option></select>@endif<x-filament::button class="mt-2" size="sm" wire:click="saveRule('{{ $key }}')">Lưu rule</x-filament::button>@endif</td></tr>@empty<tr><td colspan="4" class="p-6 text-center cml-admin-muted">Không có rule phù hợp bộ lọc.</td></tr>@endforelse</tbody></table></div>
+        </x-filament::section>
+        <x-filament::section heading="Policy test" description="Kiểm tra fixture qua governance service, không gọi provider bên ngoài."><div class="grid gap-3 md:grid-cols-[1fr_auto] md:items-end"><label class="block text-sm font-medium">Nội dung mẫu<textarea wire:model="sampleContent" maxlength="5000" class="mt-1 block w-full rounded-lg border-gray-300 dark:border-gray-700 dark:bg-gray-900"></textarea></label><x-filament::button wire:click="testPolicy">Test fixture BTU/m²</x-filament::button></div>@error('sampleContent')<p role="alert" class="mt-2 text-sm text-red-600">{{ $message }}</p>@enderror @if($fixtureResult)<div role="status" class="mt-4 rounded-lg bg-gray-50 p-3 text-sm dark:bg-gray-900"><strong>{{ $fixtureResult['status'] }}</strong> · {{ $fixtureResult['text'] }}<div class="cml-admin-muted mt-1 text-xs">Policy version: {{ $fixtureResult['version'] }}</div>@foreach($fixtureResult['decisions'] as $decision)<p class="mt-1">{{ $decision['rule'] }} · {{ $decision['disposition'] }} · {{ $decision['source'] }} · {{ $decision['resolution'] ?? '' }}</p>@endforeach @foreach(array_merge($fixtureResult['warnings'] ?? [], $fixtureResult['blocked'] ?? []) as $issue)<p class="mt-1">{{ $issue }}</p>@endforeach</div>@endif</x-filament::section>
+        <x-filament::section heading="Audit history"><div class="cml-admin-table-wrap"><table class="cml-admin-table"><thead><tr><th>Thời gian</th><th>Scope / rule</th><th>Thay đổi</th><th>Lý do</th></tr></thead><tbody>@forelse($this->audits() as $audit)<tr><td>{{ $audit->created_at }}</td><td>{{ data_get($audit->context_json, 'scope', '—') }}<br><span class="cml-admin-muted text-xs">{{ data_get($audit->context_json, 'rule', '—') }}</span></td><td>{{ data_get($audit->context_json, 'old.mode', 'INHERIT') }} → {{ data_get($audit->context_json, 'new.mode', 'INHERIT') }}</td><td class="max-w-md whitespace-normal">{{ data_get($audit->context_json, 'reason', '—') }}</td></tr>@empty<tr><td colspan="4" class="p-6 text-center cml-admin-muted">Chưa có lịch sử.</td></tr>@endforelse</tbody></table></div></x-filament::section>
+    </div>
 </x-filament-panels::page>

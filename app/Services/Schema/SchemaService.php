@@ -2,6 +2,10 @@
 
 namespace App\Services\Schema;
 
+use App\Models\Product;
+use App\Services\Catalogue\HvacCatalogue;
+use App\Services\Catalogue\HvacOffers;
+use App\Services\Catalogue\HvacVariants;
 use App\Services\Product\PromotionPriceResolver;
 
 /**
@@ -130,6 +134,37 @@ class SchemaService
         if ($description !== '') $schema['description'] = $description;
         if (!empty($product->sku)) $schema['sku'] = $product->sku;
         if (!empty($product->brand?->name)) $schema['brand'] = ['@type' => 'Brand', 'name' => $product->brand->name];
+        $bundle = $product instanceof Product ? app(HvacOffers::class)->availability($product) : null;
+        $taxonomy = $product instanceof Product ? app(HvacCatalogue::class)->verifiedTaxonomy($product) : null;
+        if ($product instanceof Product && $taxonomy) {
+            foreach (app(HvacCatalogue::class)->compatibilities($product)->where('from_subject', true) as $relation) {
+                $key = match ($relation['relation']) {
+                    'FILTER_FOR' => 'isConsumableFor',
+                    'PANEL_FOR', 'RECEIVER_FOR', 'OPTIONAL_FOR' => 'isAccessoryOrSparePartFor',
+                    default => null,
+                };
+                if ($key) {
+                    $schema[$key][] = ['@type' => 'Product', 'url' => route('product.show', $relation['product']->slug)];
+                }
+            }
+            if ($variant = app(HvacVariants::class)->forProduct($product)) {
+                $schema[$variant['axis']] = $variant['label'];
+                $schema['inProductGroupWithID'] = $variant['code'];
+                $schema['isVariantOf'] = [
+                    '@type' => 'ProductGroup',
+                    'productGroupID' => $variant['code'],
+                    'name' => $variant['name'],
+                    'variesBy' => 'https://schema.org/'.$variant['axis'],
+                    'hasVariant' => array_values(array_map(fn ($member) => [
+                        '@type' => 'Product',
+                        'sku' => $member['product']->sku,
+                        'name' => $member['product']->name,
+                        'url' => route('product.show', $member['product']->slug),
+                        $variant['axis'] => $member['label'],
+                    ], $variant['members'])),
+                ];
+            }
+        }
 
         // MPN from model_code
         if (!empty($product->model_code) && (bool) ($product->model_is_mpn ?? false)) {
@@ -155,8 +190,13 @@ class SchemaService
 
         // Offer — ONLY if price exists (fixes price=0 issue)
         $resolvedPrice = app(PromotionPriceResolver::class)->resolve($product);
-        $price = $resolvedPrice['final_price'];
-        if ($price && $price > 0) {
+        $bundlePricing = $product instanceof Product ? app(HvacOffers::class)->pricing($product) : null;
+        $price = $bundlePricing['set_price'] ?? $resolvedPrice['final_price'];
+        if (($bundlePricing['pricing_mode'] ?? null) === 'QUOTE_ONLY') {
+            $price = null;
+        }
+        if ($price && $price > 0 && ($bundle === null || $bundle['complete'])
+            && ! in_array($taxonomy?->sell_mode, ['included_only', 'configurable', 'quote_only', 'service'], true)) {
             $offer = [
                 '@type' => 'Offer',
                 'priceCurrency' => 'VND',
@@ -174,6 +214,11 @@ class SchemaService
                 'contact' => 'https://schema.org/InStock',
             ];
             $stockValue = $product->stock_status?->value ?? $product->stock_status ?? 'in_stock';
+            if ($bundle !== null) {
+                $stockValue = $bundle['stock'] === null ? '' : ($bundle['stock'] > 0 ? 'in_stock' : 'out_of_stock');
+            } elseif ($taxonomy && ($quantity = app(HvacOffers::class)->itemQuantity($product)) !== null) {
+                $stockValue = $quantity > 0 ? 'in_stock' : 'out_of_stock';
+            }
             if (isset($stockMap[$stockValue])) $offer['availability'] = $stockMap[$stockValue];
 
             $schema['offers'] = $offer;
@@ -354,6 +399,6 @@ class SchemaService
     public static function toScript(array $schema): string
     {
         if (empty($schema)) return '';
-        return '<script type="application/ld+json">' . json_encode($schema, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT) . '</script>';
+        return '<script type="application/ld+json">' . json_encode($schema, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_THROW_ON_ERROR) . '</script>';
     }
 }

@@ -7,11 +7,12 @@ use App\Enums\PostStatus;
 use App\Filament\Resources\AiContentJobs\AiContentJobResource;
 use App\Jobs\GenerateBlogDraftJob;
 use App\Models\AiTechnicalLog;
+use App\Models\AiContentJob;
 use App\Models\Dealer;
-use App\Models\Faq;
 use App\Models\Post;
 use App\Models\Tag;
 use App\Services\AI\AIProviderPool;
+use App\Services\Faq\FaqPublicationService;
 use Filament\Actions\Action;
 use Filament\Actions\DeleteAction;
 use Filament\Notifications\Notification;
@@ -147,8 +148,16 @@ class EditAiContentJob extends EditRecord
                         AIContentJobStatus::CompletedWithWarnings,
                     ], true) && ! empty($this->record->output_draft))
                 ->action(function () {
+                    $this->record->refresh();
                     abort_unless(auth()->user()?->can('post.create'), 403);
                     abort_if(data_get($this->record->input_payload, 'target_type') === Dealer::class, 403);
+                    abort_unless(empty(data_get($this->record->input_payload, 'target_post_id')), 403);
+                    abort_unless(in_array($this->record->status, [
+                        AIContentJobStatus::Completed,
+                        AIContentJobStatus::CompletedVerified,
+                        AIContentJobStatus::CompletedWithWarnings,
+                    ], true), 403);
+                    abort_if(empty($this->record->output_draft), 403);
                     $record = $this->record;
                     $meta = is_array($record->output_meta) ? $record->output_meta : [];
                     $payload = is_array($record->input_payload) ? $record->input_payload : [];
@@ -172,7 +181,7 @@ class EditAiContentJob extends EditRecord
                     ]);
 
                     $this->syncTags($post, $record->output_tags ?? []);
-                    $this->syncFaq($post, $record->output_faq ?? []);
+                    $this->syncFaq($post, $record->output_faq ?? [], $record);
 
                     if (! empty($payload['product_id'])) {
                         $post->products()->syncWithoutDetaching([(int) $payload['product_id']]);
@@ -249,24 +258,27 @@ class EditAiContentJob extends EditRecord
         }
     }
 
-    private function syncFaq(Post $post, array $faqItems): void
+    private function syncFaq(Post $post, array $faqItems, AiContentJob $job): void
     {
-        $sort = 1;
+        $publisher = app(FaqPublicationService::class);
+        $verified = data_get($job->output_meta, 'ai_governance.used_facts')
+            ?? data_get($job->output_meta, 'used_verified_facts')
+            ?? data_get($job->output_meta, 'verified');
 
         foreach ($faqItems as $item) {
             if (empty($item['question']) || empty($item['answer'])) {
                 continue;
             }
 
-            $faq = Faq::create([
+            $publisher->candidate([
                 'question' => $item['question'],
                 'answer' => $item['answer'],
                 'group' => 'blog',
-                'sort_order' => $sort,
-                'is_active' => true,
-            ]);
-
-            $post->faqs()->attach($faq->id, ['sort_order' => $sort++]);
+                'source_type' => 'ai',
+                'provenance' => ['job_id' => $job->id] + array_filter([
+                    'verified' => $verified,
+                ], fn ($value) => $value !== null && $value !== []),
+            ], $post);
         }
     }
 }

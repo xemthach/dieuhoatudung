@@ -6,7 +6,9 @@ use App\Models\Dealer;
 use App\Models\Redirect;
 use App\Services\DataTransfer\Contracts\ImportHandlerInterface;
 use App\Services\DataTransfer\DealerDataContract;
+use App\Services\Dealer\DealerOnboardingSettings;
 use App\Services\Dealer\DealerValidation;
+use App\Services\SlugGeneratorService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\ValidationException;
@@ -34,11 +36,17 @@ final class DealerImportHandler implements ImportHandlerInterface
                 throw new \InvalidArgumentException('Đổi slug công khai tại trang sửa Đại lý để lưu redirect 301.');
             }
             $merged = array_replace($existing?->getRawOriginal() ?? [], $data);
+            $generateCode = ! $existing && blank($merged['code'] ?? null)
+                && $matchingKey === 'slug' && filled($merged['slug'] ?? null)
+                && app(DealerOnboardingSettings::class)->get('auto_generate_code');
+            if ($generateCode && $merged['slug'] !== app(SlugGeneratorService::class)->normalize($merged['slug'], 'dai-ly')) {
+                throw new \InvalidArgumentException('Import thiếu mã cần slug chuẩn, ổn định để đối chiếu khi chạy lại.');
+            }
             if (filled($merged['slug'] ?? null) && Redirect::withTrashed()->where('source_url', route('dealers.show', $merged['slug'], false))->exists()) {
                 throw new \InvalidArgumentException('Slug đã dành cho URL lịch sử.');
             }
             Validator::make($merged, [
-                'code' => ['required', 'string', 'max:255'], 'slug' => ['nullable', 'string', 'max:200'],
+                'code' => [$generateCode ? 'nullable' : 'required', 'string', 'max:255'], 'slug' => ['nullable', 'string', 'max:200'],
                 'short_description' => ['nullable', 'string', 'max:1000'], 'description' => ['nullable', 'string', 'max:1000000'],
                 'seo_title' => ['nullable', 'string', 'max:255'], 'seo_description' => ['nullable', 'string', 'max:1000'],
                 'sort_order' => ['sometimes', 'integer'], 'logo' => ['nullable', 'string', 'max:1000'], 'cover_image' => ['nullable', 'string', 'max:1000'],
@@ -97,7 +105,7 @@ final class DealerImportHandler implements ImportHandlerInterface
             }
 
             return ! $existing ? 'created' : ($changed ? 'updated' : 'skipped');
-        });
+        }, attempts: 5);
     }
 
     private function attributes(array $row, ?Dealer $existing): array

@@ -8,13 +8,12 @@ use Filament\Actions\DetachAction;
 use Filament\Actions\DetachBulkAction;
 use Filament\Actions\EditAction;
 use Filament\Forms\Components\TextInput;
-use Filament\Forms\Components\Textarea;
-use Filament\Forms\Components\Toggle;
 use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Schemas\Schema;
 use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Model;
 
 /**
  * Shared FaqsRelationManager — attach existing FAQs to any entity.
@@ -26,44 +25,42 @@ class FaqsRelationManager extends RelationManager
 
     protected static ?string $title = 'Câu hỏi thường gặp (FAQ)';
 
+    public static function canViewForRecord(Model $ownerRecord, string $pageClass): bool
+    {
+        if (! parent::canViewForRecord($ownerRecord, $pageClass)) {
+            return false;
+        }
+
+        return (bool) auth()->user()?->can('faq.view');
+    }
+
     public function form(Schema $schema): Schema
     {
         return $schema->components([
-            Textarea::make('question')
-                ->label('Câu hỏi')
-                ->required()
-                ->columnSpanFull(),
-
-            Textarea::make('answer')
-                ->label('Trả lời')
-                ->required()
-                ->rows(4)
-                ->columnSpanFull(),
-
-            TextInput::make('group')
-                ->label('Nhóm FAQ'),
-
             TextInput::make('sort_order')
-                ->label('Thứ tự (trong FAQ chung)')
+                ->label('Thứ tự trong trang này')
                 ->numeric()
                 ->default(0),
-
-            Toggle::make('is_active')
-                ->label('Kích hoạt')
-                ->default(true),
-        ])->columns(2);
+        ]);
     }
 
     public function table(Table $table): Table
     {
+        $canEditFaq = fn (): bool => (bool) auth()->user()?->can('faq.edit');
+        $canAttach = fn (): bool => (bool) (auth()->user()?->can('faq.edit') || auth()->user()?->can('faq.create'));
+
         return $table
             ->recordTitleAttribute('question')
-            ->reorderable('sort_order') // pivot sort_order
+            ->reorderable('sort_order')
             ->columns([
                 TextColumn::make('question')
                     ->label('Câu hỏi')
                     ->limit(60)
                     ->searchable(),
+
+                TextColumn::make('status')
+                    ->label('Trạng thái')
+                    ->badge(),
 
                 TextColumn::make('group')
                     ->label('Nhóm')
@@ -84,6 +81,7 @@ class FaqsRelationManager extends RelationManager
                 AttachAction::make()
                     ->preloadRecordSelect()
                     ->recordSelectSearchColumns(['question', 'group'])
+                    ->visible($canAttach)
                     ->form(fn (AttachAction $action): array => [
                         $action->getRecordSelect(),
                         TextInput::make('sort_order')
@@ -94,18 +92,21 @@ class FaqsRelationManager extends RelationManager
             ])
             ->recordActions([
                 EditAction::make()
-                    ->label('Sửa pivot')
+                    ->label('Sửa thứ tự (pivot)')
+                    ->visible($canEditFaq)
                     ->form([
                         TextInput::make('sort_order')
                             ->label('Thứ tự trong trang này')
                             ->numeric()
                             ->default(0),
                     ]),
-                DetachAction::make(),
+                DetachAction::make()
+                    ->visible($canEditFaq),
             ])
             ->toolbarActions([
                 BulkActionGroup::make([
-                    DetachBulkAction::make(),
+                    DetachBulkAction::make()
+                        ->visible($canEditFaq),
                 ]),
             ]);
     }

@@ -103,6 +103,26 @@ class CalculatorEquipmentTypeRecommendationTest extends TestCase
         $this->assertSame(24000, $result['summary']['market_reference_envelope']['verified_max_btu']);
     }
 
+    public function test_legacy_technical_capacity_is_candidate_only_when_governed_marketing_data_is_missing(): void
+    {
+        $product = $this->product('Điều hòa treo tường 24.000 BTU candidate', 'Điều hòa > Điều hòa treo tường', 24000);
+        $product->forceFill([
+            'marketing_capacity_btu' => null,
+            'taxonomy_status' => null,
+            'marketing_capacity_status' => null,
+            'technical_capacity_btu' => 24000,
+            'technical_specs_source' => 'PRODUCT_TRANSFER',
+        ])->saveQuietly();
+
+        $result = $this->recommend(24000, 'wall_mounted');
+
+        $this->assertSame('CANDIDATE_FIT', $result['summary']['matching_tier']);
+        $this->assertSame(EquipmentSuitabilityStatus::POSSIBLE_BUT_REVIEW_REQUIRED->value, $result['summary']['status']);
+        $this->assertContains('WITHIN_RECOMMENDED_RANGE', $result['summary']['reason_codes']);
+        $this->assertContains('RECOMMENDED_PRODUCTS', $result['summary']['reason_codes']);
+        $this->assertSame([$product->id], $result['products']->pluck('id')->all());
+    }
+
     public function test_large_load_escalates_without_auto_recommending_vrf(): void
     {
         $this->product('Dàn nóng VRF 100.000 BTU', 'Điều hòa > Điều hòa trung tâm VRF/GMV', 100000);

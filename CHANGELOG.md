@@ -2,6 +2,18 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.33.26-rc.1] - 2026-12-19 — FAQ, Dealer và HVAC Bundle Builder
+
+- Tái cấu trúc FAQ theo pagination server-side 12 câu mỗi trang, search toàn corpus, Vietnamese normalization, debounce/race protection, accordion accessible, feedback, zero-result analytics và FAQ Control Center.
+- Bổ sung governance cho FAQ với topic, review, provenance, evidence, revision, feedback, anonymous search analytics và AI candidate workflow. AI FAQ vẫn cần human review trước publish.
+- Bổ sung Dealer onboarding, stable code/slug, địa giới, media workflow, AI draft controls và browser regression.
+- Bổ sung HVAC catalogue graph với component evidence, taxonomy, compatibility, systems, bundles, variants, inventory, warranty và exchange contract.
+- Chuyển Product Edit sang Product Bundle Builder tiếng Việt. Admin chọn loại máy, hình thức bán, thành phần và pricing mode bằng ngôn ngữ nghiệp vụ. Bundle thiếu evidence được giữ ở trạng thái candidate.
+- Sửa Quick Quote null-capacity HTTP 500, chống gửi trùng, outbox notification retry và mobile/desktop feedback.
+- Bảo toàn Product Transfer v2, Business Edit, Product identity, catalogue provenance và các trường Product hiện hữu.
+- Verification trên Local gồm 987 PHPUnit cases với 986 pass, 1 skip, 5.885 assertions, Vite build pass, HVAC browser 2/2, Dealer browser 3/3 và FAQ browser rerun pass 3/3. Full FAQ browser lần chạy song song có một ca race timeout và đã chạy lại riêng thành công.
+- Release candidate này chưa được deploy Production. Xem [audit tổng hợp](docs/audits/release-audit-2026-12-19.md) và [runbook Live](docs/deploy-v1.33.26-rc.1.md).
+
 ## [1.33.25-rc.3] - 2026-12-15 — Product Business Edit và Fact Check
 
 - Phân biệt file Business Edit với Transfer/Restore trước khi xử lý; Transfer vẫn bắt buộc checksum hợp lệ. Import tạo mới báo rõ khi Product đã tồn tại.

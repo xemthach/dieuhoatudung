@@ -140,6 +140,7 @@ class EditProduct extends EditRecord
     {
         return [
             ...ContentStudioActions::make('product'),
+            \App\Filament\Resources\Products\Schemas\HvacProductActions::make($this->record),
             Action::make('ai_product_generate')
                 ->label('Tạo nội dung AI')
                 ->icon('heroicon-o-sparkles')

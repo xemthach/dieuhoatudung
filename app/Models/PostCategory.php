@@ -28,6 +28,14 @@ class PostCategory extends Model
 
     public function faqs(): MorphToMany
     {
-        return $this->morphToMany(Faq::class, 'faqable');
+        return $this->morphToMany(Faq::class, 'faqable')
+            ->withPivot('sort_order')
+            ->withTimestamps()
+            ->orderByPivot('sort_order');
+    }
+
+    public function activeFaqs(): MorphToMany
+    {
+        return $this->faqs()->published();
     }
 }

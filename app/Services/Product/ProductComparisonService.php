@@ -2,6 +2,7 @@
 
 namespace App\Services\Product;
 
+use App\Services\Catalogue\HvacProductView;
 use App\Exports\ProductComparisonExport;
 use App\Models\Product;
 use App\Services\DataTransfer\SpreadsheetFileGuard;
@@ -119,14 +120,16 @@ class ProductComparisonService
             return [];
         }
 
-        $schemaGrouped = $this->buildSchemaGroupedSpecs($products);
+        $hvac = $products->mapWithKeys(fn (Product $product) => [$product->id => app(HvacProductView::class)->forProduct($product)])->all();
+        $schemaGrouped = $this->buildSchemaGroupedSpecs($products, $hvac);
+        $reviewed = $this->buildHvacGroupedSpecs($products, $hvac);
         if ($schemaGrouped !== []) {
-            return [...$schemaGrouped, ...$this->buildDossierGroupedSpecs($products)];
+            return [...$schemaGrouped, ...$reviewed, ...$this->buildDossierGroupedSpecs($products)];
         }
 
         $productSpecs = [];
         foreach ($products as $product) {
-            $productSpecs[$product->id] = $this->extractAllSpecs($product);
+            $productSpecs[$product->id] = $this->extractAllSpecs($product, HvacProductView::supportsLegacyCapacity($hvac[$product->id]['taxonomy']));
         }
 
         $grouped = [];
@@ -195,7 +198,25 @@ class ProductComparisonService
             $grouped['Thông số khác'] = $ungroupedRows;
         }
 
-        return [...$grouped, ...$this->buildDossierGroupedSpecs($products)];
+        return [...$grouped, ...$reviewed, ...$this->buildDossierGroupedSpecs($products)];
+    }
+
+    private function buildHvacGroupedSpecs(Collection $products, array $hvac): array
+    {
+        $rows = [];
+        foreach ($products->values() as $index => $product) {
+            foreach ($hvac[$product->id]['attributes'] as $attribute) {
+                $key = $attribute['code'];
+                $rows[$key] ??= ['key' => 'hvac_'.$key, 'label' => $attribute['label'], 'values' => array_fill(0, $products->count(), '—')];
+                $value = $attribute['value'];
+                $rows[$key]['values'][$index] = trim((is_bool($value) ? ($value ? 'Có' : 'Không') : (string) $value).' '.($attribute['unit'] ?? ''));
+            }
+        }
+        foreach ($rows as &$row) {
+            $row['differs'] = $this->valuesDiffer($row['values']);
+        }
+
+        return $rows === [] ? [] : ['Thông số theo chủ thể' => array_values($rows)];
     }
 
     private function buildDossierGroupedSpecs(Collection $products): array
@@ -223,13 +244,16 @@ class ProductComparisonService
         return $rows === [] ? [] : ['Thông tin catalogue đã duyệt' => $rows];
     }
 
-    private function buildSchemaGroupedSpecs(Collection $products): array
+    private function buildSchemaGroupedSpecs(Collection $products, array $hvac): array
     {
         $schema = app(CategoryTechnicalSchemaService::class);
         $fields = [];
         $fieldsByProduct = [];
         $flatByProduct = [];
         foreach ($products as $product) {
+            if (! HvacProductView::supportsLegacyCapacity($hvac[$product->id]['taxonomy'])) {
+                continue;
+            }
             $productFields = $product->category?->hasTechnicalSchema()
                 ? $schema->fieldsFor($product->category, 'compare') : [];
             foreach ($productFields as $field) {
@@ -282,14 +306,19 @@ class ProductComparisonService
         ) ?? (string) $value;
     }
 
-    private function extractAllSpecs(Product $product): array
+    private function extractAllSpecs(Product $product, bool $hasLegacySpecs = true): array
     {
-        $specs = [
+        $identity = [
             'brand' => $product->brand?->name,
             'model_code' => $product->model_code,
             'sku' => $product->sku,
             'category' => $product->category?->name,
             'stock_status' => $product->stock_status?->label() ?? null,
+        ];
+        if (! $hasLegacySpecs) {
+            return $identity;
+        }
+        $specs = $identity + [
             'warranty' => $product->warranty_info ? strip_tags($product->warranty_info) : null,
             // Technical compare never reads legacy products.btu or a stale
             // dedicated mirror before the canonical resolver.

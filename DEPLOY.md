@@ -1,5 +1,9 @@
 # Triển khai Điều Hòa Tủ Đứng
 
+## Release candidate v1.33.26-rc.1
+
+Dùng [runbook v1.33.26-rc.1](docs/deploy-v1.33.26-rc.1.md) để nâng cấp theo tag. Bản này gồm FAQ governance/search, Dealer onboarding/AI workflow, HVAC Bundle Builder, các migration HVAC/FAQ additive và các regression fix đã ghi trong [release audit](docs/audits/release-audit-2026-12-19.md). Production chưa được cập nhật.
+
 ## Release candidate v1.33.25-rc.3
 
 Dùng [runbook v1.33.25-rc.3](docs/deploy-v1.33.25-rc.3.md) để nâng cấp theo tag, đối chiếu bản sao và kiểm tra Product Business Edit cùng Fact Check. Xác nhận SHA đang chạy trực tiếp trên máy chủ trước khi chuẩn bị proof.

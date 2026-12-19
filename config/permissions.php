@@ -18,6 +18,7 @@ return [
     'dealer' => ['label' => 'Đại lý', 'icon' => 'heroicon-o-building-storefront', 'permissions' => [
         'view' => 'Xem đại lý', 'create' => 'Thêm đại lý', 'edit' => 'Sửa đại lý', 'delete' => 'Xóa đại lý',
         'import' => 'Nhập đại lý', 'export' => 'Xuất đại lý',
+        'override_code' => 'Ghi đè mã đại lý (cần bật chính sách)',
     ]],
     'dealer_service' => ['label' => 'Dịch vụ đại lý', 'icon' => 'heroicon-o-wrench-screwdriver', 'permissions' => [
         'view' => 'Xem dịch vụ', 'create' => 'Thêm dịch vụ', 'edit' => 'Sửa dịch vụ', 'delete' => 'Xóa dịch vụ',
@@ -383,6 +384,7 @@ return [
             'view' => 'Xem FAQ',
             'create' => 'Tạo FAQ',
             'edit' => 'Sửa FAQ',
+            'publish' => 'Duyệt và xuất bản FAQ',
             'delete' => 'Xóa FAQ',
         ],
     ],

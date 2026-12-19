@@ -83,7 +83,7 @@ class ProductDetailNumericFormattingRegressionTest extends TestCase
             ->assertSee('24,225.2 / 28,660.8 BTU')
             ->assertSee('32,990,000₫');
     }
-    public function test_skyair_detail_shows_only_source_backed_bundle_components(): void
+    public function test_legacy_skyair_model_code_does_not_publish_a_component_configuration(): void
     {
         $category = ProductCategory::factory()->create([
             'technical_schema_version' => 'skyair-cassette-v1',
@@ -105,11 +105,10 @@ class ProductDetailNumericFormattingRegressionTest extends TestCase
 
         $this->get(route('product.show', $product->slug))
             ->assertOk()
-            ->assertSee('Cấu hình bộ máy')
-            ->assertSee('FCTF50AVM')
-            ->assertSee('RZF50DVM')
-            ->assertSee('BRC1H63W')
-            ->assertSee('BYCQ125EAF8')
+            ->assertDontSee('Cấu hình bộ máy')
+            ->assertSee('FCTF50AVM/RZF50DVM')
+            ->assertDontSee('BRC1H63W')
+            ->assertDontSee('BYCQ125EAF8')
             ->assertSee('5 kW')
             ->assertDontSee('BRC7M635F');
     }

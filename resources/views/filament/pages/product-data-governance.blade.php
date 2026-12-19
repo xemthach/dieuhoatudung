@@ -1,92 +1,24 @@
 <x-filament-panels::page>
     @php($health = app(\App\Services\Product\ProductGovernanceHealth::class)->inspect())
-    @if(!$health['ready'])
-        <x-filament::section heading="Product Data Governance chưa sẵn sàng">
-            <p role="status">Cần bổ sung schema hoặc evidence đã kiểm chứng trước khi duyệt dữ liệu.</p>
-            <ul class="mt-3 list-disc pl-5">@foreach($health['issues'] as $issue)<li>{{ $issue['code'] }}: {{ $issue['resource'] }}</li>@endforeach</ul>
-            <p class="mt-3">Chạy <code>php artisan products:governance-health --json</code> trên server để chẩn đoán. Không thay đổi dữ liệu sản phẩm để bỏ qua bước này.</p>
-        </x-filament::section>
-    @else
-    @php($taxonomy = $this->taxonomy())
-    @php($marketing = $this->marketing())
-
-    <div class="grid gap-4 md:grid-cols-2 xl:grid-cols-5">
-        @foreach(['keep' => 'Verified/Keep', 'propose_update' => 'Proposed', 'ambiguous' => 'Ambiguous', 'no_evidence' => 'No evidence', 'conflict' => 'Conflict'] as $key => $label)
-            <x-filament::section><div class="text-sm text-gray-500">{{ $label }}</div><div class="text-2xl font-bold">{{ $taxonomy['stats'][$key] }}</div></x-filament::section>
-        @endforeach
-    </div>
-
-    <x-filament::section heading="Taxonomy Review">
-        <div class="mb-4 text-sm">Ledger: <code>{{ $taxonomy['ledger_digest'] }}</code></div>
-        @if($taxonomy['approved'])
-            <x-filament::badge color="success">APPROVED — exact digest</x-filament::badge>
-        @elseif(auth()->user()?->isSuperAdmin() || auth()->user()?->can('product_taxonomy.approve'))
-            @if(collect($taxonomy['rows'])->whereIn('classification', ['KEEP', 'PROPOSE_UPDATE'])->isEmpty())
-                <p role="status" class="text-sm text-gray-600">Không có đề xuất taxonomy đủ điều kiện để duyệt. Hãy kiểm tra nguồn và danh sách sản phẩm.</p>
-            @else
-            <div class="flex max-w-3xl gap-3">
-                <input wire:model="taxonomyReason" class="flex-1 rounded-lg border-gray-300" placeholder="Required approval reason">
-                <x-filament::button wire:click="approveTaxonomy" wire:confirm="Approve every deterministic KEEP/PROPOSE row bound to this exact digest?">Approve deterministic proposals</x-filament::button>
-                <x-filament::button color="gray" wire:click="exportTaxonomyLedger">Export ledger</x-filament::button>
-            </div>
-            @error('taxonomyReason')<p role="alert" class="mt-2 text-sm text-danger-600">{{ $message }}</p>@enderror
-            @endif
+    <div class="cml-admin-page">
+        <header class="cml-admin-page__header"><div><div class="cml-admin-page__eyebrow">Sản phẩm · Evidence review</div><p class="cml-admin-page__description">Rà soát phân loại và capacity thương mại theo evidence, ledger digest và quyền phê duyệt. Không tự suy diễn hoặc tự duyệt thông số.</p></div></header>
+        @if(!$health['ready'])
+            <x-filament::section heading="Governance chưa sẵn sàng"><div class="rounded-lg bg-amber-50 p-4 text-sm text-amber-900 dark:bg-amber-950/30 dark:text-amber-100"><strong>Cần bổ sung schema hoặc evidence đã kiểm chứng.</strong><ul class="mt-3 list-disc pl-5">@foreach($health['issues'] as $issue)<li>{{ $issue['code'] }}: {{ $issue['resource'] }}</li>@endforeach</ul><p class="mt-3">Chạy <code>php artisan products:governance-health --json</code> để chẩn đoán. Không thay đổi dữ liệu để bỏ qua gate.</p></div></x-filament::section>
+        @else
+            @php($taxonomy = $this->taxonomy())
+            @php($marketing = $this->marketing())
+            <div class="cml-admin-summary-grid"><div class="cml-admin-summary-card"><span class="cml-admin-summary-card__label">Verified / Keep</span><strong class="cml-admin-summary-card__value">{{ $taxonomy['stats']['keep'] }}</strong></div><div class="cml-admin-summary-card"><span class="cml-admin-summary-card__label">Proposed</span><strong class="cml-admin-summary-card__value">{{ $taxonomy['stats']['propose_update'] }}</strong></div><div class="cml-admin-summary-card"><span class="cml-admin-summary-card__label">Ambiguous</span><strong class="cml-admin-summary-card__value">{{ $taxonomy['stats']['ambiguous'] }}</strong></div><div class="cml-admin-summary-card"><span class="cml-admin-summary-card__label">No evidence</span><strong class="cml-admin-summary-card__value">{{ $taxonomy['stats']['no_evidence'] }}</strong></div><div class="cml-admin-summary-card"><span class="cml-admin-summary-card__label">Conflict</span><strong class="cml-admin-summary-card__value">{{ $taxonomy['stats']['conflict'] }}</strong></div></div>
+            <x-filament::section heading="Taxonomy Review" description="Ledger exact digest: mọi thao tác phê duyệt đều kiểm tra lại snapshot backend.">
+                <div class="mb-4 flex flex-wrap items-center justify-between gap-3"><span class="cml-admin-status {{ $taxonomy['approved'] ? 'cml-admin-status--success' : 'cml-admin-status--warning' }}">{{ $taxonomy['approved'] ? 'APPROVED · exact digest' : 'PENDING REVIEW' }}</span><code class="cml-admin-muted break-all text-xs">{{ $taxonomy['ledger_digest'] }}</code></div>
+                @if(!$taxonomy['approved'] && (auth()->user()?->isSuperAdmin() || auth()->user()?->can('product_taxonomy.approve')) && collect($taxonomy['rows'])->whereIn('classification', ['KEEP', 'PROPOSE_UPDATE'])->isNotEmpty())<div class="mb-4 grid gap-3 md:grid-cols-[1fr_auto_auto] md:items-end"><label class="block text-sm font-medium">Lý do phê duyệt<input wire:model="taxonomyReason" class="mt-1 block w-full rounded-lg border-gray-300 dark:border-gray-700 dark:bg-gray-900" placeholder="Required approval reason"></label><x-filament::button wire:click="approveTaxonomy" wire:confirm="Approve every deterministic row bound to this exact digest?">Approve deterministic proposals</x-filament::button><x-filament::button color="gray" wire:click="exportTaxonomyLedger">Export ledger</x-filament::button></div>@endif
+                @error('taxonomyReason')<p role="alert" class="mb-3 text-sm text-red-600">{{ $message }}</p>@enderror
+                <div class="cml-admin-table-wrap"><table class="cml-admin-table"><thead><tr><th>Product</th><th>Classification</th><th>Evidence</th><th>Status</th><th>Review</th></tr></thead><tbody>@forelse($taxonomy['rows'] as $row)<tr wire:key="taxonomy-{{ $row['product_id'] }}"><td><strong>#{{ $row['product_id'] }} · {{ $row['sku'] }}</strong><div class="cml-admin-muted text-xs">{{ $row['model_code'] }} · {{ $row['brand'] }}</div></td><td><div>{{ $row['current_category_slug'] }}</div><div class="cml-admin-muted text-xs">Proposed: {{ $row['proposed_category_slug'] ?? '—' }}</div></td><td class="whitespace-normal"><strong>{{ $row['evidence_source'] }}</strong><div class="cml-admin-muted text-xs">{{ $row['evidence_location'] }}</div></td><td><span class="cml-admin-status {{ in_array($row['classification'], ['KEEP', 'PROPOSE_UPDATE'], true) ? 'cml-admin-status--success' : 'cml-admin-status--warning' }}">{{ $row['classification'] }}</span></td><td>@if(auth()->user()?->isSuperAdmin() || auth()->user()?->can('product_taxonomy.approve')) @if(in_array($row['classification'], ['KEEP','PROPOSE_UPDATE']))<button wire:click="rejectTaxonomyProposal({{ $row['product_id'] }})" wire:confirm="Reject this proposal? A reason is required." class="font-semibold text-red-700 underline">Reject</button>@else<button wire:click="markTaxonomyForReview({{ $row['product_id'] }})" class="font-semibold text-teal-700 underline">Mark review</button>@endif @else<span class="cml-admin-muted text-xs">View only</span>@endif</td></tr>@empty<tr><td colspan="5" class="p-6 text-center cml-admin-muted">Không có row taxonomy.</td></tr>@endforelse</tbody></table></div>
+            </x-filament::section>
+            <x-filament::section heading="Marketing Capacity Review" description="Không auto-select tier từ BTU/kW/HP/model suffix. Mỗi group yêu cầu lý do và evidence.">
+                <div class="mb-4 grid grid-cols-2 gap-3 md:grid-cols-5">@foreach($marketing['stats'] as $key => $value)<div class="rounded-lg bg-gray-50 p-3 dark:bg-gray-900"><span class="cml-admin-muted text-xs">{{ str_replace('_', ' ', $key) }}</span><strong class="mt-1 block text-lg">{{ $value }}</strong></div>@endforeach</div>
+                <div class="cml-admin-table-wrap"><table class="cml-admin-table"><thead><tr><th>Group</th><th>Technical capacity</th><th>Products</th><th>Source</th><th>Review actions</th></tr></thead><tbody>@forelse($marketing['groups'] as $group)<tr wire:key="marketing-{{ $group['group_key'] }}"><td><strong>{{ $group['brand'] }} · {{ $group['taxonomy'] }}</strong><details class="mt-1"><summary class="cml-admin-muted cursor-pointer text-xs">Xem {{ $group['affected_count'] }} product</summary><ul class="mt-2 max-h-40 overflow-auto text-xs">@foreach($group['products'] as $product)<li class="border-t py-1">#{{ $product['id'] }} {{ $product['model_code'] }} · hiện tại {{ $product['current_marketing_capacity_btu'] ?? 'missing' }} · {{ $product['status'] }}</li>@endforeach</ul></details></td><td>{{ $group['technical_capacity_btu'] ?? '—' }} BTU<div class="cml-admin-muted text-xs">{{ $group['capacity_kw'] ?? '—' }} kW</div></td><td>{{ $group['affected_count'] }}</td><td class="whitespace-normal"><strong>{{ $group['source'] }}</strong><div class="cml-admin-muted break-all text-xs">{{ $group['source_digest'] }}</div></td><td>@if(auth()->user()?->isSuperAdmin() || auth()->user()?->can('marketing_capacity.approve'))<details data-marketing-group="{{ $group['group_key'] }}" class="min-w-56"><summary class="cml-admin-muted cursor-pointer text-xs">Review mapping</summary><div class="mt-2"><input type="number" wire:model="mappingTiers.{{ $group['group_key'] }}" class="w-full rounded-lg border-gray-300 text-sm dark:border-gray-700 dark:bg-gray-900" placeholder="Approved marketing BTU"><input wire:model="mappingReasons.{{ $group['group_key'] }}" class="mt-2 w-full rounded-lg border-gray-300 text-sm dark:border-gray-700 dark:bg-gray-900" placeholder="Required source-backed business reason"><div class="mt-2 flex flex-wrap gap-2"><x-filament::button size="sm" wire:click="approveMarketingGroup('{{ $group['group_key'] }}')" wire:confirm="Apply this selected tier to every Product in the exact source group?">Approve mapping</x-filament::button><x-filament::button size="sm" color="danger" wire:click="rejectMarketingGroup('{{ $group['group_key'] }}')" wire:confirm="Reject this exact mapping group?">Reject</x-filament::button><x-filament::button size="sm" color="gray" wire:click="markMarketingGroupForReview('{{ $group['group_key'] }}')">Mark review</x-filament::button></div></div></details>@else<span class="cml-admin-muted text-xs">View only</span>@endif</td></tr>@empty<tr><td colspan="5" class="p-6 text-center cml-admin-muted">Không có group capacity.</td></tr>@endforelse</tbody></table></div>
+            </x-filament::section>
+            <x-filament::section heading="Approval audit trail"><div class="cml-admin-table-wrap"><table class="cml-admin-table"><thead><tr><th>Domain</th><th>Action</th><th>Ledger</th><th>Operator</th><th>Time</th><th>Reason</th></tr></thead><tbody>@forelse($this->recentEvents() as $event)<tr><td>{{ $event->domain }}</td><td>{{ $event->action }}</td><td><code class="text-xs">{{ $event->ledger_digest }}</code></td><td>{{ $event->operator?->name ?? '#'.$event->operator_id }}</td><td>{{ $event->occurred_at }}</td><td class="max-w-md whitespace-normal">{{ $event->reason }}</td></tr>@empty<tr><td colspan="6" class="p-6 text-center cml-admin-muted">Chưa có audit event.</td></tr>@endforelse</tbody></table></div></x-filament::section>
         @endif
-        <div class="mt-4 max-h-[34rem] overflow-auto">
-            <table class="w-full text-sm">
-                <thead><tr><th>Product</th><th>Brand</th><th>Current</th><th>Proposed</th><th>Source</th><th>Status</th><th></th></tr></thead>
-                <tbody>
-                @foreach($taxonomy['rows'] as $row)
-                    <tr>
-                        <td>#{{ $row['product_id'] }}<br>{{ $row['sku'] }}<br><span class="text-xs">{{ $row['model_code'] }}</span></td>
-                        <td>{{ $row['brand'] }}</td><td>{{ $row['current_category_slug'] }}</td><td>{{ $row['proposed_category_slug'] ?? '—' }}</td>
-                        <td>{{ $row['evidence_source'] }}<br><span class="text-xs">{{ $row['evidence_location'] }}</span></td>
-                        <td><x-filament::badge>{{ $row['classification'] }}</x-filament::badge></td>
-                        <td>
-                            @if(auth()->user()?->isSuperAdmin() || auth()->user()?->can('product_taxonomy.approve'))
-                                @if(in_array($row['classification'], ['KEEP','PROPOSE_UPDATE']))
-                                    <button wire:click="rejectTaxonomyProposal({{ $row['product_id'] }})" wire:confirm="Reject this proposal from the approved batch? A reason is required." class="text-danger-600">Reject</button>
-                                @else
-                                    <button wire:click="markTaxonomyForReview({{ $row['product_id'] }})" class="text-primary-600">Review</button>
-                                @endif
-                            @endif
-                        </td>
-                    </tr>
-                @endforeach
-                </tbody>
-            </table>
-        </div>
-    </x-filament::section>
-
-    <x-filament::section heading="Marketing Capacity Review">
-        <div class="grid gap-3 md:grid-cols-5">
-            @foreach($marketing['stats'] as $key => $value)<div><div class="text-xs text-gray-500">{{ str_replace('_', ' ', $key) }}</div><div class="font-bold">{{ $value }}</div></div>@endforeach
-        </div>
-        <p class="mt-3 text-sm text-gray-600">No tier is auto-selected from technical BTU, kW, HP, model suffix or nearest bucket. Every group lists all affected models and requires an explicit reason.</p>
-        <div class="mt-4 space-y-3">
-            @foreach($marketing['groups'] as $group)
-                <details class="rounded-lg border p-3" data-marketing-group="{{ $group['group_key'] }}">
-                    <summary class="cursor-pointer font-semibold">{{ $group['brand'] }} · {{ $group['taxonomy'] }} · technical {{ $group['technical_capacity_btu'] ?? '—' }} BTU · {{ $group['capacity_kw'] ?? '—' }} kW · {{ $group['affected_count'] }} Products</summary>
-                    <div class="mt-2 text-xs">Source: {{ $group['source'] }} · digest {{ $group['source_digest'] }}</div>
-                    <ul class="my-3 max-h-40 overflow-auto text-sm">@foreach($group['products'] as $product)<li>#{{ $product['id'] }} {{ $product['model_code'] }} — current {{ $product['current_marketing_capacity_btu'] ?? 'missing' }} ({{ $product['status'] }})</li>@endforeach</ul>
-                    @if(auth()->user()?->isSuperAdmin() || auth()->user()?->can('marketing_capacity.approve'))
-                        <div class="grid gap-2 md:grid-cols-3">
-                            <input type="number" wire:model="mappingTiers.{{ $group['group_key'] }}" class="rounded-lg border-gray-300" placeholder="Approved marketing BTU">
-                            <input wire:model="mappingReasons.{{ $group['group_key'] }}" class="rounded-lg border-gray-300" placeholder="Required source-backed business reason">
-                            <x-filament::button wire:click="approveMarketingGroup('{{ $group['group_key'] }}')" wire:confirm="High-risk bulk approval: apply this selected tier to every displayed Product in the exact source group?">Approve mapping</x-filament::button>
-                            <x-filament::button color="danger" wire:click="rejectMarketingGroup('{{ $group['group_key'] }}')" wire:confirm="Reject this exact mapping group? A reason is required.">Reject</x-filament::button>
-                            <x-filament::button color="gray" wire:click="markMarketingGroupForReview('{{ $group['group_key'] }}')">Mark unresolved</x-filament::button>
-                        </div>
-                    @endif
-                </details>
-            @endforeach
-        </div>
-    </x-filament::section>
-
-    <x-filament::section heading="Append-only approval audit trail">
-        <div class="overflow-x-auto"><table class="w-full text-sm"><thead><tr><th>Domain</th><th>Action</th><th>Ledger</th><th>Operator</th><th>Time</th><th>Reason</th></tr></thead><tbody>
-        @foreach($this->recentEvents() as $event)<tr><td>{{ $event->domain }}</td><td>{{ $event->action }}</td><td><code>{{ $event->ledger_digest }}</code></td><td>{{ $event->operator?->name ?? '#'.$event->operator_id }}</td><td>{{ $event->occurred_at }}</td><td>{{ $event->reason }}</td></tr>@endforeach
-        </tbody></table></div>
-    </x-filament::section>
-    @endif
+    </div>
 </x-filament-panels::page>

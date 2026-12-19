@@ -14,6 +14,13 @@ final class DealerSlugService
     {
         return DB::transaction(function () use ($dealer, $data) {
             $dealer = Dealer::lockForUpdate()->findOrFail($dealer->id);
+            unset($data['_code_signature']);
+            if (array_key_exists('code', $data) && $data['code'] !== $dealer->code) {
+                app(DealerCodeGenerator::class)->authorizeManual();
+                if (blank($data['code'])) {
+                    throw ValidationException::withMessages(['code' => 'Không được xóa mã đại lý hiện có.']);
+                }
+            }
             $old = $dealer->slug;
             $wasPublic = $dealer->is_active;
             $slug = app(SlugGeneratorService::class)->normalize($data['slug'] ?? $old, 'dai-ly');

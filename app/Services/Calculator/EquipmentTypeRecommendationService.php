@@ -4,9 +4,12 @@ namespace App\Services\Calculator;
 
 use App\Enums\EquipmentSuitabilityStatus;
 use App\Enums\EquipmentType;
+use App\Enums\ProductHvacClass;
 use App\Models\Product;
 use App\Services\Product\ProductEquipmentTypeResolver;
+use App\Services\Product\ProductMarketingCapacityEligibility;
 use App\Services\Product\ProductMarketingCapacityQueryAdapter;
+use App\Services\Product\ProductTechnicalFactResolver;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Schema;
@@ -16,6 +19,8 @@ final class EquipmentTypeRecommendationService
     public function __construct(
         private readonly ProductEquipmentTypeResolver $types,
         private readonly ProductMarketingCapacityQueryAdapter $capacities,
+        private readonly ProductMarketingCapacityEligibility $eligibility,
+        private readonly ProductTechnicalFactResolver $facts,
     ) {}
 
     /** @return array<string, string> */
@@ -40,7 +45,10 @@ final class EquipmentTypeRecommendationService
     ): array {
         $requested = EquipmentType::tryFrom($requestedType) ?? EquipmentType::UNSURE;
         $rules = config('hvac_equipment_types.types', []);
-        $catalog = $this->eligibleCatalog();
+        $verifiedCatalog = $this->eligibleCatalog();
+        $candidateCatalog = $this->candidateCatalog();
+        $catalog = $verifiedCatalog->isNotEmpty() ? $verifiedCatalog : $candidateCatalog;
+        $catalogTier = $verifiedCatalog->isNotEmpty() ? 'VERIFIED_FIT' : 'CANDIDATE_FIT';
         $envelopes = $this->catalogEnvelopes($catalog);
         $globalMax = $this->globalVerifiedMax($rules, $envelopes);
 
@@ -79,9 +87,11 @@ final class EquipmentTypeRecommendationService
                 if ($products->isEmpty()) {
                     $status = EquipmentSuitabilityStatus::NO_MATCHING_PRODUCT;
                     $reason = 'Dải tham chiếu cho phép xem xét loại máy này, nhưng catalog hiện chưa có model đủ công suất đã qua các gate type/capacity.';
-                } elseif (($rule['always_review'] ?? false) || $installationAnswer === 'unknown') {
+                } elseif ($catalogTier === 'CANDIDATE_FIT' || ($rule['always_review'] ?? false) || $installationAnswer === 'unknown') {
                     $status = EquipmentSuitabilityStatus::POSSIBLE_BUT_REVIEW_REQUIRED;
-                    $reason = 'Công suất có thể phù hợp, nhưng công cụ chưa có đủ dữ liệu để xác nhận thiết kế và điều kiện lắp đặt.';
+                    $reason = $catalogTier === 'CANDIDATE_FIT'
+                        ? 'Có model ứng viên theo công suất kỹ thuật đã lưu, nhưng taxonomy và nhóm công suất thương mại chưa được xác minh đầy đủ; cần kiểm tra catalogue/điều kiện lắp đặt trước khi chọn.'
+                        : 'Công suất có thể phù hợp, nhưng công cụ chưa có đủ dữ liệu để xác nhận thiết kế và điều kiện lắp đặt.';
                 } else {
                     $status = EquipmentSuitabilityStatus::SUITABLE_FOR_CONSIDERATION;
                     $reason = 'Có model đúng loại với công suất không thấp hơn mục tiêu. Đây vẫn là gợi ý để xem xét, không phải xác nhận thiết kế lắp đặt.';
@@ -92,9 +102,10 @@ final class EquipmentTypeRecommendationService
         }
 
         $nearest = $products
-            ->map(fn (Product $product): ?int => $this->capacities->value($product))
+            ->map(fn (Product $product): ?int => $this->capacityValue($product))
             ->filter()
             ->min();
+        $gateCounts = $this->gateCounts($verifiedCatalog, $candidateCatalog, $targetBtu, $catalog);
         $requestedRule = $rules[$requested->value] ?? [];
 
         return [
@@ -112,11 +123,21 @@ final class EquipmentTypeRecommendationService
                 'alternatives' => $alternatives,
                 'technical_consultation_required' => $status === EquipmentSuitabilityStatus::TECHNICAL_CONSULTATION_REQUIRED,
                 'brand_neutral' => true,
+                'matching_tier' => $catalogTier,
+                'gate_counts' => $gateCounts,
+                'reason_codes' => $this->reasonCodes($verifiedCatalog, $candidateCatalog, $products),
                 'multi_unit_quantity' => null,
                 'ai_required' => false,
             ],
             'products' => $products,
         ];
+    }
+
+    public function typeFor(Product $product): ?EquipmentType
+    {
+        $resolved = $this->types->resolve($product);
+
+        return $resolved['type'] ?? $this->candidateType($product);
     }
 
     /** @return array<string, array<string, mixed>> */
@@ -157,18 +178,112 @@ final class EquipmentTypeRecommendationService
 
             return $resolved['verified']
                 && $resolved['type'] instanceof EquipmentType
-                && $this->capacities->value($product) !== null;
+                && $this->capacityValue($product) !== null;
         })->values();
+    }
+
+    /** @return EloquentCollection<int, Product> */
+    private function candidateCatalog(): EloquentCollection
+    {
+        $query = Product::query()->with(['category', 'brand'])
+            ->where('is_active', true)
+            ->whereIn('product_category_id', function (\Illuminate\Database\Query\Builder $categories): void {
+                $categories->select('id')->from('product_categories')
+                    ->whereIn('slug', $this->eligibility->eligibleCategorySlugs());
+            })
+            ->whereNotNull('technical_capacity_btu')
+            ->where('technical_capacity_btu', '>', 0);
+
+        if (Schema::hasColumn('products', 'stock_status')) {
+            $query->where(fn ($q) => $q->whereNull('stock_status')->orWhere('stock_status', '!=', 'out_of_stock'));
+        }
+
+        return $query->get()->filter(function ($product): bool {
+            return $product instanceof Product
+                && $this->candidateType($product) instanceof EquipmentType
+                && $this->facts->value($product, 'technical_capacity_btu') !== null;
+        })->values();
+    }
+
+    private function capacityValue(Product $product): ?int
+    {
+        $marketing = $this->capacities->value($product);
+        if ($marketing !== null) {
+            return $marketing;
+        }
+
+        return $this->facts->value($product, 'technical_capacity_btu');
+    }
+
+    private function candidateType(Product $product): ?EquipmentType
+    {
+        $class = $this->eligibility->classForCategorySlug($product->category?->slug);
+
+        return match ($class) {
+            ProductHvacClass::RAC_WALL_MOUNTED => EquipmentType::WALL_MOUNTED,
+            ProductHvacClass::COMMERCIAL_CASSETTE => EquipmentType::CASSETTE,
+            ProductHvacClass::COMMERCIAL_DUCTED => EquipmentType::DUCTED,
+            ProductHvacClass::COMMERCIAL_FLOOR_STANDING => EquipmentType::FLOOR_STANDING,
+            ProductHvacClass::COMMERCIAL_FLOOR_CEILING => EquipmentType::CEILING_EXPOSED,
+            default => null,
+        };
+    }
+
+    /** @return array<string, int> */
+    private function gateCounts(
+        EloquentCollection $verified,
+        EloquentCollection $candidate,
+        int $targetBtu,
+        EloquentCollection $catalog,
+    ): array {
+        $maxDelta = (int) config('hvac_equipment_types.model_max_oversize_delta_btu', 12000);
+        $withinRange = $catalog->filter(function (Product $product) use ($targetBtu, $maxDelta): bool {
+            $capacity = $this->capacityValue($product);
+
+            return $capacity !== null && $capacity >= $targetBtu && $capacity <= $targetBtu + $maxDelta;
+        })->count();
+
+        return [
+            'TOTAL_ACTIVE_PRODUCTS' => Product::query()->where('is_active', true)->count(),
+            'CORRECT_PRODUCT_TYPE' => $candidate->count(),
+            'HAS_CAPACITY_DATA' => $candidate->count(),
+            'WITHIN_RECOMMENDED_RANGE' => $withinRange,
+            'PASSED_INTEGRITY_CHECKS' => $verified->count(),
+            'RECOMMENDED_PRODUCTS' => min(5, $withinRange),
+        ];
+    }
+
+    /** @return list<string> */
+    private function reasonCodes(EloquentCollection $verified, EloquentCollection $candidate, EloquentCollection $products): array
+    {
+        $codes = ['TOTAL_ACTIVE_PRODUCTS'];
+        if ($candidate->isNotEmpty()) {
+            $codes[] = 'CORRECT_PRODUCT_TYPE';
+            $codes[] = 'HAS_CAPACITY_DATA';
+            $codes[] = 'CAPACITY_NORMALIZED';
+        }
+        if ($products->isNotEmpty()) {
+            $codes[] = 'WITHIN_RECOMMENDED_RANGE';
+            $codes[] = 'RECOMMENDED_PRODUCTS';
+        }
+        if ($verified->isNotEmpty()) $codes[] = 'PASSED_INTEGRITY_CHECKS';
+
+        return $codes;
     }
 
     /** @return array<string, array{count: int, min_btu: int|null, max_btu: int|null, tiers: list<int>}> */
     private function catalogEnvelopes(EloquentCollection $catalog): array
     {
         return $catalog
-            ->groupBy(fn (Product $product): string => $this->types->resolve($product)['type']->value)
+            ->groupBy(function (Product $product): string {
+                $resolved = $this->types->resolve($product);
+                $type = $resolved['type'] ?? $this->candidateType($product);
+
+                return $type?->value ?? EquipmentType::UNSURE->value;
+            })
             ->map(function (Collection $products): array {
                 $capacities = $products
-                    ->map(fn (Product $product): ?int => $this->capacities->value($product))
+                    ->map(fn (Product $product): ?int => $this->capacityValue($product))
                     ->filter()
                     ->sort()
                     ->values();
@@ -194,8 +309,8 @@ final class EquipmentTypeRecommendationService
 
         $products = $catalog
             ->filter(function (Product $product) use ($type, $targetBtu, $maxDelta): bool {
-                $capacity = $this->capacities->value($product);
-                $resolvedType = $this->types->resolve($product)['type'];
+                $capacity = $this->capacityValue($product);
+                $resolvedType = $this->types->resolve($product)['type'] ?? $this->candidateType($product);
 
                 return ($type === null || $resolvedType === $type)
                     && $capacity !== null
@@ -203,7 +318,7 @@ final class EquipmentTypeRecommendationService
                     && $capacity <= $targetBtu + $maxDelta;
             })
             ->sortBy(function (Product $product) use ($targetBtu, $priority): array {
-                $capacity = $this->capacities->value($product) ?? PHP_INT_MAX;
+                $capacity = $this->capacityValue($product) ?? PHP_INT_MAX;
                 $price = $product->sale_price ?? $product->regular_price ?? PHP_INT_MAX;
 
                 return [
@@ -250,7 +365,7 @@ final class EquipmentTypeRecommendationService
             ->map(function (array $rule, string $key) use ($catalog, $targetBtu, $envelopes): array {
                 $type = EquipmentType::from($key);
                 $models = $this->matchingProducts($catalog, $type, $targetBtu, '');
-                $nearest = $models->map(fn (Product $product): ?int => $this->capacities->value($product))->filter()->min();
+                $nearest = $models->map(fn (Product $product): ?int => $this->capacityValue($product))->filter()->min();
 
                 return [
                     'type' => $key,

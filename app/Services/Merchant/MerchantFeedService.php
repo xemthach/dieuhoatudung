@@ -3,6 +3,9 @@
 namespace App\Services\Merchant;
 
 use App\Models\Product;
+use App\Services\Catalogue\HvacCatalogue;
+use App\Services\Catalogue\HvacOffers;
+use App\Services\Catalogue\HvacVariants;
 use App\Services\Product\PromotionPriceResolver;
 use Illuminate\Support\Collection;
 
@@ -57,6 +60,17 @@ class MerchantFeedService
             ->where('main_image', '!=', '')
             ->get()
             ->filter(fn (Product $product) => filled(media_url($product->main_image)))
+            ->filter(function (Product $product): bool {
+                $taxonomy = app(HvacCatalogue::class)->verifiedTaxonomy($product);
+                $bundle = app(HvacOffers::class)->availability($product);
+
+                $bundlePricing = $bundle === null ? null : app(HvacOffers::class)->pricing($product);
+                $price = $bundlePricing['set_price'] ?? $this->priceResolver->resolve($product)['final_price'];
+
+                return ! in_array($taxonomy?->sell_mode, ['included_only', 'configurable', 'quote_only', 'service'], true)
+                    && ($bundle === null || ($bundle['complete'] && $bundle['stock'] !== null))
+                    && $price !== null && $price > 0;
+            })
             ->values();
     }
 
@@ -66,10 +80,32 @@ class MerchantFeedService
     protected function buildItem(Product $product, string $siteUrl): string
     {
         $price = $this->priceResolver->resolve($product);
+        $bundlePricing = app(HvacOffers::class)->pricing($product);
+        if ($bundlePricing !== null) {
+            if ($bundlePricing['pricing_mode'] === 'QUOTE_ONLY' || $bundlePricing['set_price'] === null) {
+                return '';
+            }
+
+            $price['regular_price'] = $bundlePricing['regular_price'];
+            $price['sale_price'] = $bundlePricing['sale_price'];
+            $price['final_price'] = $bundlePricing['set_price'];
+            $price['has_discount'] = $price['regular_price'] !== null
+                && $price['sale_price'] !== null
+                && $price['sale_price'] < $price['regular_price'];
+        }
         $productUrl = route('product.show', $product->slug);
         $imageUrl = media_url($product->main_image);
         $condition = filled($product->condition) ? (string) $product->condition : null;
         $availability = $this->mapAvailability($product->stock_status?->value ?? $product->stock_status);
+        $bundle = app(HvacOffers::class)->availability($product);
+        if ($bundle !== null) {
+            $availability = $bundle['stock'] > 0 ? 'in_stock' : 'out_of_stock';
+        } elseif (app(HvacCatalogue::class)->verifiedTaxonomy($product)) {
+            $quantity = app(HvacOffers::class)->itemQuantity($product);
+            if ($quantity !== null) {
+                $availability = $quantity > 0 ? 'in_stock' : 'out_of_stock';
+            }
+        }
 
         $xml = "  <item>\n";
         $xml .= "    <g:id>{$product->id}</g:id>\n";
@@ -88,6 +124,14 @@ class MerchantFeedService
 
         if ($condition !== null) $xml .= '    <g:condition>'.$this->escape($condition)."</g:condition>\n";
         if ($availability !== null) $xml .= '    <g:availability>'.$this->escape($availability)."</g:availability>\n";
+        if ($bundle !== null && $bundle['retailer_created']) {
+            $xml .= "    <g:is_bundle>yes</g:is_bundle>\n";
+        }
+        if ($variant = app(HvacVariants::class)->forProduct($product)) {
+            $xml .= '    <g:item_group_id>'.$this->escape($variant['code'])."</g:item_group_id>\n";
+            $axis = $variant['axis'];
+            $xml .= "    <g:{$axis}>".$this->escape($variant['label'])."</g:{$axis}>\n";
+        }
         $merchantPrice = $price['regular_price'] ?? $price['final_price'];
         $xml .= '    <g:price>'.number_format($merchantPrice, 0, '.', '')." VND</g:price>\n";
 

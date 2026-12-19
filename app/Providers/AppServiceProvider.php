@@ -29,6 +29,9 @@ class AppServiceProvider extends ServiceProvider
             return new SettingService;
         });
 
+        $this->app->scoped(\App\Services\Faq\FaqSchema::class);
+        $this->app->bind(\App\Services\Faq\FaqSearchService::class, \App\Services\Faq\DatabaseFaqSearch::class);
+
         // One active Promotion snapshot per request/job prevents Product-card N+1 queries.
         $this->app->scoped(PromotionPriceResolver::class);
     }

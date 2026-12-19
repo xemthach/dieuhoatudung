@@ -11,8 +11,8 @@ use App\Models\Brand;
 use Illuminate\Support\Facades\RateLimiter;
 use App\Models\Lead;
 use App\Models\CaseStudy;
-use App\Models\Faq;
 use App\Models\LandingSection;
+use App\Services\Faq\FaqContextResolver;
 use App\Models\PolicyPage;
 use App\Models\Post;
 use App\Models\Product;
@@ -100,10 +100,7 @@ class LandingController extends Controller
             }
 
             if ($type === LandingSectionType::Faq && !isset($data['faqs'])) {
-                $data['faqs'] = Faq::where('is_active', true)
-                    ->orderBy('sort_order')
-                    ->take(8)
-                    ->get();
+                $data['faqs'] = app(FaqContextResolver::class)->global('landing');
             }
 
             if ($type === LandingSectionType::Policies && !isset($data['policies'])) {

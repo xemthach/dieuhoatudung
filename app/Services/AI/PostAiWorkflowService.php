@@ -9,6 +9,7 @@ use App\Jobs\GenerateBlogDraftJob;
 use App\Models\AiContentJob;
 use App\Models\Faq;
 use App\Models\Post;
+use App\Services\Faq\FaqPublicationService;
 use App\Models\Tag;
 use App\Models\User;
 use App\Services\Content\RichHtmlSanitizer;
@@ -183,7 +184,7 @@ final class PostAiWorkflowService
             $this->syncTags($post, (array) $job->output_tags);
         }
         if (in_array('faq', $requested, true)) {
-            $this->syncFaq($post, (array) $job->output_faq);
+            $this->syncFaq($post, (array) $job->output_faq, $job);
         }
         $job->update(['input_payload' => array_merge($payload, [
             'applied_at' => now()->toIso8601String(),
@@ -251,23 +252,27 @@ final class PostAiWorkflowService
         }
     }
 
-    private function syncFaq(Post $post, array $items): void
+    private function syncFaq(Post $post, array $items, AiContentJob $job): void
     {
-        $ids = collect($items)->map(function ($item, $index) {
+        $publisher = app(FaqPublicationService::class);
+        $verified = data_get($job->output_meta, 'ai_governance.used_facts')
+            ?? data_get($job->output_meta, 'used_verified_facts')
+            ?? data_get($job->output_meta, 'verified');
+
+        foreach ($items as $item) {
             if (blank($item['question'] ?? null) || blank($item['answer'] ?? null)) {
-                return null;
+                continue;
             }
 
-            return Faq::create([
+            $publisher->candidate([
                 'question' => $item['question'],
                 'answer' => $item['answer'],
                 'group' => 'blog',
-                'sort_order' => $index + 1,
-                'is_active' => true,
-            ])->id;
-        })->filter()->values();
-        if ($ids->isNotEmpty()) {
-            $post->faqs()->sync($ids->mapWithKeys(fn ($id, $index) => [$id => ['sort_order' => $index + 1]])->all());
+                'source_type' => 'ai',
+                'provenance' => ['job_id' => $job->id] + array_filter([
+                    'verified' => $verified,
+                ], fn ($value) => $value !== null && $value !== []),
+            ], $post);
         }
     }
 }

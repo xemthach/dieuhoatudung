@@ -281,6 +281,11 @@
                         </div>
                     </div>
                     <p class="mt-3 text-sm leading-relaxed text-surface-700">{{ $equipment['reason'] }}</p>
+                    @if(($equipment['matching_tier'] ?? null) === 'CANDIDATE_FIT')
+                        <div class="mt-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs leading-relaxed text-amber-900">
+                            Các model dưới đây là <strong>ứng viên tham khảo</strong> theo công suất kỹ thuật đang có trong dữ liệu sản phẩm. Chưa có đủ xác minh taxonomy và nhóm công suất thương mại để kết luận model phù hợp.
+                        </div>
+                    @endif
 
                     @if(! empty($equipment['installation_notes']))
                         <div class="mt-3">
@@ -399,6 +404,14 @@
                     <div class="mb-1 inline-block rounded bg-primary-100 px-2 py-0.5 text-xs font-bold text-primary-700">
                         {{ number_format($product['btu']) }} BTU
                     </div>
+                    @endif
+                    @if(($product['matching_tier'] ?? null) === 'CANDIDATE_FIT')
+                        <div class="mb-1 inline-block rounded bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-800">Ứng viên · cần xác minh</div>
+                    @else
+                        <div class="mb-1 inline-block rounded bg-emerald-100 px-2 py-0.5 text-[11px] font-semibold text-emerald-800">Đã qua gate catalog</div>
+                    @endif
+                    @if(! empty($product['model_code']))
+                        <div class="mb-1 text-[11px] text-surface-500">Model: {{ $product['model_code'] }}</div>
                     @endif
                     @if(! empty($product['equipment_type_label']))
                         <div class="mb-1 text-[11px] font-medium text-surface-500">{{ $product['equipment_type_label'] }}</div>

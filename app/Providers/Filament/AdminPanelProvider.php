@@ -32,7 +32,7 @@ class AdminPanelProvider extends PanelProvider
             ->path('admin')
             ->login()
             ->colors([
-                'primary' => Color::Amber,
+                'primary' => Color::hex('#075A63'),
             ])
             ->viteTheme('resources/css/filament/admin/theme.css')
             ->navigationGroups([

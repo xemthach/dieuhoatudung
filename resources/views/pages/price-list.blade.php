@@ -8,25 +8,7 @@
 
 @push('schema')
 @if(! $hasFilter)
-{{-- FAQ Schema chỉ xuất khi không filter (trang canonical) --}}
-<script type="application/ld+json">
-{
-    "@@context": "https://schema.org",
-    "@@type": "FAQPage",
-    "mainEntity": [
-        @foreach($faqs->take(4) as $i => $faq)
-        {
-            "@@type": "Question",
-            "name": "{{ addslashes(is_object($faq) && isset($faq->question) ? $faq->question : '') }}",
-            "acceptedAnswer": {
-                "@@type": "Answer",
-                "text": "{{ addslashes(is_object($faq) && isset($faq->answer) ? $faq->answer : '') }}"
-            }
-        }{{ ! $loop->last ? ',' : '' }}
-        @endforeach
-    ]
-}
-</script>
+{!! \App\Services\Schema\SchemaService::toScript(app(\App\Services\Schema\SchemaService::class)->faqPage($faqs)) !!}
 <script type="application/ld+json">
 {
     "@@context": "https://schema.org",

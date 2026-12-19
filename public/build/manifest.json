@@ -21,7 +21,7 @@
     ]
   },
   "resources/css/app.css": {
-    "file": "assets/app-61jisdkN.css",
+    "file": "assets/app-N8zqLUjA.css",
     "name": "app",
     "names": [
       "app.css"
@@ -30,7 +30,7 @@
     "isEntry": true
   },
   "resources/css/filament/admin/theme.css": {
-    "file": "assets/theme-BpUC3pSo.css",
+    "file": "assets/theme-B5j0cujL.css",
     "name": "theme",
     "names": [
       "theme.css"
@@ -39,7 +39,7 @@
     "isEntry": true
   },
   "resources/js/app.js": {
-    "file": "assets/app-t4M6UizA.js",
+    "file": "assets/app-BRIbPoXH.js",
     "name": "app",
     "src": "resources/js/app.js",
     "isEntry": true
