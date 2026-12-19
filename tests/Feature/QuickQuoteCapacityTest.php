@@ -53,7 +53,7 @@ class QuickQuoteCapacityTest extends TestCase
         $this->assertSame($before, $product->fresh()->getRawOriginal());
     }
 
-    public function test_valid_explicit_capacity_takes_precedence_over_snapshot(): void
+    public function test_client_capacity_cannot_override_catalogue_snapshot(): void
     {
         $product = Product::factory()->create(['marketing_capacity_btu' => 24000]);
 
@@ -64,7 +64,7 @@ class QuickQuoteCapacityTest extends TestCase
 
         $response->assertOk()->assertJsonPath('success', true);
         $quote = QuoteRequest::findOrFail($response->json('quote_id'));
-        $this->assertSame(18000, $quote->product_capacity_btu);
+        $this->assertSame(24000, $quote->product_capacity_btu);
         $this->assertEquals(24000, $quote->selected_product_snapshot['btu']);
     }
 

@@ -9,6 +9,8 @@ const browserEnvironment = {
     DEALER_BROWSER_STAMP: stamp,
     DEALER_BROWSER_SQLITE: sqliteName,
     APP_ENV: 'testing',
+    APP_LOCALE: 'vi',
+    APP_FALLBACK_LOCALE: 'vi',
     BROWSER_ALLOW_REAL_PROVIDER: '0',
     AI_PRODUCT_REAL_PROVIDER_TEST: '0',
     AI_GUARD_REAL_PROVIDER_TEST: '0',
