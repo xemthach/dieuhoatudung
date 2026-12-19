@@ -111,6 +111,8 @@ class ProductForm
                                     ]),
 
                                 Tabs\Tab::make('Thông số kỹ thuật')
+                                    ->visible(fn (?\App\Models\Product $record): bool => $record === null
+                                        || \App\Services\Catalogue\HvacProductView::supportsLegacyCapacity(app(\App\Services\Catalogue\HvacCatalogue::class)->verifiedTaxonomy($record)))
                                     ->schema([
                                         Grid::make(['default' => 1, 'md' => 3])
                                             ->schema([

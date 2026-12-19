@@ -49,7 +49,7 @@
     @endif
 
     {{-- FAQ Section --}}
-    <x-faq-section :faqs="$category->activeFaqs" />
+    <x-faq-section :faqs="$faqs" />
 
     {{-- Internal Links --}}
     <x-internal-links

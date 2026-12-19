@@ -5,6 +5,7 @@
     'categoryContext' => null,
     'entryContext' => 'direct',
     'submissionToken',
+    'configurationItems' => [],
 ])
 
 {{-- Canonical full quote form: need -> useful context -> contact. --}}
@@ -73,6 +74,9 @@
         @if($product)
             <input type="hidden" name="product_id" value="{{ $product->id }}">
         @endif
+        @foreach($configurationItems as $configurationItem)
+            <input type="hidden" name="configuration_items[]" value="{{ $configurationItem }}">
+        @endforeach
         @if($brandContext)
             <input type="hidden" name="preferred_brand" value="{{ $brandContext['name'] }}">
         @endif

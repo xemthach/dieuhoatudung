@@ -76,6 +76,8 @@ class AIContentGovernance
     public function buildProductContext(Product $product, array $contentTask = []): array
     {
         $product->loadMissing(['brand', 'category', 'tags', 'faqs', 'relatedProducts', 'posts']);
+        $hvac = app(\App\Services\Catalogue\HvacContentFacts::class)->context($product);
+        $legacyTechnical = $hvac === [] || \App\Services\Catalogue\HvacProductView::supportsLegacyCapacity((object) $hvac['taxonomy']);
 
         $allowedFacts = [];
         $this->addFact($allowedFacts, 'product.id', $product->id, 'products.id');
@@ -100,35 +102,43 @@ class AIContentGovernance
             'weight' => ['key' => 'product.weight', 'label' => 'weight'],
             'recommended_area' => ['key' => 'product.recommended_area', 'label' => 'recommended area'],
         ];
-        foreach ($technicalLabels as $resolverKey => $definition) {
+        foreach ($legacyTechnical ? $technicalLabels : [] as $resolverKey => $definition) {
             $verified = $this->technicalFacts->getVerified($product, $resolverKey);
             $this->addFact($allowedFacts, $definition['key'], $verified['value'] ?? null, 'ProductTechnicalFactResolver::'.$resolverKey, [
                 'label' => $definition['label'],
                 'unit' => $resolverKey,
             ]);
         }
-        $marketingCapacity = $this->technicalFacts->get($product, 'marketing_capacity_btu');
+        $marketingCapacity = $legacyTechnical ? $this->technicalFacts->get($product, 'marketing_capacity_btu') : null;
         $this->addFact($allowedFacts, 'product.marketing_capacity_btu', $marketingCapacity['value'] ?? null, 'ProductTechnicalFactResolver::marketing_capacity_btu', [
             'label' => 'marketing capacity btu (business grouping only)',
             'unit' => 'marketing_btu',
         ]);
-        $this->addFact($allowedFacts, 'product.warranty_info', strip_tags((string) $product->warranty_info), 'products.warranty_info');
+        if ($legacyTechnical) {
+            $this->addFact($allowedFacts, 'product.warranty_info', strip_tags((string) $product->warranty_info), 'products.warranty_info');
+        }
         $this->addFact($allowedFacts, 'product.regular_price', $product->regular_price, 'products.regular_price');
         $this->addFact($allowedFacts, 'product.sale_price', $product->sale_price, 'products.sale_price');
         $this->addFact($allowedFacts, 'product.vat_enabled', (bool) $product->price_includes_vat, 'products.price_includes_vat');
 
         $allowedFacts = $this->filterSchemaAiFacts($product, $allowedFacts);
+        foreach ($hvac['attributes'] ?? [] as $code => $attribute) {
+            $this->addFact($allowedFacts, 'hvac.'.$code, $attribute['value'], 'reviewed_catalogue', [
+                'label' => $attribute['label'], 'unit' => $attribute['unit'],
+            ]);
+        }
 
-        $verifiedFactRegistry = $this->factRegistry->buildForProduct($product, $allowedFacts);
-        $missingFacts = $this->missingProductFacts($product);
-        if (! $product->category?->hasTechnicalSchema()) {
+        $verifiedFactRegistry = $legacyTechnical ? $this->factRegistry->buildForProduct($product, $allowedFacts)
+            : $this->factRegistry->buildFromAllowedFacts($allowedFacts);
+        $missingFacts = $legacyTechnical ? $this->missingProductFacts($product) : [];
+        if ($legacyTechnical && ! $product->category?->hasTechnicalSchema()) {
             $missingFacts[] = 'category_schema_missing';
         }
-        if (! $this->hasVerifiedSourcePage($product)) {
+        if ($legacyTechnical && ! $this->hasVerifiedSourcePage($product)) {
             $missingFacts[] = 'no_verified_source_page';
         }
 
-        $technicalCapacity = $this->technicalFacts->getVerified($product, 'technical_capacity_btu');
+        $technicalCapacity = $legacyTechnical ? $this->technicalFacts->getVerified($product, 'technical_capacity_btu') : null;
         $contentEligibility = app(ProductContentEligibilityPolicy::class)->evaluate(
             $product,
             $this->requestedContentScopes($contentTask)
@@ -153,6 +163,7 @@ class AIContentGovernance
 
         return [
             'prompt_version' => self::PROMPT_VERSION,
+            'hvac_catalogue' => $hvac,
             'allowed_facts' => $allowedFacts,
             'marketing_identity_facts' => [
                 'capacity_group_btu' => $marketingCapacity['value'] ?? null,
@@ -410,6 +421,7 @@ class AIContentGovernance
 
         return [
             'product_identity' => $context['product_identity'] ?? [],
+            'hvac_catalogue' => $context['hvac_catalogue'] ?? [],
             'marketing_identity_facts' => [
                 'capacity_group_btu' => array_key_exists('product.marketing_capacity_btu', $allowed)
                     ? data_get($context, 'marketing_identity_facts.capacity_group_btu')
@@ -513,7 +525,7 @@ class AIContentGovernance
         // Determine final status based on severity
         $status = $this->determineValidationStatus($blockedClaims, $warnings, $technical, $safety);
 
-        return app(AiGuardPolicy::class)->applyFacts([
+        $audit = app(AiGuardPolicy::class)->applyFacts([
             'status' => $status,
             'warnings' => IssueList::normalize($warnings),
             'blocked_claims' => IssueList::normalize($blockedClaims),
@@ -526,6 +538,13 @@ class AIContentGovernance
                 ? 'verified_hvac_calculation'
                 : null,
         ], $plain, $context['policy_module'] ?? (isset($context['product_identity']) ? 'product' : 'blog'), $context['fact_policy_snapshot'] ?? null);
+        $hvacBlocks = \App\Services\Catalogue\HvacContentFacts::violations($plain, $context['hvac_catalogue'] ?? []);
+        if ($hvacBlocks !== []) {
+            $audit['blocked_claims'] = IssueList::normalize(array_merge($audit['blocked_claims'], $hvacBlocks));
+            $audit['status'] = 'blocked';
+        }
+
+        return $audit;
     }
 
     /**

@@ -83,17 +83,7 @@
                         </div>
                     @endif
 
-                    {{-- FAQ --}}
-                    @if($post->activeFaqs->isNotEmpty())
-                        <div class="mt-8">
-                            <h3 class="mb-4 text-lg font-bold text-surface-900">Câu hỏi thường gặp</h3>
-                            <div class="space-y-3">
-                                @foreach($post->activeFaqs as $index => $faq)
-                                    <x-faq-item :faq="$faq" :open="$index === 0" />
-                                @endforeach
-                            </div>
-                        </div>
-                    @endif
+                    <x-faq-section :faqs="$faqs" title="Câu hỏi thường gặp" />
 
                     {{-- Internal Link Suggestions (approved only) --}}
                     <x-internal-links
@@ -160,26 +150,6 @@
         }
     }
     </script>
-    @if($post->activeFaqs->isNotEmpty())
-    <script type="application/ld+json">
-    {
-        "@@context": "https://schema.org",
-        "@@type": "FAQPage",
-        "mainEntity": [
-            @foreach($post->activeFaqs as $index => $faq)
-            {
-                "@@type": "Question",
-                "name": "{{ e($faq->question) }}",
-                "acceptedAnswer": {
-                    "@@type": "Answer",
-                    "text": "{{ e(strip_tags($faq->answer)) }}"
-                }
-            }{{ !$loop->last ? ',' : '' }}
-            @endforeach
-        ]
-    }
-    </script>
-    @endif
     @endpush
 
 </x-layouts.app>

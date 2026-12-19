@@ -1,9 +1,12 @@
 # Triển khai Điều Hòa Tủ Đứng
 
+## Release candidate v1.33.26-rc.2
+
+Dùng [runbook v1.33.26-rc.2](docs/deploy-v1.33.26-rc.2.md) để nâng cấp trực tiếp từ Live v1.33.25-rc.4. Candidate là merge commit có cả hai ancestry đã xác minh. Production chưa được cập nhật.
+
 ## Release candidate v1.33.25-rc.4
 
 Xem [runbook RC4](docs/deploy-v1.33.25-rc.4.md).
-
 ## Release candidate v1.33.25-rc.3
 
 Dùng [runbook v1.33.25-rc.3](docs/deploy-v1.33.25-rc.3.md) để nâng cấp theo tag, đối chiếu bản sao và kiểm tra Product Business Edit cùng Fact Check. Xác nhận SHA đang chạy trực tiếp trên máy chủ trước khi chuẩn bị proof.

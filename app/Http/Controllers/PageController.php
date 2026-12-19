@@ -4,8 +4,8 @@ namespace App\Http\Controllers;
 
 use App\Enums\PostStatus;
 use App\Models\Brand;
-use App\Models\Faq;
 use App\Models\Post;
+use App\Services\Faq\FaqContextResolver;
 use App\Models\Product;
 use App\Services\Dealer\DealerDirectoryService;
 use App\Services\Dealer\DealerHomepageService;
@@ -45,10 +45,7 @@ class PageController extends Controller
             ->take(3)
             ->get();
 
-        $faqs = Faq::where('is_active', true)
-            ->orderBy('sort_order')
-            ->take(6)
-            ->get();
+        $faqs = app(FaqContextResolver::class)->global();
 
         $homepageDealerState = $dealerHomepage->resolve($request->all(), $directory);
         $homepageDealersEnabled = $dealerHomepage->enabled();

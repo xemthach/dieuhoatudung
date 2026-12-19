@@ -52,7 +52,7 @@ class ProductMarketingCapacityQueryAdapter
 
     public function value(Product $product): ?int
     {
-        $value = $product->getAttribute('marketing_capacity_btu');
+        $value = $product->getAttribute($this->column());
         return $value === null || $value === '' ? null : (int) $value;
     }
 

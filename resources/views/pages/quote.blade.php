@@ -150,6 +150,20 @@
                     <p class="text-sm text-white">3 bước ngắn — chỉ tên và số điện thoại là bắt buộc</p>
                 </div>
                 <div class="p-6">
+                    @if($hvacQuote)
+                        <section class="mb-4 rounded-lg bg-surface-50 p-4 text-sm" aria-label="Cấu hình báo giá">
+                            <h2 class="font-semibold">{{ $hvacQuote['type'] === 'configuration' ? 'Cấu hình yêu cầu báo giá' : 'Báo giá trọn bộ' }}</h2>
+                            @if($hvacQuote['type'] === 'bundle_pending')
+                                <p class="mt-2">Đội ngũ tư vấn sẽ xác nhận cấu hình và giá của bộ.</p>
+                            @else
+                                <ul class="mt-2 space-y-1">
+                                    @foreach($hvacQuote['items'] as $item)
+                                        <li>{{ $item['model_code'] }} × {{ $item['quantity'] }}</li>
+                                    @endforeach
+                                </ul>
+                            @endif
+                        </section>
+                    @endif
                     <x-quote-form
                         :product="$product"
                         :calculator-context="$calculatorContext"
@@ -157,6 +171,7 @@
                         :category-context="$categoryContext"
                         :entry-context="$entryContext"
                         :submission-token="$submissionToken"
+                        :configuration-items="$configurationItems"
                     />
                 </div>
             </div>

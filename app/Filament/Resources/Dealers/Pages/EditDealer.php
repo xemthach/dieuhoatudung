@@ -6,6 +6,7 @@ use App\Filament\Resources\Dealers\DealerResource;
 use App\Models\AiContentJob;
 use App\Models\AiProvider;
 use App\Services\AI\DealerAiWorkflowService;
+use App\Services\Dealer\DealerOnboardingSettings;
 use App\Services\Dealer\DealerSlugService;
 use Filament\Actions\Action;
 use Filament\Forms\Components\CheckboxList;
@@ -61,19 +62,34 @@ class EditDealer extends EditRecord
                 ->authorize(fn () => (bool) auth()->user()?->can('dealer.edit') && (bool) auth()->user()?->can('ai_content_job.create'))
                 ->requiresConfirmation()->modalHeading('Tạo bản nháp nội dung Đại lý')
                 ->modalDescription('AI chỉ tạo bản nháp. Dữ liệu Đại lý chưa bị thay đổi cho đến khi bạn duyệt và Apply từng trường.')
-                ->form([
-                    Select::make('routing_mode')->label('Chọn model')->options(['auto' => 'AUTO', 'preferred' => 'Preferred', 'manual' => 'Manual'])->default('auto')->required(),
-                    Select::make('provider_id')->label('Provider / model')->options(fn () => AiProvider::where('status', 'active')->get()->mapWithKeys(fn ($p) => [$p->id => $p->name.' / '.$p->model])->all()),
-                    TextInput::make('max_cost_usd')->label('Trần chi phí USD')->numeric()->minValue(0)->maxValue(100),
-                    CheckboxList::make('fields')->label('Trường cần tạo')->options(config('ai-dealer.fields'))->default(DealerAiWorkflowService::FIELDS)->required()->columns(2),
-                    Select::make('mode')->label('Chế độ')->options(config('ai-dealer.types'))->default('professional')->required(),
-                    Select::make('tone')->label('Văn phong')->options(config('ai-dealer.tones'))->default('professional')->required(),
-                    Select::make('template')->label('Prompt template')->options(config('ai-dealer.prompt_templates'))->default('default_v1')->required(),
-                    Placeholder::make('research_status')->label('Nghiên cứu Web')->content('Chưa có search adapter được cấu hình. Bản nháp chỉ dùng dữ liệu nội bộ; không gọi nguồn ngoài.'),
-                ])
+                ->form(function () {
+                    $settings = app(DealerOnboardingSettings::class);
+                    $fields = app(DealerAiWorkflowService::class)->fieldOptions($settings);
+
+                    return [
+                        Select::make('routing_mode')->label('Chọn model')->options(['auto' => 'AUTO', 'preferred' => 'Preferred', 'manual' => 'Manual'])->default('auto')->required(),
+                        Select::make('provider_id')->label('Provider / model')->options(fn () => AiProvider::where('status', 'active')->get()->mapWithKeys(fn ($p) => [$p->id => $p->name.' / '.$p->model])->all()),
+                        TextInput::make('max_cost_usd')->label('Trần chi phí USD')->numeric()->minValue(0)->maxValue(100),
+                        CheckboxList::make('fields')->label('Trường cần tạo')->options($fields)->default(array_keys($fields))->required()->columns(2)
+                            ->helperText('Chọn tất cả hoặc từng trường để tạo lại riêng.'),
+                        Select::make('mode')->label('Chế độ')->options(config('ai-dealer.types'))->default('professional')->required(),
+                        Select::make('tone')->label('Văn phong')->options(config('ai-dealer.tones'))->default((string) $settings->get('ai_default_tone'))->required(),
+                        Select::make('template')->label('Prompt template')->options(config('ai-dealer.prompt_templates'))->default((string) $settings->get('ai_default_prompt'))->required(),
+                        Select::make('length')->label('Độ dài')->options(collect(config('ai-dealer.lengths'))->mapWithKeys(fn ($meta, $id) => [$id => $meta['label']])->all())->default((string) $settings->get('ai_default_length'))->required(),
+                        TextInput::make('keywords')->label('Từ khóa nội bộ')->maxLength(255),
+                        Textarea::make('focus')->label('Trọng tâm')->maxLength(1000)->rows(2),
+                        Textarea::make('review_notes')->label('Ghi chú duyệt')->maxLength(1000)->rows(2),
+                        Placeholder::make('research_status')->label('Nghiên cứu Web')->content('Không có search adapter trong gateway. Bản nháp chỉ dùng dữ liệu nội bộ; không bịa bằng chứng ngoài.'),
+                        Placeholder::make('review_contract')->label('Duyệt bắt buộc')->content('Apply luôn yêu cầu duyệt. Cấu hình tắt review bị bỏ qua (mandatory_contract).'),
+                    ];
+                })
                 ->action(function (array $data): void {
                     try {
-                        $job = app(DealerAiWorkflowService::class)->create($this->record, auth()->user(), (array) $data['fields'], $data['mode'], $data['tone'], $data['template'], (bool) ($data['research'] ?? false), array_intersect_key($data, array_flip(['routing_mode', 'provider_id', 'max_cost_usd'])));
+                        $job = app(DealerAiWorkflowService::class)->create(
+                            $this->record, auth()->user(), (array) $data['fields'], $data['mode'], $data['tone'], $data['template'],
+                            (bool) ($data['research'] ?? false), array_intersect_key($data, array_flip(['routing_mode', 'provider_id', 'max_cost_usd'])),
+                            array_intersect_key($data, array_flip(['length', 'keywords', 'focus', 'review_notes']))
+                        );
                         Notification::make()->success()->title('Đã tạo yêu cầu AI')->body("Bản nháp #{$job->id} đang chờ worker xử lý.")->send();
                     } catch (\Throwable $error) {
                         Notification::make()->danger()->title('Không thể tạo bản nháp')->body($error->getMessage())->persistent()->send();

@@ -101,7 +101,15 @@ class ProductTechnicalEditContractTest extends TestCase
         $this->assertSame('manual_override', $product->technical_specs_source);
         $this->assertSame('Corrected from installation verification.', $product->technical_specs_override_reason);
         $this->assertNotNull($product->technical_specs_overridden_at);
-        $this->assertSame($catalogSpecs, $product->specs_json, 'Source-native catalog evidence must not be overwritten.');
+        $normalizeJsonObjects = static function (array $rows): array {
+            return array_map(static function (array $row): array {
+                ksort($row);
+
+                return $row;
+            }, $rows);
+        };
+        $this->assertSame($normalizeJsonObjects($catalogSpecs), $normalizeJsonObjects($product->specs_json),
+            'Source-native catalog evidence must not be overwritten.');
         $this->assertSame('3.70', app(ProductTechnicalFactResolver::class)->value($product, 'capacity_kw'));
     }
 

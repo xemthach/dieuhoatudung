@@ -4,8 +4,8 @@ namespace App\Http\Controllers;
 
 use App\Enums\StockStatus;
 use App\Models\Brand;
-use App\Models\Faq;
 use App\Models\Product;
+use App\Services\Faq\FaqContextResolver;
 use Illuminate\Http\Request;
 
 use App\Services\Product\ProductFilterService;
@@ -45,16 +45,11 @@ class PriceListController extends Controller
 
         $btuOptions = ProductFilterService::CAPACITY_FILTER_OPTIONS;
 
-        // ── FAQs bảng giá ─────────────────────────────────────
-        $faqs = Faq::where('is_active', true)
-            ->where('group', 'bang_gia')
-            ->orderBy('sort_order')
-            ->take(6)
-            ->get();
+        $resolver = app(FaqContextResolver::class);
+        $faqs = $resolver->forGroup('bang_gia', 'price_list');
 
-        // Fallback nếu không có FAQ theo group
         if ($faqs->isEmpty()) {
-            $faqs = collect([
+            $faqs = $resolver->capInline([
                 (object)[
                     'question' => 'Giá điều hòa trên trang có phải giá chính thức không?',
                     'answer'   => 'Giá niêm yết trên trang là giá tham khảo từ nhà sản xuất, giá thực tế có thể thay đổi theo chương trình khuyến mãi. Vui lòng liên hệ để nhận báo giá chính xác nhất.',
@@ -71,7 +66,7 @@ class PriceListController extends Controller
                     'question' => 'Chênh lệch giữa giá niêm yết và giá bán thực tế là bao nhiêu?',
                     'answer'   => 'Tùy thương hiệu và chương trình khuyến mãi, giá bán có thể thấp hơn 5–20% so với giá niêm yết. Liên hệ trực tiếp để nhận ưu đãi tốt nhất.',
                 ],
-            ]);
+            ], 'price_list');
         }
 
         // ── SEO ───────────────────────────────────────────────

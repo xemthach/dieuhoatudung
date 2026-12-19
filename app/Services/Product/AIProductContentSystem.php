@@ -1195,6 +1195,7 @@ class AIProductContentSystem
             'marketing_identity_facts' => $publicContext['marketing_identity_facts'] ?? [],
             'verified_technical_facts' => $verifiedFacts,
             'capacity_semantics' => $publicContext['capacity_semantics'] ?? [],
+            'hvac_catalogue' => $publicContext['hvac_catalogue'] ?? [],
             'existing_excerpt' => $product->short_description,
             'existing_content' => Str::limit(strip_tags((string) $product->long_description), 1200),
             'existing_seo' => [
@@ -1229,6 +1230,7 @@ class AIProductContentSystem
     public function technicalContextHash(Product $product): string
     {
         $facts = $this->technicalFacts->allVerified($product);
+        $hvac = app(\App\Services\Catalogue\HvacContentFacts::class)->context($product);
 
         return hash('sha256', json_encode([
             'product_id' => $product->id,
@@ -1236,6 +1238,7 @@ class AIProductContentSystem
             'brand_id' => $product->brand_id,
             'marketing_capacity_btu' => $this->technicalFacts->value($product, 'marketing_capacity_btu'),
             'verified_facts' => $facts,
+            ...($hvac === [] ? [] : ['hvac_catalogue' => $hvac]),
         ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRESERVE_ZERO_FRACTION));
     }
 
@@ -1749,6 +1752,7 @@ class AIProductContentSystem
             'contradicted_technical_capacity:',
             'ambiguous_capacity_claim:',
             'FACT_CHECK_BLOCKED',
+            'hvac_evidence:',
         ];
 
         foreach ($blockedClaims as $claim) {
@@ -2060,6 +2064,7 @@ CONTENT SCOPE CONTRACT:
 - Use only Product facts supplied in this request/context for Product-specific claims.
 - If a fact is absent, omitted, conflicted, or not supplied, omit the claim.
 - Never infer room area, HP, BTU conversions, capacity, electrical values, refrigerant, warranty, price, availability, or regional equivalence.
+- Follow hvac_catalogue for component facts. CADR belongs to the air purifier, and matched capacity belongs to the combination. Never infer a kit, remote, panel, receiver, filter, HEPA, UV, or ion technology from product names or similar models.
 - Never correct Product data and never mention internal provenance, data quality, source gates, or internal implementation in customer-facing copy.
 - General writing, benefits, structure, CTA, and SEO phrasing may be creative only when they do not create new Product-specific facts.
 

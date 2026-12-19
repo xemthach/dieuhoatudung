@@ -40,7 +40,8 @@ class BtuCalculatorController extends Controller
         $seoTitle       = 'Công Cụ Tính Công Suất Điều Hòa - Chọn BTU Phù Hợp';
         $seoDescription = 'Ước tính tham khảo công suất BTU theo diện tích hoặc thể tích không gian, sau đó gợi ý sản phẩm RAC có công suất không thấp hơn nhu cầu đã tính.';
         $canonical      = route('btu-calculator.index');
-        $calculatorFaqs = config('hvac.btu.faq', []);
+        $calculatorFaqs = app(\App\Services\Faq\FaqContextResolver::class)
+            ->capInline(collect(config('hvac.btu.faq', []))->map(fn (array $row) => (object) $row), 'btu');
 
         return view('pages.btu-calculator', compact(
             'result', 'products', 'calc',
@@ -267,10 +268,22 @@ class BtuCalculatorController extends Controller
                 'id'            => $p->id,
                 'name'          => $p->name,
                 'slug'          => $p->slug,
-                'btu'           => app(\App\Services\Product\ProductTechnicalFactResolver::class)->getDisplay($p, 'marketing_capacity_btu')['value'] ?? null,
+                'sku'           => $p->sku,
+                'model_code'    => $p->model_code,
+                'btu'           => app(\App\Services\Product\ProductTechnicalFactResolver::class)->getDisplay($p, 'marketing_capacity_btu')['value']
+                    ?? app(\App\Services\Product\ProductTechnicalFactResolver::class)->getDisplay($p, 'technical_capacity_btu')['value']
+                    ?? null,
+                'capacity_source' => $typeRecommendation['summary']['matching_tier'] === 'CANDIDATE_FIT'
+                    ? 'technical_capacity_btu'
+                    : 'marketing_capacity_btu',
+                'matching_tier' => $typeRecommendation['summary']['matching_tier'],
+                'taxonomy_status' => $p->taxonomy_status,
+                'marketing_capacity_status' => $p->marketing_capacity_status,
                 'brand'         => $p->brand?->name,
-                'equipment_type'=> app(\App\Services\Product\ProductEquipmentTypeResolver::class)->resolve($p)['type']?->value,
-                'equipment_type_label' => app(\App\Services\Product\ProductEquipmentTypeResolver::class)->resolve($p)['type']?->label(),
+                'equipment_type'=> $this->equipmentRecommendations->typeFor($p)?->value
+                    ?? $typeRecommendation['summary']['requested_type'],
+                'equipment_type_label' => $this->equipmentRecommendations->typeFor($p)?->label()
+                    ?? ($typeRecommendation['summary']['requested_type_label'] ?? null),
                 'sale_price'    => $p->sale_price,
                 'regular_price' => $p->regular_price,
                 'main_image'    => $p->main_image,

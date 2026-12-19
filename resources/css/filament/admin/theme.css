@@ -3,6 +3,204 @@
 @source '../../../../app/Filament/**/*';
 @source '../../../../resources/views/filament/**/*';
 
+/* Chọn Máy Lạnh Admin design tokens. Keep these scoped to the Filament panel. */
+:root {
+    --cml-admin-primary: #075a63;
+    --cml-admin-primary-dark: #064951;
+    --cml-admin-primary-soft: #e6f3f4;
+    --cml-admin-surface: #ffffff;
+    --cml-admin-surface-muted: #f8fafc;
+    --cml-admin-border: #d9e2e5;
+    --cml-admin-text: #173237;
+    --cml-admin-text-muted: #5d7479;
+    --cml-admin-focus: #0b7280;
+}
+
+.fi-body {
+    color: var(--cml-admin-text);
+}
+
+.fi-sidebar {
+    border-right-color: var(--cml-admin-border);
+}
+
+.cml-admin-page {
+    display: flex;
+    flex-direction: column;
+    gap: 1.25rem;
+}
+
+.cml-admin-page__header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 1rem;
+    flex-wrap: wrap;
+}
+
+.cml-admin-page__eyebrow {
+    color: var(--cml-admin-primary);
+    font-size: .7rem;
+    font-weight: 700;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+}
+
+.cml-admin-page__title {
+    margin-top: .25rem;
+    font-size: 1.35rem;
+    line-height: 1.25;
+    font-weight: 700;
+    letter-spacing: -.01em;
+}
+
+.cml-admin-page__description {
+    max-width: 60rem;
+    margin-top: .4rem;
+    color: var(--cml-admin-text-muted);
+    font-size: .875rem;
+    line-height: 1.55;
+}
+
+.cml-admin-summary-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: .75rem;
+}
+
+@media (min-width: 768px) {
+    .cml-admin-summary-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+
+@media (min-width: 1280px) {
+    .cml-admin-summary-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+}
+
+.cml-admin-summary-card {
+    min-width: 0;
+    padding: 1rem;
+    border: 1px solid var(--cml-admin-border);
+    border-radius: .75rem;
+    background: var(--cml-admin-surface);
+    box-shadow: 0 1px 2px rgb(7 90 99 / .05);
+}
+
+.cml-admin-summary-card__label {
+    color: var(--cml-admin-text-muted);
+    font-size: .75rem;
+    line-height: 1.3;
+}
+
+.cml-admin-summary-card__value {
+    display: block;
+    margin-top: .35rem;
+    color: var(--cml-admin-primary-dark);
+    font-size: 1.45rem;
+    font-weight: 700;
+}
+
+.cml-admin-toolbar {
+    display: grid;
+    gap: .75rem;
+    align-items: end;
+}
+
+@media (min-width: 768px) {
+    .cml-admin-toolbar { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+
+.cml-admin-table-wrap {
+    overflow-x: auto;
+    border: 1px solid var(--cml-admin-border);
+    border-radius: .75rem;
+    -webkit-overflow-scrolling: touch;
+}
+
+.cml-admin-table {
+    width: 100%;
+    min-width: 42rem;
+    border-collapse: collapse;
+    font-size: .8125rem;
+}
+
+.cml-admin-table th {
+    padding: .7rem .875rem;
+    background: var(--cml-admin-surface-muted);
+    color: var(--cml-admin-text-muted);
+    font-size: .68rem;
+    font-weight: 700;
+    letter-spacing: .05em;
+    text-align: left;
+    text-transform: uppercase;
+    white-space: nowrap;
+}
+
+.cml-admin-table td {
+    padding: .75rem .875rem;
+    border-top: 1px solid var(--cml-admin-border);
+    vertical-align: top;
+}
+
+.cml-admin-table tbody tr:hover { background: var(--cml-admin-primary-soft); }
+
+.cml-admin-status {
+    display: inline-flex;
+    align-items: center;
+    gap: .35rem;
+    border-radius: 999px;
+    padding: .25rem .6rem;
+    font-size: .7rem;
+    font-weight: 700;
+    line-height: 1.2;
+    white-space: nowrap;
+}
+
+.cml-admin-status--success { background: #dcfce7; color: #166534; }
+.cml-admin-status--warning { background: #fef3c7; color: #92400e; }
+.cml-admin-status--danger { background: #fee2e2; color: #991b1b; }
+.cml-admin-status--muted { background: #eef2f3; color: #52676b; }
+
+.cml-admin-media-grid {
+    display: grid;
+    grid-template-columns: repeat(1, minmax(0, 1fr));
+    gap: 1rem;
+}
+
+@media (min-width: 640px) {
+    .cml-admin-media-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (min-width: 1024px) {
+    .cml-admin-media-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+.cml-admin-media-card {
+    overflow: hidden;
+    border: 1px solid var(--cml-admin-border);
+    border-radius: .75rem;
+    background: var(--cml-admin-surface);
+}
+
+.cml-admin-media-card__preview {
+    aspect-ratio: 16 / 9;
+    width: 100%;
+    object-fit: cover;
+    background: var(--cml-admin-surface-muted);
+}
+
+.cml-admin-media-card__body { padding: .875rem; }
+.cml-admin-muted { color: var(--cml-admin-text-muted); }
+
+.dark .cml-admin-summary-card,
+.dark .cml-admin-media-card { background: rgb(24 24 27); }
+.dark .cml-admin-table th { background: rgb(39 39 42); }
+.dark .cml-admin-table td { border-color: rgb(63 63 70); }
+.dark .cml-admin-table tbody tr:hover { background: rgb(7 90 99 / .2); }
+
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; }
+}
+
 /* Article preview is scoped to Studio; frontend typography is not loaded in Admin. */
 .content-studio-preview { line-height: 1.7; overflow-wrap: anywhere; min-width: 0; }
 .content-studio-preview h1 { font-size: 1.5rem; font-weight: 700; margin-block: 0 1rem; }

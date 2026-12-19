@@ -3,6 +3,8 @@
 namespace App\Services\Product;
 
 use App\Models\Product;
+use App\Services\Catalogue\HvacCatalogue;
+use App\Services\Catalogue\HvacTaxonomy;
 use Illuminate\Http\Request;
 use Illuminate\Database\Eloquent\Builder;
 
@@ -47,6 +49,8 @@ class ProductFilterService
     protected array $whitelist = [
         'brand' => 'array',
         'category' => 'string',
+        'product_family' => 'string',
+        'form_factor' => 'string',
         'btu' => 'array',
         'inverter' => 'boolean',
         'cooling_type' => 'string',
@@ -82,6 +86,17 @@ class ProductFilterService
 
         if (! empty($filters['category'])) {
             $query->whereHas('category', fn (Builder $category) => $category->where('slug', $filters['category']));
+        }
+        $hvacFilters = array_intersect_key($filters, array_flip(['product_family', 'form_factor']));
+        if ($hvacFilters !== [] && ! $this->taxonomySchemaReady()) {
+            $query->whereRaw('1 = 0');
+        } elseif ($hvacFilters !== []) {
+            $query->whereExists(function ($query) use ($hvacFilters): void {
+                HvacCatalogue::publicTaxonomyQuery($query);
+                foreach ($hvacFilters as $field => $value) {
+                    $query->where('classification.'.$field, $value);
+                }
+            });
         }
 
         if (!empty($filters['btu'])) {
@@ -136,11 +151,27 @@ class ProductFilterService
         return $query;
     }
 
+    private function taxonomySchemaReady(): bool
+    {
+        $schema = (new Product)->getConnection()->getSchemaBuilder();
+
+        return $schema->hasTable('hvac_product_taxonomies')
+            && $schema->hasTable('hvac_fact_evidence')
+            && $schema->hasTable('hvac_technical_evidence');
+    }
+
     /** Physical DX systems with a directly recorded rated capacity. */
     private function ratedProducts(Builder $query): Builder
     {
+        if (! $this->taxonomySchemaReady()) {
+            return $query->whereRaw('1 = 0');
+        }
+
         return $query->where('products.is_active', true)
             ->where('technical_capacity_btu', '>', 0)
+            ->whereNotExists(fn ($taxonomy) => HvacCatalogue::publicTaxonomyQuery($taxonomy)
+                ->where(fn ($scope) => $scope->where('classification.product_family', '<>', 'air_conditioning')
+                    ->orWhere('classification.product_kind', '<>', 'equipment')))
             ->whereHas('category', fn (Builder $category) => $category->whereIn('slug', $this->capacityEligibility->eligibleCategorySlugs()))
             ->where(function (Builder $type) {
                 $type->whereNull('product_type')->orWhere(function (Builder $simple) {
@@ -306,6 +337,11 @@ class ProductFilterService
 
         if (isset($sanitized['sort']) && ! in_array($sanitized['sort'], self::SORT_OPTIONS, true)) {
             unset($sanitized['sort']);
+        }
+        foreach (['product_family', 'form_factor'] as $axis) {
+            if (isset($sanitized[$axis]) && ! in_array($sanitized[$axis], HvacTaxonomy::AXES[$axis], true)) {
+                unset($sanitized[$axis]);
+            }
         }
 
         return $sanitized;

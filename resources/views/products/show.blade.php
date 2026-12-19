@@ -25,17 +25,10 @@
     @php
         $price = app(\App\Services\Product\PromotionPriceResolver::class)->resolve($product);
         $technicalFactResolver = app(\App\Services\Product\ProductTechnicalFactResolver::class);
-        $ratedSummary = $technicalFactResolver->ratedSummary($product);
-        $commercialSystemComponents = null;
-        $schemaVersion = (string) ($product->category?->technical_schema_version ?? '');
-        if (str_starts_with($schemaVersion, 'skyair-') && str_contains((string) $product->model_code, '/')) {
-            [$indoorModel, $outdoorModel] = array_map('trim', explode('/', (string) $product->model_code, 2));
-            if ($indoorModel !== '' && $outdoorModel !== '') {
-                $remoteModel = $technicalFactResolver->value($product, 'remote_model');
-                $panelModel = $technicalFactResolver->value($product, 'panel_model');
-                $commercialSystemComponents = compact('indoorModel', 'outdoorModel', 'remoteModel', 'panelModel');
-            }
-        }
+        $hasLegacySpecs = \App\Services\Catalogue\HvacProductView::supportsLegacyCapacity($hvac['taxonomy']);
+        $ratedSummary = $hasLegacySpecs ? $technicalFactResolver->ratedSummary($product) : [];
+        $showOfferPrice = ($hvac['bundle'] === null || $hvac['bundle']['complete'])
+            && !in_array($hvac['taxonomy']?->sell_mode, ['included_only', 'configurable', 'quote_only'], true);
     @endphp
 
     <section class="py-8 lg:py-12">
@@ -127,11 +120,14 @@
 
                     {{-- Price --}}
                     <div class="mt-6 rounded-xl border border-surface-200 bg-surface-50 p-5">
+                        @if($hvac['bundle'] && $showOfferPrice)
+                            <p class="mb-1 text-sm font-semibold text-surface-700">Giá trọn bộ</p>
+                        @endif
                         <div class="flex items-baseline gap-3">
-                            @if($price['has_discount'])
+                            @if($showOfferPrice && $price['has_discount'])
                                 <span class="text-3xl font-bold text-danger-600">{{ number_format($price['sale_price']) }}₫</span>
                                 <span class="text-lg text-surface-400 line-through">{{ number_format($price['regular_price']) }}₫</span>
-                            @elseif($price['final_price'])
+                            @elseif($showOfferPrice && $price['final_price'])
                                 <span class="text-3xl font-bold text-surface-900">{{ number_format($price['final_price']) }}₫</span>
                             @else
                                 <span class="text-xl font-bold text-primary-600">Liên hệ để nhận báo giá</span>
@@ -141,6 +137,9 @@
                             <svg class="h-3 w-3" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd"/></svg>
                             Giá tham khảo
                         </p>
+                        @if(!$hvac['bundle'] && $hvac['item_stock'] !== null)
+                            <p class="mt-2 text-sm text-surface-700">Tồn khả dụng: {{ $hvac['item_stock'] }}</p>
+                        @endif
                         <p class="mt-2 inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium {{ $product->price_includes_vat ? 'bg-blue-50 text-blue-700' : 'bg-amber-50 text-amber-700' }}">
                             {{ $product->price_includes_vat ? 'Giá đã bao gồm VAT' : 'Giá chưa bao gồm VAT' }}
                         </p>
@@ -154,53 +153,38 @@
                                 <p class="text-sm font-semibold text-surface-800">{{ $value }}</p>
                             </div>
                         @endforeach
-                        @if($product->inverter !== null)
+                        @if($hasLegacySpecs && $product->inverter !== null)
                             <div class="rounded-lg bg-white p-3 ring-1 ring-surface-200">
                                 <p class="text-xs text-surface-500">Công nghệ</p>
                                 <p class="text-sm font-semibold text-surface-800">{{ $product->inverter ? 'Inverter' : 'Non-Inverter' }}</p>
                             </div>
                         @endif
-                        @if($product->cooling_type)
+                        @if($hasLegacySpecs && $product->cooling_type)
                             <div class="rounded-lg bg-white p-3 ring-1 ring-surface-200">
                                 <p class="text-xs text-surface-500">Kiểu</p>
                                 <p class="text-sm font-semibold text-surface-800">{{ $product->cooling_type === '2_chieu' ? '2 chiều' : '1 chiều' }}</p>
                             </div>
                         @endif
-                        @if($product->recommended_area)
+                        @if($hasLegacySpecs && $product->recommended_area)
                             <div class="rounded-lg bg-white p-3 ring-1 ring-surface-200">
                                 <p class="text-xs text-surface-500">Diện tích</p>
                                 <p class="text-sm font-semibold text-surface-800">{{ $product->recommended_area }}</p>
                             </div>
                         @endif
+                        @foreach($hvac['attributes'] as $attribute)
+                            <div class="rounded-lg bg-white p-3 ring-1 ring-surface-200">
+                                <p class="text-xs text-surface-500">{{ $attribute['label'] }}</p>
+                                <p class="text-sm font-semibold text-surface-800">
+                                    {{ is_bool($attribute['value']) ? ($attribute['value'] ? 'Có' : 'Không') : $attribute['value'] }} {{ $attribute['unit'] }}
+                                </p>
+                                <a class="text-xs text-primary-700 underline" href="{{ $attribute['evidence']['official_url'] }}" rel="noopener">
+                                    {{ $attribute['evidence']['page_or_table'] }}
+                                </a>
+                            </div>
+                        @endforeach
                     </div>
 
-                    @if($commercialSystemComponents)
-                        <div class="mt-4 rounded-lg border border-surface-200 bg-surface-50 p-4">
-                            <h2 class="text-sm font-semibold text-surface-800">Cấu hình bộ máy</h2>
-                            <dl class="mt-3 grid gap-2 text-sm sm:grid-cols-2">
-                                <div>
-                                    <dt class="text-surface-500">Dàn lạnh</dt>
-                                    <dd class="font-mono font-medium text-surface-800">{{ $commercialSystemComponents['indoorModel'] }}</dd>
-                                </div>
-                                <div>
-                                    <dt class="text-surface-500">Dàn nóng</dt>
-                                    <dd class="font-mono font-medium text-surface-800">{{ $commercialSystemComponents['outdoorModel'] }}</dd>
-                                </div>
-                                @if($commercialSystemComponents['remoteModel'])
-                                    <div>
-                                        <dt class="text-surface-500">Điều khiển</dt>
-                                        <dd class="font-mono font-medium text-surface-800">{{ $commercialSystemComponents['remoteModel'] }}</dd>
-                                    </div>
-                                @endif
-                                @if($commercialSystemComponents['panelModel'])
-                                    <div>
-                                        <dt class="text-surface-500">Mặt nạ</dt>
-                                        <dd class="font-mono font-medium text-surface-800">{{ $commercialSystemComponents['panelModel'] }}</dd>
-                                    </div>
-                                @endif
-                            </dl>
-                        </div>
-                    @endif
+                    <x-product.hvac-configuration :product="$product" :hvac="$hvac" />
 
                     {{-- CTA Buttons --}}
                     <div class="mt-6 flex flex-wrap gap-3"
@@ -277,7 +261,7 @@
             <div x-show="tab === 'specs'" x-cloak class="mt-6">
                 <div class="overflow-hidden rounded-xl border border-surface-200">
                     <table class="w-full text-sm">
-                        @foreach(collect(app(\App\Services\Catalog\CategoryTechnicalSchemaService::class)->publicSpecificationRows($product))->groupBy('group') as $group => $rows)
+                        @foreach(collect($hasLegacySpecs ? app(\App\Services\Catalog\CategoryTechnicalSchemaService::class)->publicSpecificationRows($product) : [])->groupBy('group') as $group => $rows)
                             <tbody class="divide-y divide-surface-100">
                                 <tr><th scope="rowgroup" colspan="2" class="bg-primary-50 px-4 py-2 text-left text-sm font-semibold">{{ $group }}</th></tr>
                                 @foreach($rows as $row)
@@ -316,7 +300,13 @@
 
             {{-- Tab: Bảo hành --}}
             <div x-show="tab === 'warranty'" x-cloak class="prose prose-sm mt-6 max-w-none text-surface-700 sm:prose-base">
-                @if($product->warranty_info)
+                @foreach($hvac['warranties'] as $warranty)
+                    @php
+                        $scopeKey = 'hvac.warranty_scope.'.$warranty->scope;
+                    @endphp
+                    <p>Bảo hành {{ $product->model_code }} · {{ \Illuminate\Support\Facades\Lang::has($scopeKey, 'vi') ? __($scopeKey, locale: 'vi') : 'Mặt hàng' }} · {{ $warranty->months }} tháng</p>
+                @endforeach
+                @if($hasLegacySpecs && $product->warranty_info)
                     <h3>Thông tin bảo hành</h3>
                     {!! $product->warranty_info !!}
                 @endif
@@ -328,7 +318,7 @@
                 {{-- Policy links for product detail --}}
                 <x-policy-links display-location="product_detail" variant="detail" class="mt-6 not-prose" />
 
-                @if(!$product->warranty_info && !$product->installation_note)
+                @if($hvac['warranties']->isEmpty() && (!$hasLegacySpecs || !$product->warranty_info) && !$product->installation_note)
                     <p class="text-surface-400">Chưa có thông tin bảo hành & lắp đặt.</p>
                 @endif
             </div>
@@ -435,7 +425,7 @@
 
     <x-testimonial-section :testimonials="$product->activeTestimonials" :product="$product" :skip-schema="true" />
 
-    <x-faq-section :faqs="$product->activeFaqs" title="Câu Hỏi Về Sản Phẩm" :skip-schema="true" />
+    <x-faq-section :faqs="$faqs" title="Câu Hỏi Về Sản Phẩm" :skip-schema="true" />
 
     {{-- Reviews Section (setting-controlled) --}}
     <x-product.review-section :product="$product" :reviews="$reviews" :rating-stats="$ratingStats" :settings="$reviewSettings" />
@@ -493,48 +483,9 @@
     @endpush
     @endif
 
-    {{-- Combined FAQ Schema (product FAQs + answered Q&A) — single FAQPage to avoid duplicates --}}
-    @php
-        $allFaqEntities = [];
-        // FAQs from the faq-section component
-        foreach ($product->activeFaqs as $faq) {
-            if (!empty($faq->question) && !empty($faq->answer)) {
-                $allFaqEntities[] = [
-                    'question' => $faq->question,
-                    'answer'   => strip_tags($faq->answer),
-                ];
-            }
-        }
-        // Answered Q&A questions
-        foreach ($questions as $q) {
-            if (!empty($q->answer)) {
-                $allFaqEntities[] = [
-                    'question' => $q->question,
-                    'answer'   => $q->answer,
-                ];
-            }
-        }
-    @endphp
-    @if(count($allFaqEntities) > 0 && setting('seo.enable_schema', true) && setting('seo.enable_faq_schema', true))
+    @if($faqs->isNotEmpty() && setting('seo.enable_schema', true) && setting('seo.enable_faq_schema', true))
     @push('schema')
-    <script type="application/ld+json">
-    {
-        "@@context": "https://schema.org",
-        "@@type": "FAQPage",
-        "mainEntity": [
-            @foreach($allFaqEntities as $i => $faqItem)
-            {
-                "@@type": "Question",
-                "name": "{{ e($faqItem['question']) }}",
-                "acceptedAnswer": {
-                    "@@type": "Answer",
-                    "text": "{{ e($faqItem['answer']) }}"
-                }
-            }@if($i < count($allFaqEntities) - 1),@endif
-            @endforeach
-        ]
-    }
-    </script>
+    {!! \App\Services\Schema\SchemaService::toScript(app(\App\Services\Schema\SchemaService::class)->faqPage($faqs)) !!}
     @endpush
     @endif
 

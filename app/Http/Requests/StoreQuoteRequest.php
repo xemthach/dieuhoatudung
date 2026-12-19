@@ -102,6 +102,8 @@ class StoreQuoteRequest extends FormRequest
             'preferred_contact_time' => ['nullable', 'in:ngay,hanh_chinh,buoi_toi,khac'],
             'message' => ['nullable', 'string', 'max:2000'],
             'product_id' => ['nullable', 'integer', 'exists:products,id'],
+            'configuration_items' => ['sometimes', 'array', 'list', 'max:20'],
+            'configuration_items.*' => ['integer', 'distinct', 'min:1'],
             'source_page' => ['nullable', 'string', 'max:255'],
             'landing_page' => ['nullable', 'string', 'max:500'],
             'referrer' => ['nullable', 'string', 'max:500'],

@@ -1,6 +1,15 @@
 # Changelog
 
-All notable changes to this project will be documented in this file.
+All notable changes to this project will be documented here.
+
+## [1.33.26-rc.2] - 2026-12-19 — Candidate từ Live RC4 và RC1
+
+- Merge thật giữa Live RC4 `20bcf17c97e4840e299c596e77ba8a85d3a9f5d4` và RC1 `789570a237c3c995831da20072c5720e3a8072af`.
+- Giữ sửa Quick Quote thiếu công suất từ `cee1fae`, gồm validation, NULL-safe snapshot và idempotent submission token. Khôi phục bộ test Quick Quote desktop/mobile của RC4.
+- Giữ FAQ governance/search, Dealer onboarding/AI và HVAC Bundle Builder từ RC1.
+- Candidate có sáu migration mới cần chạy additive trên DB Live sau backup và staging rehearsal.
+- Full PHPUnit, Vite, FAQ, Dealer và HVAC browser gates phải chạy lại trên commit merge này trước release review.
+- Candidate chưa được deploy Production. Xem `docs/deploy-v1.33.26-rc.2.md` và `docs/audits/release-audit-2026-12-19-rc2.md`.
 
 ## [1.33.25-rc.4] - 2026-12-16
 
@@ -8,7 +17,6 @@ All notable changes to this project will be documented in this file.
 - Cập nhật dependency PHP và CSS build theo advisory của lockfile. Đồng bộ tài nguyên Filament theo bản đã khóa.
 - Bổ sung Playwright Quick Quote desktop/mobile, vòng hai chiều của Fact Check Policy và kiểm tra Excel năm sản phẩm.
 - Xem [runbook RC4](docs/deploy-v1.33.25-rc.4.md).
-
 ## [1.33.25-rc.3] - 2026-12-15 — Product Business Edit và Fact Check
 
 - Phân biệt file Business Edit với Transfer/Restore trước khi xử lý; Transfer vẫn bắt buộc checksum hợp lệ. Import tạo mới báo rõ khi Product đã tồn tại.
