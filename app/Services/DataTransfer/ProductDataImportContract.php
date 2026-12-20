@@ -11,7 +11,7 @@ use Illuminate\Validation\Rule;
 /** Commercial Product edits never enter the catalog technical writer. */
 final class ProductDataImportContract implements ImportHandlerInterface
 {
-    public const VERSION = 1;
+    public const VERSION = 2;
 
     public static function fields(): array
     {
@@ -32,8 +32,8 @@ final class ProductDataImportContract implements ImportHandlerInterface
 
     public function findExisting(array $row, string $matchingKey): ?Product
     {
-        if (! in_array($matchingKey, ['sku', 'slug'], true)) {
-            throw new \InvalidArgumentException('Product Data Edit requires SKU or slug.');
+        if ($matchingKey !== 'sku') {
+            throw new \InvalidArgumentException('Product Data Edit requires SKU.');
         }
 
         return filled($row[$matchingKey] ?? null)
@@ -81,7 +81,7 @@ final class ProductDataImportContract implements ImportHandlerInterface
             $errors[] = 'Product is soft deleted; restore it separately before editing.';
         }
         if ($mode === 'create' && $target) {
-            $errors[] = 'Product already exists; use update or upsert.';
+            $errors[] = 'Phát hiện sản phẩm đã tồn tại. Chế độ hiện tại chỉ cho phép tạo mới; chọn cập nhật hoặc tạo mới và cập nhật nếu phù hợp.';
         }
         if ($mode === 'update' && ! $target) {
             $errors[] = 'Product matching key does not exist.';
@@ -100,6 +100,48 @@ final class ProductDataImportContract implements ImportHandlerInterface
             throw new \InvalidArgumentException(implode(' ', $errors));
         }
         $target = $this->findExisting($row, $matchingKey);
+        $data = $this->writableData($row, $target);
+        if ($target) {
+            $target->fill($data);
+            if (! $target->isDirty()) {
+                return 'skipped';
+            }
+            if (! $target->save()) {
+                throw new \RuntimeException('Không thể cập nhật Product.');
+            }
+
+            return 'updated';
+        }
+        $product = new Product($data);
+        if (! $product->save()) {
+            throw new \RuntimeException('Không thể tạo Product.');
+        }
+
+        return 'created';
+    }
+
+    /** Compare the same normalized values that will be written on confirmation. */
+    public function diff(array $row, Product $target): array
+    {
+        $candidate = clone $target;
+        $candidate->fill($this->writableData($row, $target));
+        $diff = [];
+        foreach ($candidate->getDirty() as $field => $value) {
+            $diff[$field] = ['old' => $target->getRawOriginal($field), 'new' => $value];
+        }
+
+        return $diff;
+    }
+
+    public function targetHash(array $row, ?Product $target): string
+    {
+        $references = array_intersect_key($row, array_flip(['brand_id', 'product_category_id']));
+
+        return hash('sha256', json_encode([$target?->getRawOriginal(), $references], JSON_THROW_ON_ERROR));
+    }
+
+    private function writableData(array $row, ?Product $target): array
+    {
         $fields = array_merge(array_diff(self::fields(), ['brand_slug', 'category_slug']), ['brand_id', 'product_category_id']);
         $data = array_intersect_key($row, array_flip($fields));
         foreach ($data as $key => $value) {
@@ -115,22 +157,11 @@ final class ProductDataImportContract implements ImportHandlerInterface
                 $data[$key] = filter_var($data[$key], FILTER_VALIDATE_BOOLEAN);
             }
         }
-        if ($target) {
-            if (array_key_exists('product_category_id', $data) && (int) $target->product_category_id !== (int) $data['product_category_id']) {
-                $data += array_fill_keys(['taxonomy_status', 'taxonomy_source', 'taxonomy_ledger_digest', 'taxonomy_evidence_json', 'taxonomy_verified_at'], null);
-            }
-            $target->fill($data);
-            if (! $target->save()) {
-                throw new \RuntimeException('Không thể cập nhật Product.');
-            }
 
-            return 'updated';
-        }
-        $product = new Product($data);
-        if (! $product->save()) {
-            throw new \RuntimeException('Không thể tạo Product.');
+        if ($target && array_key_exists('product_category_id', $data) && (int) $target->product_category_id !== (int) $data['product_category_id']) {
+            $data += array_fill_keys(['taxonomy_status', 'taxonomy_source', 'taxonomy_ledger_digest', 'taxonomy_evidence_json', 'taxonomy_verified_at'], null);
         }
 
-        return 'created';
+        return $data;
     }
 }

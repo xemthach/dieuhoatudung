@@ -34,10 +34,12 @@ use Filament\Actions\RestoreBulkAction;
 use Filament\Forms\Components\Checkbox;
 use Filament\Forms\Components\CheckboxList;
 use Filament\Forms\Components\DateTimePicker;
+use Filament\Forms\Components\Hidden;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Textarea;
 use Filament\Notifications\Notification;
+use Filament\Schemas\Components\Utilities\Get;
 use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\ImageColumn;
 use Filament\Tables\Columns\TextColumn;
@@ -49,6 +51,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\HtmlString;
 
 class ProductsTable
@@ -345,23 +348,23 @@ class ProductsTable
                         self::aiBulkDiscardAction(),
                         self::aiBulkRegenerateAction(),
                         self::aiBulkApplyAction(),
-                        self::aiBulkAction('ai_generate_content', 'Generate AI Content', 'heroicon-o-sparkles', 'generate_ai_content', [
+                        self::aiBulkAction('ai_generate_content', 'Tạo nội dung AI', 'heroicon-o-sparkles', 'generate_ai_content', [
                             'content', 'seo', 'merchant', 'tags', 'faq', 'internal_links', 'og',
                         ]),
-                        self::aiBulkAction('ai_rewrite_weak', 'Rewrite Weak Content', 'heroicon-o-pencil-square', 'rewrite_weak_content', [
+                        self::aiBulkAction('ai_rewrite_weak', 'Viết lại nội dung yếu', 'heroicon-o-pencil-square', 'rewrite_weak_content', [
                             'content', 'seo', 'tags', 'faq', 'og',
                         ], 'rewrite_weak'),
-                        self::aiBulkAction('ai_audit_seo', 'Audit SEO', 'heroicon-o-chart-bar-square', 'audit_seo', []),
-                        self::aiBulkAction('ai_generate_merchant', 'Generate Merchant', 'heroicon-o-shopping-cart', 'generate_merchant', [
+                        self::aiBulkAction('ai_audit_seo', 'Kiểm tra SEO', 'heroicon-o-chart-bar-square', 'audit_seo', []),
+                        self::aiBulkAction('ai_generate_merchant', 'Tạo nội dung Merchant', 'heroicon-o-shopping-cart', 'generate_merchant', [
                             'merchant',
                         ]),
-                        self::aiBulkAction('ai_generate_faq', 'Generate FAQ', 'heroicon-o-question-mark-circle', 'generate_faq', [
+                        self::aiBulkAction('ai_generate_faq', 'Tạo FAQ', 'heroicon-o-question-mark-circle', 'generate_faq', [
                             'faq',
                         ]),
-                        self::aiBulkAction('ai_generate_tags', 'Generate Tags', 'heroicon-o-hashtag', 'generate_tags', [
+                        self::aiBulkAction('ai_generate_tags', 'Tạo tags', 'heroicon-o-hashtag', 'generate_tags', [
                             'tags',
                         ]),
-                    ])->label('AI Product System')->icon('heroicon-o-cpu-chip'),
+                    ])->label('AI cho sản phẩm đã chọn')->icon('heroicon-o-cpu-chip'),
 
                     BulkActionGroup::make([
                         BulkAction::make('export_selected_products')
@@ -390,7 +393,7 @@ class ProductsTable
                                         'business_edit' => 'File nghiệp vụ — chỉnh sửa và nhập lại CSV/XLSX',
                                         'product_transfer' => 'Product Transfer',
                                     ])
-                                    ->default('normal')
+                                    ->default('business_edit')
                                     ->live()
                                     ->afterStateUpdated(fn ($set) => $set('file_type', 'xlsx'))
                                     ->required(),
@@ -864,6 +867,7 @@ class ProductsTable
                 || auth()->user()?->can('bulk_ai_apply')))
             ->modalHeading("Ki\u{1EC3}m tra tr\u{01B0}\u{1EDB}c n\u{1ED9}i dung AI \u{0111}\u{00E3} ch\u{1ECD}n")
             ->modalWidth('7xl')
+            ->extraModalWindowAttributes(['style' => 'min-width: 0; max-width: calc(100vw - 2rem);'])
             ->modalSubmitAction(false)
             ->modalCancelActionLabel("\u{0110}\u{00F3}ng")
             ->modalContent(fn (Collection $records) => view('filament.product-ai-bulk-preflight', [
@@ -884,6 +888,7 @@ class ProductsTable
             ->tooltip(fn (): ?string => self::bulkAiMutationBlockMessage('APPROVE'))
             ->modalHeading("Duy\u{1EC7}t b\u{1EA3}n nh\u{00E1}p AI \u{0111}\u{00E3} ch\u{1ECD}n")
             ->modalWidth('7xl')
+            ->extraModalWindowAttributes(['style' => 'min-width: 0; max-width: calc(100vw - 2rem);'])
             ->modalSubmitActionLabel("Duy\u{1EC7}t c\u{00E1}c b\u{1EA3}n nh\u{00E1}p \u{0111}\u{1EE7} \u{0111}i\u{1EC1}u ki\u{1EC7}n")
             ->modalContent(fn (Collection $records) => view('filament.product-ai-bulk-preflight', [
                 'preflight' => app(ProductAiBulkWorkflowService::class)->preflight($records->pluck('id')->all()),
@@ -891,6 +896,7 @@ class ProductsTable
             ]))
             ->form(fn (Collection $records): array => [
                 self::bulkProductSelection($records, "Ch\u{1ECD}n b\u{1EA3}n nh\u{00E1}p s\u{1EBD} duy\u{1EC7}t", 'ready_to_approve'),
+                self::bulkSelectionProof($records, ProductAiBulkWorkflowService::ACTION_APPROVE, 'ready_to_approve'),
                 Checkbox::make('warning_override')
                     ->label("T\u{00F4}i \u{0111}\u{00E3} xem c\u{1EA3}nh b\u{00E1}o ch\u{1EA5}t l\u{01B0}\u{1EE3}ng v\u{00E0} v\u{1EAB}n mu\u{1ED1}n duy\u{1EC7}t c\u{00E1}c b\u{1EA3}n nh\u{00E1}p c\u{00F3} soft warning."),
                 Textarea::make('reason')->label("Ghi ch\u{00FA} duy\u{1EC7}t")->maxLength(1000),
@@ -914,6 +920,7 @@ class ProductsTable
             ->modalSubmitActionLabel("T\u{1EEB} ch\u{1ED1}i c\u{00E1}c b\u{1EA3}n nh\u{00E1}p \u{0111}\u{1EE7} \u{0111}i\u{1EC1}u ki\u{1EC7}n")
             ->form(fn (Collection $records): array => [
                 self::bulkProductSelection($records, "Ch\u{1ECD}n b\u{1EA3}n nh\u{00E1}p s\u{1EBD} t\u{1EEB} ch\u{1ED1}i", 'ready_to_review'),
+                self::bulkSelectionProof($records, ProductAiBulkWorkflowService::ACTION_REJECT, 'ready_to_review'),
                 Textarea::make('reason')->label("L\u{00FD} do t\u{1EEB} ch\u{1ED1}i")->required()->minLength(3)->maxLength(1000),
             ])
             ->requiresConfirmation()
@@ -936,6 +943,7 @@ class ProductsTable
             ->modalWidth('5xl')
             ->form(fn (Collection $records): array => [
                 self::bulkProductSelection($records, "Ch\u{1ECD}n b\u{1EA3}n nh\u{00E1}p s\u{1EBD} lo\u{1EA1}i b\u{1ECF}", 'ready_to_review'),
+                self::bulkSelectionProof($records, ProductAiBulkWorkflowService::ACTION_DISCARD, 'ready_to_review'),
                 Textarea::make('reason')->label("L\u{00FD} do lo\u{1EA1}i b\u{1ECF}")->required()->minLength(3)->maxLength(1000),
             ])
             ->requiresConfirmation()
@@ -955,13 +963,15 @@ class ProductsTable
             ->tooltip(fn (): ?string => self::bulkAiMutationBlockMessage('GENERATE'))
             ->modalHeading("T\u{1EA1}o l\u{1EA1}i n\u{1ED9}i dung AI")
             ->modalWidth('7xl')
+            ->extraModalWindowAttributes(['style' => 'min-width: 0; max-width: calc(100vw - 2rem);'])
             ->modalSubmitActionLabel("G\u{1EED}i c\u{00E1}c y\u{00EA}u c\u{1EA7}u \u{0111}\u{1EE7} \u{0111}i\u{1EC1}u ki\u{1EC7}n")
             ->modalContent(fn (Collection $records) => view('filament.product-ai-bulk-preflight', [
-                'preflight' => app(ProductAiBulkWorkflowService::class)->preflight($records->pluck('id')->all()),
+                'preflight' => app(ProductAiBulkWorkflowService::class)->preflight($records->pluck('id')->all(), true),
                 'mode' => 'regenerate',
             ]))
             ->form(fn (Collection $records): array => [
                 self::bulkProductSelection($records, "Ch\u{1ECD}n s\u{1EA3}n ph\u{1EA9}m s\u{1EBD} t\u{1EA1}o l\u{1EA1}i", 'regenerate_available'),
+                self::bulkSelectionProof($records, ProductAiBulkWorkflowService::ACTION_REGENERATE, 'regenerate_available'),
                 CheckboxList::make('outputs')
                     ->label("Tr\u{01B0}\u{1EDD}ng c\u{1EA7}n t\u{1EA1}o")
                     ->options([
@@ -988,6 +998,7 @@ class ProductsTable
             ->tooltip(fn (): ?string => self::bulkAiMutationBlockMessage('APPLY'))
             ->modalHeading("\u{00C1}p d\u{1EE5}ng n\u{1ED9}i dung AI \u{0111}\u{00E3} duy\u{1EC7}t")
             ->modalWidth('7xl')
+            ->extraModalWindowAttributes(['style' => 'min-width: 0; max-width: calc(100vw - 2rem);'])
             ->modalSubmitActionLabel("X\u{00E1}c nh\u{1EAD}n \u{00E1}p d\u{1EE5}ng")
             ->modalContent(fn (Collection $records) => view('filament.product-ai-bulk-preflight', [
                 'preflight' => app(ProductAiBulkWorkflowService::class)->preflight($records->pluck('id')->all()),
@@ -1039,38 +1050,67 @@ class ProductsTable
 
     private static function bulkProductSelection(Collection $records, string $label, ?string $eligibleFlag = null): CheckboxList
     {
-        $preflight = app(ProductAiBulkWorkflowService::class)->preflight($records->pluck('id')->all());
-        $options = collect($preflight['rows'])->mapWithKeys(fn (array $row): array => [
+        $preflight = app(ProductAiBulkWorkflowService::class)->preflight(
+            $records->pluck('id')->all(),
+            $eligibleFlag === 'regenerate_available',
+        );
+        $eligible = collect($preflight['rows'])
+            ->filter(fn (array $row): bool => $eligibleFlag === null || (bool) ($row[$eligibleFlag] ?? false));
+        $options = $eligible->mapWithKeys(fn (array $row): array => [
             (string) $row['product_id'] => $row['product_name'].' · '.$row['state']
                 .($row['soft_warning_count'] ? " · {$row['soft_warning_count']} cảnh báo" : '')
                 .($row['hard_blocker_count'] ? " · {$row['hard_blocker_count']} blocker" : ''),
         ])->all();
 
-        $default = $eligibleFlag
-            ? collect($preflight['rows'])->filter(fn (array $row): bool => (bool) ($row[$eligibleFlag] ?? false))->pluck('product_id')->map(fn ($id): string => (string) $id)->all()
-            : array_keys($options);
-
         return CheckboxList::make('product_ids')
             ->label($label)
             ->options($options)
-            ->default($default)
+            ->default(array_keys($options))
+            ->bulkToggleable()
+            ->live()
+            ->helperText(count($options) === 0
+                ? 'Không có mục nào đủ điều kiện cho thao tác này. Đóng cửa sổ và chọn thao tác phù hợp với trạng thái hiện tại.'
+                : 'Chọn tất cả hoặc bỏ chọn tất cả các mục đủ điều kiện bên dưới.')
             ->columns(1)
             ->required();
     }
 
+    private static function bulkSelectionProof(Collection $records, string $action, string $eligibleFlag): Hidden
+    {
+        $preflight = app(ProductAiBulkWorkflowService::class)->preflight(
+            $records->pluck('id')->all(),
+            $action === ProductAiBulkWorkflowService::ACTION_REGENERATE,
+        );
+        $drafts = collect($preflight['rows'])
+            ->filter(fn (array $row): bool => (bool) ($row[$eligibleFlag] ?? false))
+            ->mapWithKeys(fn (array $row): array => [(string) $row['product_id'] => [
+                'state' => $row['state'],
+                'draft_id' => $row['draft_id'],
+                'draft_fingerprint' => $row['draft_fingerprint'] ?? null,
+                'item_id' => $row['item_id'],
+                'history_item_id' => $row['history_item_id'],
+            ]])->all();
+
+        return Hidden::make('selection_proof')->default(Crypt::encryptString(json_encode([
+            'action' => $action,
+            'actor_id' => auth()->id(),
+            'expires_at' => now()->addMinutes(30)->timestamp,
+            'drafts' => $drafts,
+        ], JSON_THROW_ON_ERROR)));
+    }
+
     private static function bulkApplyForm(Collection $records): array
     {
-        $preflight = app(ProductAiBulkWorkflowService::class)->preflight($records->pluck('id')->all());
-        $ready = collect($preflight['rows'])->where('ready_to_apply', true);
-        $expected = app(ProductAiBulkWorkflowService::class)->expectedApplyConfirmation($ready->count());
-        $selection = self::bulkProductSelection($records, "Ch\u{1ECD}n s\u{1EA3}n ph\u{1EA9}m s\u{1EBD} \u{00E1}p d\u{1EE5}ng");
-        $selection->default($ready->pluck('product_id')->map(fn ($id): string => (string) $id)->all());
+        $selection = self::bulkProductSelection($records, "Ch\u{1ECD}n s\u{1EA3}n ph\u{1EA9}m s\u{1EBD} \u{00E1}p d\u{1EE5}ng", 'ready_to_apply');
 
         return [
             $selection,
+            self::bulkSelectionProof($records, ProductAiBulkWorkflowService::ACTION_APPLY, 'ready_to_apply'),
             TextInput::make('confirmation')
                 ->label("M\u{00E3} x\u{00E1}c nh\u{1EAD}n \u{00E1}p d\u{1EE5}ng")
-                ->helperText("Nh\u{1EAD}p ch\u{00ED}nh x\u{00E1}c: {$expected}. Kh\u{00F4}ng thay \u{0111}\u{1ED5}i SKU, gi\u{00E1}, danh m\u{1EE5}c ho\u{1EB7}c th\u{00F4}ng s\u{1ED1} k\u{1EF9} thu\u{1EAD}t.")
+                ->helperText(fn (Get $get): string => 'Đã chọn '.count((array) ($get('product_ids') ?? [])).' mục. Nhập chính xác: '
+                    .app(ProductAiBulkWorkflowService::class)->expectedApplyConfirmation(count((array) ($get('product_ids') ?? [])))
+                    .'. SKU, giá, danh mục và thông số kỹ thuật được bảo vệ.')
                 ->required(),
         ];
     }
@@ -1080,8 +1120,67 @@ class ProductsTable
         $recordIds = $records->pluck('id')->map(fn ($id): int => (int) $id)->all();
         $requestedIds = array_values(array_intersect(
             $recordIds,
-            array_map('intval', (array) ($data['product_ids'] ?? $recordIds)),
+            array_map('intval', (array) ($data['product_ids'] ?? [])),
         ));
+        $submittedIds = array_values(array_unique(array_map('intval', (array) ($data['product_ids'] ?? []))));
+        if (count($requestedIds) !== count($submittedIds)) {
+            Notification::make()->title('Phạm vi sản phẩm đã thay đổi')
+                ->body('Mở lại thao tác để kiểm tra và xác nhận lại danh sách sản phẩm.')
+                ->warning()->persistent()->send();
+            return;
+        }
+        if ($requestedIds === []) {
+            Notification::make()
+                ->title('Chưa chọn mục đủ điều kiện')
+                ->body('Chọn ít nhất một mục trong danh sách của thao tác này rồi xác nhận lại.')
+                ->warning()->send();
+            return;
+        }
+        try {
+            $proof = json_decode(Crypt::decryptString((string) ($data['selection_proof'] ?? '')), true, 512, JSON_THROW_ON_ERROR);
+        } catch (\Throwable) {
+            $proof = [];
+        }
+        if (($proof['action'] ?? null) !== $action
+            || (int) ($proof['actor_id'] ?? 0) !== (int) auth()->id()
+            || (int) ($proof['expires_at'] ?? 0) < now()->timestamp
+            || collect($requestedIds)->contains(fn (int $id): bool => ! isset($proof['drafts'][(string) $id]))) {
+            Notification::make()
+                ->title('Phạm vi xác nhận không còn hợp lệ')
+                ->body('Mở lại thao tác để xem danh sách bản nháp hiện tại và xác nhận lại.')
+                ->warning()->persistent()->send();
+            return;
+        }
+        $eligibilityFlag = match ($action) {
+            ProductAiBulkWorkflowService::ACTION_APPROVE => 'ready_to_approve',
+            ProductAiBulkWorkflowService::ACTION_REJECT, ProductAiBulkWorkflowService::ACTION_DISCARD => 'ready_to_review',
+            ProductAiBulkWorkflowService::ACTION_REGENERATE => 'regenerate_available',
+            ProductAiBulkWorkflowService::ACTION_APPLY => 'ready_to_apply',
+            default => null,
+        };
+        if ($eligibilityFlag !== null) {
+            $current = app(ProductAiBulkWorkflowService::class)->preflight(
+                $requestedIds,
+                $action === ProductAiBulkWorkflowService::ACTION_REGENERATE,
+            );
+            if (collect($current['rows'])->contains(function (array $row) use ($eligibilityFlag, $proof): bool {
+                $original = $proof['drafts'][(string) $row['product_id']] ?? null;
+                return ! (bool) ($row[$eligibilityFlag] ?? false)
+                    || $original !== [
+                        'state' => $row['state'],
+                        'draft_id' => $row['draft_id'],
+                        'draft_fingerprint' => $row['draft_fingerprint'] ?? null,
+                        'item_id' => $row['item_id'],
+                        'history_item_id' => $row['history_item_id'],
+                    ];
+            })) {
+                Notification::make()
+                    ->title('Trạng thái bản nháp đã thay đổi')
+                    ->body('Một mục vừa chọn không còn đủ điều kiện. Mở lại thao tác để kiểm tra phạm vi và xác nhận.')
+                    ->warning()->persistent()->send();
+                return;
+            }
+        }
         $selectionMode = (bool) ($livewire->isTrackingDeselectedTableRecords ?? false)
             ? ProductBulkTargetResolver::ALL_MATCHING
             : ProductBulkTargetResolver::SELECTED;
@@ -1258,9 +1357,7 @@ class ProductsTable
     {
         $resolved = self::resolvedAiState($record);
 
-        return app(AiContentStatusPresenter::class)->present(
-            $resolved['status'],
-        );
+        return app(AiContentStatusPresenter::class)->forProduct($resolved);
     }
 
     private static function applyAiStateFilter(Builder $query, ?string $state): Builder

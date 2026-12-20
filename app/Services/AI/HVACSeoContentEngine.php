@@ -29,6 +29,7 @@ class HVACSeoContentEngine
     ];
 
     private AIContentGovernance $governance;
+
     private ProductTechnicalFactResolver $technicalFacts;
 
     public function __construct(?AIContentGovernance $governance = null, ?ProductTechnicalFactResolver $technicalFacts = null)
@@ -39,8 +40,21 @@ class HVACSeoContentEngine
 
     public function generate(AIManager $aiManager, AiContentJob $job, string $contextId): array
     {
+        if ($task = data_get($job->input_payload, 'studio_task')) {
+            $result = app(ArticleComposer::class)->generate($aiManager, $task, $job->topic, $contextId,
+                (string) data_get($job->input_payload, 'existing_content', ''));
+            $output = $this->normalizeOutput($result['json'], $this->inputFor($job));
+
+            return $this->applyGuardPolicy($output) + [
+                'studio' => $result['studio'], 'provider' => $result['provider'],
+                'model' => $result['model'], 'tokens_used' => $result['tokens_used'],
+                'governance_context' => ['prompt_version' => 'studio-v1', 'data_completeness' => 'section_verified'],
+            ];
+        }
         $input = $this->inputFor($job);
         $guardContext = $this->governance->buildBlogContext($job, $input);
+        $guardContext['policy_module'] = 'blog';
+        $guardContext['fact_policy_snapshot'] = app(AiGuardPolicy::class)->factSnapshot();
         $prompt = $this->buildPrompt($input, $guardContext);
         $lastException = null;
 
@@ -63,6 +77,12 @@ class HVACSeoContentEngine
 
             try {
                 $output = $this->normalizeOutput($json, $input);
+                // Provider self-report is untrusted metadata, not a server verdict.
+                // Retain it for review; only detectors evaluating actual content
+                // may put claims into the authoritative blocked list.
+                $providerClaims = $output['blocked_claims'];
+                $output['blocked_claims'] = [];
+                foreach ($providerClaims as $claim) $output['warnings'][] = 'provider_declared_issue:'.$claim;
                 $factCheck = $this->governance->validatePayload($output, $guardContext, [
                     'title',
                     'excerpt',
@@ -77,31 +97,14 @@ class HVACSeoContentEngine
                 $output['blocked_claims'] = IssueList::normalize($output['blocked_claims'] ?? [], $factCheck['blocked_claims']);
                 $output['used_facts'] = IssueList::normalize($factCheck['used_facts']);
                 $output['fact_check'] = $factCheck;
+                $output['fact_check']['provider_declared_claims'] = $providerClaims;
                 $output['governance_context'] = $this->governance->publicContext($guardContext);
                 $output['provider'] = $result['provider'] ?? null;
                 $output['model'] = $result['model'] ?? null;
                 $output['tokens_used'] = $result['tokens_used'] ?? 0;
                 $output['latency_ms'] = $result['latency_ms'] ?? 0;
-                $policy = app(AiGuardPolicy::class);
-                $diagnostics = [];
-                $warnings = [];
-                foreach ($output['warnings'] as $warning) {
-                    $decision = $policy->evaluate((string) $warning);
-                    $diagnostics[] = $decision + ['issue' => $warning];
-                    if ($decision['effect'] === AiGuardPolicy::BLOCK) {
-                        $output['blocked_claims'][] = $warning;
-                    } elseif ($decision['effect'] === AiGuardPolicy::WARN) {
-                        $warnings[] = $warning;
-                    }
-                }
-                $output['warnings'] = $warnings;
-                $output['guard_diagnostics'] = $diagnostics;
 
-                if ($output['blocked_claims'] !== []) {
-                    throw new RuntimeException('AI output bi chan fact-check: '.implode(', ', array_unique($output['blocked_claims'])));
-                }
-
-                return $output;
+                return $this->applyGuardPolicy($output);
             } catch (RuntimeException $e) {
                 $lastException = $e;
 
@@ -114,6 +117,29 @@ class HVACSeoContentEngine
         }
 
         throw $lastException ?? new RuntimeException('AI output không hợp lệ.');
+    }
+
+    private function applyGuardPolicy(array $output): array
+    {
+        $policy = app(AiGuardPolicy::class);
+        $diagnostics = [];
+        $warnings = [];
+        foreach ($output['warnings'] as $warning) {
+            $decision = $policy->evaluate((string) $warning);
+            $diagnostics[] = $decision + ['issue' => $warning];
+            if ($decision['effect'] === AiGuardPolicy::BLOCK) {
+                $output['blocked_claims'][] = $warning;
+            } elseif ($decision['effect'] === AiGuardPolicy::WARN) {
+                $warnings[] = $warning;
+            }
+        }
+        $output['warnings'] = $warnings;
+        $output['guard_diagnostics'] = $diagnostics;
+        if ($output['blocked_claims'] !== []) {
+            throw new FactCheckBlockedException($output);
+        }
+
+        return $output;
     }
 
     public function inputFor(AiContentJob $job): array
@@ -515,5 +541,4 @@ PROMPT;
             ->values()
             ->all();
     }
-
 }

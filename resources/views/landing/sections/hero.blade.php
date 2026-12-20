@@ -38,7 +38,7 @@
                     <svg class="mr-2 h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
                     Nhận báo giá
                 </a>
-                <a href="#landing-products" class="btn-outline border-white/30 px-10 py-4 text-base text-white hover:bg-white/10">
+                <a href="#landing-products" class="btn-outline btn-outline-light px-10 py-4 text-base">
                     Xem sản phẩm
                 </a>
             </div>

@@ -1,5 +1,6 @@
 @props([
     'post',
+    'headingLevel' => 3,
 ])
 
 <article {{ $attributes->merge(['class' => 'card group']) }} id="post-card-{{ $post->id }}">
@@ -20,7 +21,7 @@
 
         {{-- Category Badge --}}
         @if($post->category)
-            <span class="absolute left-3 top-3 rounded-full bg-primary-600/90 px-2.5 py-1 text-xs font-semibold text-white backdrop-blur-sm">
+            <span class="absolute left-3 top-3 rounded-full bg-primary-800 px-2.5 py-1 text-xs font-semibold text-white backdrop-blur-sm">
                 {{ $post->category->name }}
             </span>
         @endif
@@ -29,7 +30,7 @@
     {{-- Content --}}
     <div class="p-5">
         {{-- Date --}}
-        <div class="mb-2 flex items-center gap-2 text-xs text-surface-400">
+        <div class="mb-2 flex items-center gap-2 text-xs text-surface-500">
             <time datetime="{{ $post->published_at?->toDateString() }}">
                 {{ $post->published_at?->format('d/m/Y') ?? 'Chưa xuất bản' }}
             </time>
@@ -40,11 +41,11 @@
         </div>
 
         {{-- Title --}}
-        <h3 class="line-clamp-2 text-base font-semibold text-surface-800 transition-colors group-hover:text-primary-600">
+        <{{ $headingLevel === 2 ? 'h2' : 'h3' }} class="line-clamp-2 text-base font-semibold text-surface-800 transition-colors group-hover:text-primary-600">
             <a href="{{ route('blog.show', $post->slug) }}">
                 {{ $post->title }}
             </a>
-        </h3>
+        </{{ $headingLevel === 2 ? 'h2' : 'h3' }}>
 
         {{-- Excerpt --}}
         @if($post->excerpt)

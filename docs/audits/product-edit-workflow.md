@@ -1,0 +1,23 @@
+# Audit Product Import/Export — RC2
+
+Baseline `v1.33.25-rc.2`, commit `b9cfdcd8caa52b37ca13e2d86d5fd91850228430`; nhánh `fix/product-data-edit-workflow`. Không có artifact job Live được cung cấp nên không kết luận nguyên nhân chính xác của file trong ảnh.
+
+`DataExportService` xuất Product Transfer theo `ProductTransferContract::fields()` và metadata gồm hash cột/nội dung. `DataImportService::verifyManifest` kiểm version, lineage policy, cột, số dòng và SHA-256 canonical. Thay tên, giá, ID, thứ tự cột hoặc dữ liệu trong file Transfer làm nội dung/hash khác và bị từ chối trước ghi DB; đây là hành vi bảo vệ contract. Lỗi gộp trước đây không cho biết kiểm tra nào thất bại. File Restore cũng kiểm manifest riêng và giữ ID; không dùng cho chỉnh sửa.
+
+Luồng Standard đã tồn tại dưới tên `business_edit`/`business`: xuất CSV/XLSX không manifest, mapping cột, preview, `ProductDataImportContract` giới hạn whitelist, match SKU/slug và resolve brand/category theo slug hoặc tên duy nhất. Cột vắng giữ nguyên; ô trống của trường nullable đặt NULL; trường bắt buộc không cho trống. Không nhập trực tiếp ID catalog, provenance, trạng thái governance hoặc số liệu kỹ thuật. Thông số kỹ thuật cần luồng Catalogue/TECHNICAL_APPENDIX với bằng chứng; file chỉnh sửa nghiệp vụ không nhận `specs_json` hay BTU. Không tự chuyển Transfer sang Standard khi checksum sai.
+
+Thay đổi: chọn Product trong Data Transfer mặc định xuất file chỉnh sửa; header và bulk export trong Product List cũng mặc định business_edit. Normal JSON vẫn chọn được khi chọn rõ Normal Export. Mô tả rõ ô trống và việc Transfer/Backup phải giữ nguyên. Phân biệt lỗi cột, số dòng, checksum; cung cấp hướng xử lý. Giữ kiểm tra checksum và permission.
+
+Preview kiểm lỗi, khóa file SHA và target hash; Confirm kiểm lại quyền, trạng thái, file và target. `BusinessProductImport` từ chối duplicate/mapping xung đột; `SpreadsheetFileGuard` từ chối formula. Product execution khóa theo module, sử dụng transaction nguyên lô và receipts; không có partial success mới trong Product Data Edit. Các job lịch sử partial có thể xuất phát từ các phiên bản/mode khác, không suy luận nguyên nhân chỉ từ screenshot. Job lớn có thể queue theo threshold; worker phải chạy queue tương ứng. Không có engine rollback sau commit: khôi phục cần backup và quy trình có kiểm chứng.
+
+Kiểm thử SQLite: ProductDataEditContractTest, BusinessImportWorkflowTest, ProductTransferTest, ProductSystemRestoreRoundTripTest; kết quả chính xác xem log `storage/framework/testing/product-edit-audit.log`. Test bao gồm XLSX sửa tên/giá, 300 rows hai lần, stale preview, duplicate, FK, rollback và Transfer bị sửa. Không thử file Live hoặc job 40/ảnh chụp trên Production. Chưa xác nhận toàn bộ matrix UI, MySQL worker 1.000 rows, partial legacy job, XML hay các bản Excel cũ trên browser. Không migration, không ghi dữ liệu Local/Production và không push/deploy.
+
+## Đối chiếu ảnh người dùng trên Local
+
+Đọc file export gốc #59/#60/#61 qua parser hiện hành (Reflection đọc workbook, không gọi upload/confirm, không ghi DB): tất cả manifest PRODUCT_TRANSFER hợp lệ, lần lượt 372/372/291 dòng. Metadata upload gần nhất ghi `product_export_selected_fix_0612.xlsx`, 565.694 byte; file tạm không còn nên chưa xác định các ô thay đổi. Đây là bằng chứng phân biệt file upload hiện tại với các export gốc, không được kết luận người dùng sửa cụ thể cột nào.
+
+Truy vấn read-only tại thời điểm audit: environment local, connection mysql, database dieuhoa-tudung; Product active/nontrashed=0 và soft-deleted=0. Ảnh có filter only-trashed không đủ chẩn đoán mất dữ liệu, nhưng truy vấn xác nhận DB Local hiện rỗng. Chưa xác định nguyên nhân/lịch sử làm rỗng; không restore, seed hoặc recreate tự động. Cần file upload thực để so checksum và cần review kế hoạch restore riêng nếu muốn nạp lại toàn bộ Product.
+
+Kết quả bổ sung: SQLite 50 tests/264 assertions PASS (kèm AIProductHeaderActionTest); MySQL disposable 55 tests/266 assertions PASS, source_unchanged=true; Playwright Product export selected/filter/current page 1 scenario PASS (372 rows, loại 2 row còn 370, chọn qua trang), kiểm tra default business_edit rồi chuyển Normal JSON tường minh. Log: product-edit-final.log, product-edit-mysql.log, product-edit-browser.log trong storage/framework/testing. PHP lint và diff check PASS.
+
+Triển khai sau review: backup DB/storage, thử restore và upgrade trên staging, xác minh queue, build assets nếu UI build thay đổi; sau đó cập nhật code theo quy trình đã duyệt. Rollback code về SHA trước thay đổi, giữ schema/dữ liệu đã import; không dùng migrate:fresh hoặc truncate. Kiểm tra danh sách job đang chạy trước restart worker.

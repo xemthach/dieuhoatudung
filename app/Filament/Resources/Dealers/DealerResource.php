@@ -5,14 +5,22 @@ namespace App\Filament\Resources\Dealers;
 use App\Filament\Traits\HasResourcePermissions;
 use App\Models\AdministrativeUnit;
 use App\Models\Dealer;
+use App\Services\DataTransfer\DataExportService;
+use App\Services\Dealer\DealerCodeGenerator;
+use App\Services\Dealer\DealerMediaService;
+use App\Services\Dealer\DealerOnboardingSettings;
 use App\Services\Dealer\MapCoordinateParser;
 use App\Services\Dealer\SafeMapLinkResolver;
 use App\Services\Media\MediaDiskService;
+use App\Services\Settings\UploadSettingService;
+use App\Services\SlugGeneratorService;
 use BackedEnum;
 use Filament\Actions\Action;
+use Filament\Actions\BulkAction;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
 use Filament\Forms\Components\FileUpload;
+use Filament\Forms\Components\Hidden;
 use Filament\Forms\Components\Placeholder;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
@@ -29,7 +37,10 @@ use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
+use Illuminate\Support\Collection;
 use Illuminate\Support\HtmlString;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 class DealerResource extends Resource
 {
@@ -102,17 +113,112 @@ class DealerResource extends Resource
         return $schema->columns(1)->components([
             Tabs::make('dealer_tabs')->tabs([
                 Tabs\Tab::make('Thông tin')->schema([
-                    TextInput::make('name')->label('Tên đại lý')->required()->maxLength(255),
-                    TextInput::make('slug')->maxLength(255)->unique(ignoreRecord: true),
-                    TextInput::make('code')->label('Mã đại lý')->maxLength(255)->unique(ignoreRecord: true),
+                    Hidden::make('_slug_auto_source')->dehydrated(false),
+                    TextInput::make('name')->label('Tên đại lý')->required()->maxLength(255)->live(debounce: 400)
+                        ->afterStateUpdated(function (Set $set, Get $get, ?string $state, ?Dealer $record): void {
+                            if (! $record && app(DealerOnboardingSettings::class)->get('auto_generate_slug') && (blank($get('slug')) || $get('slug') === $get('_slug_auto_source'))) {
+                                $next = app(SlugGeneratorService::class)->normalize($state, 'dai-ly');
+                                $set('slug', $next);
+                                $set('_slug_auto_source', $next);
+                            }
+                        }),
+                    TextInput::make('slug')->maxLength(200)->unique(ignoreRecord: true)->live(onBlur: true)
+                        ->helperText(fn (Get $get) => route('dealers.show', $get('slug') ?: 'slug-dai-ly'))
+                        ->suffixAction(Action::make('regenerate_slug')->label('Tạo lại slug')->icon('heroicon-o-arrow-path')
+                            ->action(fn (Get $get, Set $set) => $set('slug', app(SlugGeneratorService::class)->normalize($get('name'), 'dai-ly')))),
+                    Hidden::make('_code_signature'),
+                    TextInput::make('code')->label('Mã đại lý')->maxLength(255)
+                        ->rule(fn (Get $get, ?Dealer $record) => ! $record && app(DealerCodeGenerator::class)->isGeneratedPreview((string) $get('code'), $get('_code_signature'))
+                            ? null : Rule::unique('dealers', 'code')->ignore($record?->id))
+                        ->afterStateHydrated(function (?string $state, ?Dealer $record, Set $set): void {
+                            if (! $record && blank($state) && app(DealerOnboardingSettings::class)->get('auto_generate_code')) {
+                                $generator = app(DealerCodeGenerator::class);
+                                $code = $generator->generate();
+                                $set('code', $code);
+                                $set('_code_signature', $generator->signature($code));
+                            }
+                        })
+                        ->helperText('Mã được giữ ổn định. Nhập mã thủ công cần policy và quyền ghi đè mã.')
+                        ->suffixAction(Action::make('regenerate_code')->label('Tạo mã khác')->icon('heroicon-o-arrow-path')
+                            ->visible(fn (?Dealer $record) => ! $record && app(DealerOnboardingSettings::class)->get('auto_generate_code'))
+                            ->action(function (Set $set): void {
+                                abort_unless(auth()->user()?->can('dealer.create'), 403);
+                                $generator = app(DealerCodeGenerator::class);
+                                $code = $generator->generate();
+                                $set('code', $code);
+                                $set('_code_signature', $generator->signature($code));
+                            })),
+                    Placeholder::make('onboarding_help')->hiddenLabel()->content('Lưu đại lý chưa công khai trước, sau đó dùng “Hoàn thiện nội dung bằng AI” trên trang sửa để tạo, duyệt và Apply bản nháp.'),
                     Textarea::make('short_description')->label('Giới thiệu ngắn')->maxLength(1000),
                     Textarea::make('description')->label('Giới thiệu')->rows(6),
                     TextInput::make('phone')->label('Điện thoại')->maxLength(40),
                     TextInput::make('hotline')->label('Hotline')->maxLength(40),
                     TextInput::make('email')->email(),
                     TextInput::make('website')->url(),
-                    FileUpload::make('logo')->image()->disk(fn () => app(MediaDiskService::class)->getUploadDisk())->directory('dealers')->maxSize(4096),
-                    FileUpload::make('cover_image')->label('Ảnh bìa')->image()->disk(fn () => app(MediaDiskService::class)->getUploadDisk())->directory('dealers')->maxSize(4096),
+                    Hidden::make('_logo_signature')->dehydrated(false),
+                    Hidden::make('_cover_signature')->dehydrated(false),
+                    Select::make('_logo_mode')->label('Chế độ logo')->dehydrated(false)
+                        ->options(['INITIALS_LOGO' => 'Logo chữ (ảnh đại diện tự tạo)', 'PROJECT_DEFAULT' => 'Logo mặc định dự án', 'MANUAL_UPLOAD' => 'Tải logo thủ công'])
+                        ->default(fn () => app(DealerOnboardingSettings::class)->get('logo_default_mode'))
+                        ->helperText('Chỉ áp dụng khi tạo mới và chưa có logo. Không phải logo chính thức đã được doanh nghiệp xác nhận.'),
+                    Actions::make([
+                        Action::make('generate_initials_logo')->label('Tạo / tạo lại logo chữ')->requiresConfirmation()
+                            ->modalDescription('Thay lựa chọn logo trên form bằng ảnh đại diện chữ. Chỉ có hiệu lực với đại lý khi lưu form.')
+                            ->action(function (Get $get, Set $set): void {
+                                abort_unless(auth()->user()?->is_active && (auth()->user()?->can('dealer.edit') || auth()->user()?->can('dealer.create')), 403);
+                                if (blank($get('name'))) {
+                                    throw ValidationException::withMessages(['data.name' => 'Nhập tên đại lý trước khi tạo logo.']);
+                                }
+                                $path = app(DealerMediaService::class)->generateInitialsLogo($get('name'));
+                                $set('logo', [$path]);
+                                $set('_logo_signature', app(DealerMediaService::class)->selectionSignature('logo', $path));
+                            }),
+                        Action::make('use_project_logo')->label('Dùng logo mặc định dự án')->requiresConfirmation()
+                            ->action(function (Set $set): void {
+                                abort_unless(auth()->user()?->is_active && (auth()->user()?->can('dealer.edit') || auth()->user()?->can('dealer.create')), 403);
+                                $path = app(DealerMediaService::class)->projectDefaultLogo();
+                                if (! $path) {
+                                    Notification::make()->warning()->title('Chưa có logo mặc định hợp lệ.')->send();
+
+                                    return;
+                                }
+                                $set('logo', [$path]);
+                                $set('_logo_signature', app(DealerMediaService::class)->selectionSignature('logo', $path));
+                            }),
+                    ]),
+                    FileUpload::make('logo')->image()->fetchFileInformation(false)
+                        ->preventFilePathTampering(allowFilePathUsing: fn (string $file, Get $get) => app(DealerMediaService::class)->isSignedSelection('logo', $file, $get('_logo_signature')))
+                        ->getUploadedFileUsing(fn (string $file) => ['name' => basename($file), 'size' => 0, 'type' => null, 'url' => media_url($file)])
+                        ->acceptedFileTypes(fn () => app(UploadSettingService::class)->allowedImageTypes())->disk(fn () => app(MediaDiskService::class)->getUploadDisk())->directory('dealers')->maxSize(fn () => app(UploadSettingService::class)->imageMaxSizeKb()),
+                    Select::make('_cover_choice')->label('Chọn ảnh bìa từ thư viện')->dehydrated(false)->searchable()->live()
+                        ->options(fn () => app(DealerMediaService::class)->coverOptions())
+                        ->afterStateUpdated(function (?string $state, Set $set): void {
+                            abort_unless(auth()->user()?->is_active && (auth()->user()?->can('dealer.edit') || auth()->user()?->can('dealer.create')), 403);
+                            if ($state && array_key_exists($state, app(DealerMediaService::class)->coverOptions())) {
+                                $set('cover_image', [$state]);
+                                $set('_cover_signature', app(DealerMediaService::class)->selectionSignature('cover_image', $state));
+                            }
+                        }),
+                    Actions::make([
+                        Action::make('choose_random_cover')->label('Chọn lại ảnh bìa ngẫu nhiên')->requiresConfirmation()
+                            ->action(function (Get $get, Set $set): void {
+                                abort_unless(auth()->user()?->is_active && (auth()->user()?->can('dealer.edit') || auth()->user()?->can('dealer.create')), 403);
+                                $current = $get('cover_image');
+                                $path = app(DealerMediaService::class)->chooseCover(is_array($current) ? collect($current)->first() : $current);
+                                if (! $path) {
+                                    Notification::make()->warning()->title('Không có ảnh bìa hợp lệ khác hoặc ảnh mặc định.')->send();
+
+                                    return;
+                                }
+                                $set('cover_image', [$path]);
+                                $set('_cover_signature', app(DealerMediaService::class)->selectionSignature('cover_image', $path));
+                                $set('_cover_choice', $path);
+                            }),
+                    ]),
+                    FileUpload::make('cover_image')->label('Ảnh bìa')->image()->fetchFileInformation(false)
+                        ->preventFilePathTampering(allowFilePathUsing: fn (string $file, Get $get) => app(DealerMediaService::class)->isSignedSelection('cover_image', $file, $get('_cover_signature')))
+                        ->getUploadedFileUsing(fn (string $file) => ['name' => basename($file), 'size' => 0, 'type' => null, 'url' => media_url($file)])
+                        ->acceptedFileTypes(fn () => app(UploadSettingService::class)->allowedImageTypes())->disk(fn () => app(MediaDiskService::class)->getUploadDisk())->directory('dealers')->maxSize(fn () => app(UploadSettingService::class)->imageMaxSizeKb()),
                     Toggle::make('is_active')->label('Công khai')->default(false),
                     Toggle::make('is_featured')->label('Nổi bật'),
                     Toggle::make('is_verified')->label('Đã xác minh'),
@@ -174,6 +280,16 @@ class DealerResource extends Resource
             IconColumn::make('is_verified')->label('Xác minh')->boolean(),
             TextColumn::make('phone')->label('Điện thoại'),
         ])->filters([SelectFilter::make('province_id')->label('Tỉnh/Thành')->options(fn () => AdministrativeUnit::where('scheme', 'current')->where('kind', 'province')->pluck('full_name', 'id'))])
+            ->toolbarActions([
+                BulkAction::make('export_selected_dealers')->label('Xuất Đại lý đã chọn')->icon('heroicon-o-arrow-down-tray')
+                    ->authorize(fn () => (bool) auth()->user()?->can('dealer.export'))
+                    ->form([Select::make('file_type')->label('Định dạng')->options(['xlsx' => 'XLSX', 'csv' => 'CSV', 'json' => 'JSON'])->default('xlsx')->required()])
+                    ->action(function (Collection $records, array $data) {
+                        $job = app(DataExportService::class)->export('dealer', $data['file_type'], selectedIds: $records->modelKeys(), scope: 'selected', userId: auth()->id());
+
+                        return response()->download(app(DataExportService::class)->getDownloadPath($job), $job->file_name);
+                    }),
+            ])
             ->recordActions([EditAction::make(), DeleteAction::make()])->defaultSort('id', 'desc');
     }
 

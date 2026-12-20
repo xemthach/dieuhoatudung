@@ -27,7 +27,7 @@
 
     <div class="flex min-w-0 flex-1 flex-col p-4">
         @if($product->brand)
-            <p class="mb-1 text-xs font-medium uppercase tracking-wider text-surface-400">
+            <p class="mb-1 text-xs font-medium uppercase tracking-wider text-surface-500">
                 {{ $product->brand->name }}
             </p>
         @endif
@@ -54,7 +54,7 @@
         <div class="mt-3 flex flex-wrap items-baseline gap-x-2 gap-y-1">
             @if($price['has_discount'])
                 <span class="text-lg font-bold text-danger-600">{{ number_format($price['sale_price']) }}₫</span>
-                <span class="text-sm text-surface-400 line-through">{{ number_format($price['regular_price']) }}₫</span>
+                <span class="text-sm text-surface-500 line-through">{{ number_format($price['regular_price']) }}₫</span>
             @elseif($price['final_price'])
                 <span class="text-lg font-bold text-surface-900">{{ number_format($price['final_price']) }}₫</span>
             @else

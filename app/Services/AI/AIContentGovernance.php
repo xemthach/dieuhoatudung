@@ -12,6 +12,7 @@ use App\Services\AI\Governance\HVACTechnicalFactValidator;
 use App\Services\AI\Governance\UTF8ContentValidator;
 use App\Services\AI\Governance\VerifiedFactRegistry;
 use App\Services\Calculator\BtuCalculatorService;
+use App\Services\Product\ProductContentEligibilityPolicy;
 use App\Services\Product\ProductTechnicalFactResolver;
 use App\Support\IssueList;
 use Illuminate\Support\Arr;
@@ -75,6 +76,8 @@ class AIContentGovernance
     public function buildProductContext(Product $product, array $contentTask = []): array
     {
         $product->loadMissing(['brand', 'category', 'tags', 'faqs', 'relatedProducts', 'posts']);
+        $hvac = app(\App\Services\Catalogue\HvacContentFacts::class)->context($product);
+        $legacyTechnical = $hvac === [] || \App\Services\Catalogue\HvacProductView::supportsLegacyCapacity((object) $hvac['taxonomy']);
 
         $allowedFacts = [];
         $this->addFact($allowedFacts, 'product.id', $product->id, 'products.id');
@@ -99,36 +102,44 @@ class AIContentGovernance
             'weight' => ['key' => 'product.weight', 'label' => 'weight'],
             'recommended_area' => ['key' => 'product.recommended_area', 'label' => 'recommended area'],
         ];
-        foreach ($technicalLabels as $resolverKey => $definition) {
+        foreach ($legacyTechnical ? $technicalLabels : [] as $resolverKey => $definition) {
             $verified = $this->technicalFacts->getVerified($product, $resolverKey);
             $this->addFact($allowedFacts, $definition['key'], $verified['value'] ?? null, 'ProductTechnicalFactResolver::'.$resolverKey, [
                 'label' => $definition['label'],
                 'unit' => $resolverKey,
             ]);
         }
-        $marketingCapacity = $this->technicalFacts->get($product, 'marketing_capacity_btu');
+        $marketingCapacity = $legacyTechnical ? $this->technicalFacts->get($product, 'marketing_capacity_btu') : null;
         $this->addFact($allowedFacts, 'product.marketing_capacity_btu', $marketingCapacity['value'] ?? null, 'ProductTechnicalFactResolver::marketing_capacity_btu', [
             'label' => 'marketing capacity btu (business grouping only)',
             'unit' => 'marketing_btu',
         ]);
-        $this->addFact($allowedFacts, 'product.warranty_info', strip_tags((string) $product->warranty_info), 'products.warranty_info');
+        if ($legacyTechnical) {
+            $this->addFact($allowedFacts, 'product.warranty_info', strip_tags((string) $product->warranty_info), 'products.warranty_info');
+        }
         $this->addFact($allowedFacts, 'product.regular_price', $product->regular_price, 'products.regular_price');
         $this->addFact($allowedFacts, 'product.sale_price', $product->sale_price, 'products.sale_price');
         $this->addFact($allowedFacts, 'product.vat_enabled', (bool) $product->price_includes_vat, 'products.price_includes_vat');
 
         $allowedFacts = $this->filterSchemaAiFacts($product, $allowedFacts);
+        foreach ($hvac['attributes'] ?? [] as $code => $attribute) {
+            $this->addFact($allowedFacts, 'hvac.'.$code, $attribute['value'], 'reviewed_catalogue', [
+                'label' => $attribute['label'], 'unit' => $attribute['unit'],
+            ]);
+        }
 
-        $verifiedFactRegistry = $this->factRegistry->buildForProduct($product, $allowedFacts);
-        $missingFacts = $this->missingProductFacts($product);
-        if (! $product->category?->hasTechnicalSchema()) {
+        $verifiedFactRegistry = $legacyTechnical ? $this->factRegistry->buildForProduct($product, $allowedFacts)
+            : $this->factRegistry->buildFromAllowedFacts($allowedFacts);
+        $missingFacts = $legacyTechnical ? $this->missingProductFacts($product) : [];
+        if ($legacyTechnical && ! $product->category?->hasTechnicalSchema()) {
             $missingFacts[] = 'category_schema_missing';
         }
-        if (! $this->hasVerifiedSourcePage($product)) {
+        if ($legacyTechnical && ! $this->hasVerifiedSourcePage($product)) {
             $missingFacts[] = 'no_verified_source_page';
         }
 
-        $technicalCapacity = $this->technicalFacts->getVerified($product, 'technical_capacity_btu');
-        $contentEligibility = app(\App\Services\Product\ProductContentEligibilityPolicy::class)->evaluate(
+        $technicalCapacity = $legacyTechnical ? $this->technicalFacts->getVerified($product, 'technical_capacity_btu') : null;
+        $contentEligibility = app(ProductContentEligibilityPolicy::class)->evaluate(
             $product,
             $this->requestedContentScopes($contentTask)
         );
@@ -152,6 +163,7 @@ class AIContentGovernance
 
         return [
             'prompt_version' => self::PROMPT_VERSION,
+            'hvac_catalogue' => $hvac,
             'allowed_facts' => $allowedFacts,
             'marketing_identity_facts' => [
                 'capacity_group_btu' => $marketingCapacity['value'] ?? null,
@@ -201,7 +213,7 @@ class AIContentGovernance
 
     public function contentEligibility(Product $product, array $contentTask = []): array
     {
-        return app(\App\Services\Product\ProductContentEligibilityPolicy::class)->evaluate(
+        return app(ProductContentEligibilityPolicy::class)->evaluate(
             $product,
             array_merge(
                 $this->requestedContentScopes($contentTask),
@@ -219,12 +231,20 @@ class AIContentGovernance
         }
         $outputs = (array) ($contentTask['outputs'] ?? []);
         $scopes = [];
-        if (($outputs['seo'] ?? false) || ($outputs['meta_description'] ?? false)) $scopes[] = \App\Services\Product\ProductContentEligibilityPolicy::SEO_META;
-        if (($outputs['content'] ?? false) || ($outputs['content_html'] ?? false)) $scopes[] = \App\Services\Product\ProductContentEligibilityPolicy::LONG_DESCRIPTION;
-        if (($outputs['faq'] ?? false)) $scopes[] = \App\Services\Product\ProductContentEligibilityPolicy::FAQ;
-        if (($contentTask['type'] ?? null) === 'blog_content' || ($outputs['article'] ?? false)) $scopes[] = \App\Services\Product\ProductContentEligibilityPolicy::ARTICLE;
+        if (($outputs['seo'] ?? false) || ($outputs['meta_description'] ?? false)) {
+            $scopes[] = ProductContentEligibilityPolicy::SEO_META;
+        }
+        if (($outputs['content'] ?? false) || ($outputs['content_html'] ?? false)) {
+            $scopes[] = ProductContentEligibilityPolicy::LONG_DESCRIPTION;
+        }
+        if (($outputs['faq'] ?? false)) {
+            $scopes[] = ProductContentEligibilityPolicy::FAQ;
+        }
+        if (($contentTask['type'] ?? null) === 'blog_content' || ($outputs['article'] ?? false)) {
+            $scopes[] = ProductContentEligibilityPolicy::ARTICLE;
+        }
 
-        return $scopes === [] ? [\App\Services\Product\ProductContentEligibilityPolicy::LONG_DESCRIPTION] : $scopes;
+        return $scopes === [] ? [ProductContentEligibilityPolicy::LONG_DESCRIPTION] : $scopes;
     }
 
     public function buildBlogContext(AiContentJob $job, array $input = []): array
@@ -306,13 +326,15 @@ class AIContentGovernance
         }
 
         $context['missing_facts'] = array_values(array_unique($context['missing_facts']));
+        $context['policy_module'] = 'blog';
         $context['verified_fact_registry'] = $this->factRegistry->buildFromAllowedFacts($context['allowed_facts'] ?? []);
 
         return $context;
     }
 
-    public function validatePayload(array $payload, array $context, array $contentKeys): array
+    public function validatePayload(array &$payload, array $context, array $contentKeys): array
     {
+        $context['fact_policy_snapshot'] ??= app(AiGuardPolicy::class)->factSnapshot();
         $text = '';
         foreach ($contentKeys as $key) {
             $value = Arr::get($payload, $key);
@@ -327,7 +349,60 @@ class AIContentGovernance
             }
         }
 
-        return $this->validateText($text, $context, (array) Arr::get($payload, 'used_facts', []));
+        $audit = $this->validateText($text, $context, (array) Arr::get($payload, 'used_facts', []));
+        $rewrites = [];
+        foreach ($audit['policy_decisions'] ?? [] as $decision) {
+            if ($decision['disposition'] !== 'AUTO_REWRITE') {
+                continue;
+            }
+            foreach ($contentKeys as $field) {
+                if (! is_string($payload[$field] ?? null)) {
+                    continue;
+                }
+                $parts = preg_split('/(?<=<\/p>)|(?<=<\/li>)|(?<=<\/tr>)|(?<=[.!?])\s+/u', $payload[$field], -1, PREG_SPLIT_NO_EMPTY) ?: [];
+                $kept = [];
+                foreach ($parts as $part) {
+                    $partAudit = $this->validateText($part, $context);
+                    $matches = collect($partAudit['policy_decisions'] ?? [])->contains(fn ($d) => $d['rule'] === $decision['rule'] && $d['disposition'] === 'AUTO_REWRITE');
+                    if ($matches) {
+                        $rewrites[] = ['field' => $field, 'rule' => $decision['rule'], 'action' => 'omitted_unsupported_claim'];
+                    } else {
+                        $kept[] = $part;
+                    }
+                }
+                $payload[$field] = implode(' ', $kept);
+            }
+        }
+        if ($rewrites !== []) {
+            $text = implode("\n", array_filter(array_map(fn ($field) => is_string($payload[$field] ?? null) ? $payload[$field] : '', $contentKeys)));
+            foreach ((array) ($payload['faq'] ?? []) as $faq) {
+                if (is_array($faq)) {
+                    $text .= "\n".($faq['question'] ?? '').' '.($faq['answer'] ?? '');
+                }
+            }
+            $audit = $this->validateText($text, $context, (array) ($payload['used_facts'] ?? []));
+        }
+        foreach ($audit['policy_decisions'] ?? [] as $decision) {
+            if ($decision['disposition'] !== 'AUTO_REWRITE') {
+                continue;
+            }
+            if ($decision['fallback'] === 'BLOCK') {
+                $audit['blocked_claims'][] = $decision['issue'];
+            }
+            $audit['warnings'][] = 'fact_policy_'.strtolower($decision['fallback']).':'.$decision['rule'];
+        }
+        $audit['rewrites'] = $rewrites;
+        if (collect($audit['policy_decisions'] ?? [])->contains('configured', true) || $rewrites !== []) {
+            app(AITechnicalLogger::class)->event('ai_fact_decision', 'evaluated', 'Configured fact policies evaluated.', [
+                'module' => $context['policy_module'] ?? 'product', 'policy_version' => $audit['policy_version'] ?? null,
+                'decisions' => $audit['policy_decisions'] ?? [], 'rewrites' => $rewrites,
+            ]);
+        }
+        if ($rewrites !== [] || $audit['blocked_claims'] !== []) {
+            $audit['status'] = $audit['blocked_claims'] ? 'blocked' : ($audit['warnings'] ? 'completed_with_warnings' : 'verified');
+        }
+
+        return $audit;
     }
 
     public function publicContext(array $context): array
@@ -346,6 +421,7 @@ class AIContentGovernance
 
         return [
             'product_identity' => $context['product_identity'] ?? [],
+            'hvac_catalogue' => $context['hvac_catalogue'] ?? [],
             'marketing_identity_facts' => [
                 'capacity_group_btu' => array_key_exists('product.marketing_capacity_btu', $allowed)
                     ? data_get($context, 'marketing_identity_facts.capacity_group_btu')
@@ -424,7 +500,8 @@ class AIContentGovernance
         // Price claims still verified against allowed numbers
         $allowedNumbers = $this->allowedNumbers($context);
         $allowedRanges = $this->allowedNumberRanges($context);
-        if (preg_match_all('/(\d{1,3}(?:[.,]\d{3})*(?:[.,]\d+)?|\d+)\s*(VND|VNĐ|đ|dong)\b/iu', $plain, $matches, PREG_SET_ORDER)) {
+        if (app(AiGuardPolicy::class)->fact('price', $context['policy_module'] ?? 'product', $context['fact_policy_snapshot'] ?? null)['mode'] !== 'OFF'
+            && preg_match_all('/(\d{1,3}(?:[.,]\d{3})*(?:[.,]\d+)?|\d+)\s*(VND|VNĐ|đ|dong)\b/iu', $plain, $matches, PREG_SET_ORDER)) {
             foreach ($matches as $match) {
                 $number = $this->normalizeNumber($match[1]);
                 if (! $this->numberAllowed($number, 'vnd', $allowedNumbers, $allowedRanges)) {
@@ -448,7 +525,7 @@ class AIContentGovernance
         // Determine final status based on severity
         $status = $this->determineValidationStatus($blockedClaims, $warnings, $technical, $safety);
 
-        return [
+        $audit = app(AiGuardPolicy::class)->applyFacts([
             'status' => $status,
             'warnings' => IssueList::normalize($warnings),
             'blocked_claims' => IssueList::normalize($blockedClaims),
@@ -460,7 +537,14 @@ class AIContentGovernance
             'calculation_source' => Arr::get($context, 'calculation_rules.specific_btu_result_allowed')
                 ? 'verified_hvac_calculation'
                 : null,
-        ];
+        ], $plain, $context['policy_module'] ?? (isset($context['product_identity']) ? 'product' : 'blog'), $context['fact_policy_snapshot'] ?? null);
+        $hvacBlocks = \App\Services\Catalogue\HvacContentFacts::violations($plain, $context['hvac_catalogue'] ?? []);
+        if ($hvacBlocks !== []) {
+            $audit['blocked_claims'] = IssueList::normalize(array_merge($audit['blocked_claims'], $hvacBlocks));
+            $audit['status'] = 'blocked';
+        }
+
+        return $audit;
     }
 
     /**

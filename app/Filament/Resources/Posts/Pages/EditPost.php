@@ -2,7 +2,9 @@
 
 namespace App\Filament\Resources\Posts\Pages;
 
+use App\Filament\Pages\AIQueueHealth;
 use App\Filament\Resources\Posts\PostResource;
+use App\Filament\Resources\Shared\Forms\ContentStudioActions;
 use App\Services\AI\PostAiWorkflowService;
 use App\Services\Seo\InternalLinkSuggestionService;
 use Filament\Actions\Action;
@@ -20,6 +22,7 @@ class EditPost extends EditRecord
     protected function getHeaderActions(): array
     {
         return [
+            ...ContentStudioActions::make('post'),
             Action::make('generate_ai_content')
                 ->label(fn (): string => filled($this->record->content) ? 'Tạo lại bằng AI' : 'Tạo nội dung bằng AI')
                 ->icon('heroicon-o-sparkles')
@@ -35,7 +38,7 @@ class EditPost extends EditRecord
                         ->status($result['dispatched'] && $result['worker_ready'] ? 'success' : 'warning');
                     if (auth()->user()?->can('ai_worker.manage')) {
                         $notification->actions([
-                            Action::make('manage_ai_worker')->label('Bật AI Worker')->url(\App\Filament\Pages\AIQueueHealth::getUrl()),
+                            Action::make('manage_ai_worker')->label('Bật AI Worker')->url(AIQueueHealth::getUrl()),
                         ]);
                     }
                     $notification->send();
@@ -112,7 +115,7 @@ class EditPost extends EditRecord
                             ->send();
                     } catch (\Throwable $e) {
                         Notification::make()
-                            ->title('Lỗi khi tạo gợi ý: ' . $e->getMessage())
+                            ->title('Lỗi khi tạo gợi ý: '.$e->getMessage())
                             ->danger()
                             ->send();
                     }

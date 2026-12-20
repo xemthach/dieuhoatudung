@@ -152,7 +152,7 @@ class Product extends Model
 
     public function activeFaqs(): MorphToMany
     {
-        return $this->faqs()->where('faqs.is_active', true);
+        return $this->faqs()->published();
     }
 
     public function documents(): HasMany

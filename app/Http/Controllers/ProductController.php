@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Product;
 use App\Models\ProductCategory;
 use App\Models\Brand;
+use App\Services\Faq\FaqContextResolver;
 use App\Services\Product\ProductFilterService;
 use Illuminate\Http\Request;
 
@@ -50,8 +51,7 @@ class ProductController extends Controller
      */
     public function category(string $categorySlug, Request $request, ProductFilterService $filterService)
     {
-        $category = ProductCategory::with('activeFaqs')
-            ->where('slug', $categorySlug)
+        $category = ProductCategory::where('slug', $categorySlug)
             ->where('is_active', true)
             ->firstOrFail();
 
@@ -83,7 +83,9 @@ class ProductController extends Controller
         $filters = $filterService->sanitize($request);
         $hasActiveFilters = $filters !== [];
 
-        return view('products.category', compact('category', 'products', 'categories', 'brands', 'hasActiveFilters', 'filters', 'capacityCounts'));
+        $faqs = app(FaqContextResolver::class)->forCategory($category);
+
+        return view('products.category', compact('category', 'products', 'categories', 'brands', 'hasActiveFilters', 'filters', 'capacityCounts', 'faqs'));
     }
 
     /**
@@ -95,7 +97,6 @@ class ProductController extends Controller
             'brand',
             'category',
             'tags',
-            'activeFaqs',
             'publicDocuments',
             'activeTestimonials',
             'relatedProducts' => fn ($query) => $query->where('is_active', true)->with('brand'),
@@ -106,6 +107,7 @@ class ProductController extends Controller
 
         $relatedProducts = $product->relatedProducts->take(4);
         $catalogueStatements = app(\App\Services\Catalogue\CatalogueDossierPublicService::class)->rows($product);
+        $hvac = app(\App\Services\Catalogue\HvacProductView::class)->forProduct($product);
 
         // Nếu không có related products thì lấy cùng category
         if ($relatedProducts->isEmpty()) {
@@ -197,6 +199,8 @@ class ProductController extends Controller
             ->take(3)
             ->get();
 
+        $faqs = app(FaqContextResolver::class)->forProduct($product);
+
         return view('products.show', compact(
             'product',
             'relatedProducts',
@@ -208,6 +212,8 @@ class ProductController extends Controller
             'questionSettings',
             'descriptionSettings',
             'catalogueStatements',
+            'hvac',
+            'faqs',
         ));
     }
 }

@@ -30,6 +30,25 @@ $state = is_file($statePath) ? json_decode((string) file_get_contents($statePath
 
 $contentHash = static fn (Product $product): string => app(AIProductDraftApplyService::class)->contentHash($product);
 
+if ($mode === 'scope_setup') {
+    $source = Product::findOrFail((int) $state['products']['no_draft']['product_id']);
+    $ids = [];
+    for ($i = 0; $i < 287; $i++) {
+        $product = $source->replicate();
+        $token = Str::lower(Str::random(12));
+        $product->name = '[BULK SCOPE TEST] '.$token;
+        $product->slug = 'bulk-scope-'.$token;
+        $product->sku = 'BS-'.Str::upper(Str::random(12));
+        $product->model_code = 'BS-'.Str::upper(Str::random(12));
+        $product->save();
+        $ids[] = $product->id;
+    }
+    $state['product_ids'] = array_merge($state['product_ids'], $ids);
+    file_put_contents($statePath, json_encode($state, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR));
+    echo json_encode(['count' => count($ids)], JSON_THROW_ON_ERROR);
+    exit;
+}
+
 if ($mode === 'cleanup') {
     App\Models\AiProvider::where('name', '[BROWSER] Deterministic AI')->forceDelete();
     App\Models\QueueWorkerHeartbeat::where('hostname', 'browser-fake-worker')->delete();

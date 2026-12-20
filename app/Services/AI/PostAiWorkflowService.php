@@ -4,10 +4,12 @@ namespace App\Services\AI;
 
 use App\Enums\AIContentJobStatus;
 use App\Enums\AIReviewStatus;
+use App\Filament\Resources\Shared\Forms\ContentStudioFields;
 use App\Jobs\GenerateBlogDraftJob;
 use App\Models\AiContentJob;
 use App\Models\Faq;
 use App\Models\Post;
+use App\Services\Faq\FaqPublicationService;
 use App\Models\Tag;
 use App\Models\User;
 use App\Services\Content\RichHtmlSanitizer;
@@ -51,6 +53,14 @@ final class PostAiWorkflowService
             'required_target_permission' => $newlyCreated ? 'post.create' : 'post.edit',
         ];
         $payload['requested_fields_hash'] = $this->targetHash($post, $payload['requested_fields']);
+        $studio = ContentStudioFields::task($formState);
+        if ($studio) {
+            $studio['primary_keyword'] = $studio['primary_keyword'] ?: (string) (data_get($formState, 'primary_keyword') ?: $post->primary_keyword);
+            $studio['audience'] = $studio['audience'] ?: (string) data_get($formState, 'ai_audience');
+            $studio['search_intent'] = strtolower((string) ($intent ?: $studio['search_intent']));
+            $payload['studio_task'] = $studio;
+            $payload['existing_content'] = mb_substr(strip_tags((string) $post->content), 0, 30000);
+        }
 
         $job = AiContentJob::create(array_merge([
             'topic' => (string) (data_get($formState, 'title') ?: $post->title),
@@ -111,9 +121,11 @@ final class PostAiWorkflowService
     public function apply(Post $post, AiContentJob $job, User $actor): array
     {
         abort_unless($actor->can('post.edit') && $actor->can('ai_content_job.view'), 403);
+
         return DB::transaction(function () use ($post, $job, $actor): array {
             $job = AiContentJob::query()->lockForUpdate()->findOrFail($job->id);
             $post = Post::query()->lockForUpdate()->findOrFail($post->id);
+
             return $this->applyReviewed($post, $job, $actor);
         });
     }
@@ -140,6 +152,16 @@ final class PostAiWorkflowService
             throw new RuntimeException('AI_POST_TARGET_CONTENT_CHANGED');
         }
         $meta = (array) $job->output_meta;
+        $policyVersion = data_get($meta,'ai_governance.fact_check.policy_version');
+        if ($policyVersion && ! hash_equals($policyVersion,app(AiGuardPolicy::class)->factSnapshot()['version'])) {
+            throw new RuntimeException('AI_FACT_POLICY_CHANGED_REVIEW_REQUIRED');
+        }
+        if (($meta['quarantined'] ?? false) || data_get($meta,'ai_governance.blocked_claims',[])) {
+            throw new RuntimeException('AI_FACT_CHECK_BLOCKED');
+        }
+        if ($studio = $meta['studio'] ?? null) {
+            app(ContentDraftEditor::class)->assertReadyForApply($studio, $job->output_draft);
+        }
         $changes = [];
         if (in_array('content', $requested, true)) {
             $changes['content'] = (string) $job->output_draft;
@@ -162,7 +184,7 @@ final class PostAiWorkflowService
             $this->syncTags($post, (array) $job->output_tags);
         }
         if (in_array('faq', $requested, true)) {
-            $this->syncFaq($post, (array) $job->output_faq);
+            $this->syncFaq($post, (array) $job->output_faq, $job);
         }
         $job->update(['input_payload' => array_merge($payload, [
             'applied_at' => now()->toIso8601String(),
@@ -208,6 +230,7 @@ final class PostAiWorkflowService
         if (in_array('tags', $requested, true)) {
             $snapshot['tags'] = $post->tags()->orderBy('tags.id')->pluck('tags.id')->all();
         }
+
         return hash('sha256', json_encode($snapshot, JSON_THROW_ON_ERROR));
     }
 
@@ -215,29 +238,41 @@ final class PostAiWorkflowService
     {
         $ids = collect($tags)->map(function ($item) {
             $name = is_string($item) ? $item : ($item['name'] ?? null);
-            if (blank($name)) return null;
+            if (blank($name)) {
+                return null;
+            }
+
             return Tag::firstOrCreate(['name' => trim($name)], [
                 'slug' => Str::slug($name),
                 'type' => is_array($item) ? ($item['type'] ?? 'topic') : 'topic',
             ])->id;
         })->filter()->values()->all();
-        if ($ids !== []) $post->tags()->sync($ids);
+        if ($ids !== []) {
+            $post->tags()->sync($ids);
+        }
     }
 
-    private function syncFaq(Post $post, array $items): void
+    private function syncFaq(Post $post, array $items, AiContentJob $job): void
     {
-        $ids = collect($items)->map(function ($item, $index) {
-            if (blank($item['question'] ?? null) || blank($item['answer'] ?? null)) return null;
-            return Faq::create([
+        $publisher = app(FaqPublicationService::class);
+        $verified = data_get($job->output_meta, 'ai_governance.used_facts')
+            ?? data_get($job->output_meta, 'used_verified_facts')
+            ?? data_get($job->output_meta, 'verified');
+
+        foreach ($items as $item) {
+            if (blank($item['question'] ?? null) || blank($item['answer'] ?? null)) {
+                continue;
+            }
+
+            $publisher->candidate([
                 'question' => $item['question'],
                 'answer' => $item['answer'],
                 'group' => 'blog',
-                'sort_order' => $index + 1,
-                'is_active' => true,
-            ])->id;
-        })->filter()->values();
-        if ($ids->isNotEmpty()) {
-            $post->faqs()->sync($ids->mapWithKeys(fn ($id, $index) => [$id => ['sort_order' => $index + 1]])->all());
+                'source_type' => 'ai',
+                'provenance' => ['job_id' => $job->id] + array_filter([
+                    'verified' => $verified,
+                ], fn ($value) => $value !== null && $value !== []),
+            ], $post);
         }
     }
 }

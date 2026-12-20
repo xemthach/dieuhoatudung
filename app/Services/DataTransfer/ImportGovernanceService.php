@@ -13,6 +13,19 @@ final class ImportGovernanceService
 {
     public const DETACH_CATALOG_LINEAGE = 'product_transfer.detach_catalog_lineage';
 
+    private const INACTIVE_POLICIES = [
+        self::DETACH_CATALOG_LINEAGE,
+        'manual_product_import.technical_values',
+        'bulk.import.enabled',
+        'bulk.update.enabled',
+        'bulk.retry.enabled',
+    ];
+
+    public static function isActive(string $key): bool
+    {
+        return ! in_array($key, self::INACTIVE_POLICIES, true);
+    }
+
     public static function definitions(): array
     {
         return [
@@ -60,6 +73,7 @@ final class ImportGovernanceService
         $definition = self::definitions()[$key] ?? throw new InvalidArgumentException('Unknown policy.');
         abort_unless($actor->isSuperAdmin() || $actor->can('import_governance.change'), 403);
         if ($definition['system_locked'] ?? false) throw new InvalidArgumentException('LOCKED - SYSTEM INTEGRITY.');
+        if (! self::isActive($key)) throw new InvalidArgumentException('Policy has no active consumer in this workflow.');
         $mode = strtoupper($mode);
         if (! in_array($mode, $definition['modes'], true)) throw new InvalidArgumentException('Invalid policy mode.');
         if (trim($reason) === '') throw new InvalidArgumentException('A change reason is required.');

@@ -37,6 +37,7 @@ class AISeoContentGenerator
         }
 
         $context = $this->buildVerifiedContext($module, $input, $tone, $fields);
+        $context['fact_policy_snapshot'] = app(AiGuardPolicy::class)->factSnapshot();
 
         try {
             $generated = $this->hasActiveProvider()
@@ -44,6 +45,11 @@ class AISeoContentGenerator
                 : $this->generateGovernedDraft($module, $context);
 
             $generated = $this->normalizeOutput($generated, $fields);
+            $factAudit = app(AIContentGovernance::class)->validatePayload($generated,
+                ['policy_module' => 'seo', 'fact_policy_snapshot' => $context['fact_policy_snapshot'], 'allowed_facts' => $context['allowed_facts'] ?? [], 'verified_fact_registry' => [], 'missing_facts' => []], $fields);
+            if ($factAudit['blocked_claims'] !== []) {
+                throw new RuntimeException('SEO_FACT_CHECK_BLOCKED:'.implode('|', $factAudit['blocked_claims']));
+            }
             $this->assertNoUnsupportedClaims($generated, $context);
 
             $this->logger->event('admin_ai_content', 'generated', 'Admin AI content generated.', [
@@ -192,6 +198,12 @@ class AISeoContentGenerator
         ];
 
         foreach ($rules as $code => $pattern) {
+            $policyKey = match ($code) {
+                'vat' => 'vat','warranty' => 'warranty','free' => 'mien_phi','co_cq' => 'co_cq',default => null
+            };
+            if ($policyKey) {
+                continue;
+            }
             if (preg_match($pattern, $text) && blank($context['allowed_facts'][$code] ?? null)) {
                 $blocked[] = $code;
             }

@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Brand;
 use App\Models\Product;
+use App\Services\Faq\FaqContextResolver;
 use App\Services\Product\ProductFilterService;
 use Illuminate\Http\Request;
 
@@ -34,7 +35,8 @@ class BrandController extends Controller
 
         $products = $query->paginate(setting('display.products_per_page', 12))->withQueryString();
         $hasActiveSort = $sort !== 'latest';
+        $faqs = app(FaqContextResolver::class)->forBrand($brand);
 
-        return view('brands.show', compact('brand', 'products', 'hasActiveSort'));
+        return view('brands.show', compact('brand', 'products', 'hasActiveSort', 'faqs'));
     }
 }

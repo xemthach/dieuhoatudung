@@ -136,7 +136,7 @@ class AdminUxInformationArchitectureTest extends TestCase
     {
         $version = trim(File::get(base_path('VERSION')));
 
-        $this->assertMatchesRegularExpression('/^\d+\.\d+\.\d+$/', $version);
+        $this->assertMatchesRegularExpression('/^\d+\.\d+\.\d+(?:-rc\.\d+)?$/', $version);
         $this->assertStringContainsString("version-{$version}-blue", File::get(base_path('README.md')));
         $this->assertStringContainsString(
             'bootstrap="tests/bootstrap.php"',

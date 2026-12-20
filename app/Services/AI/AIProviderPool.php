@@ -44,19 +44,42 @@ class AIProviderPool
      */
     public function selectProvider(?string $taskType = null, array $context = []): ?AiProvider
     {
+        if (in_array($context['routing_mode'] ?? '', ['preferred', 'manual'], true)) {
+            $preferred = $this->getAvailableProviders('primary')->concat($this->getAvailableProviders('fallback'))
+                ->first(fn (AiProvider $provider) => $provider->id === (int) ($context['provider_id'] ?? 0)
+                    && app(ProviderCapabilities::class)->eligible($provider, $context));
+            if ($preferred) {
+                return $preferred;
+            }
+        }
         // 1. Try Primary
         $primaryProviders = $this->getAvailableProviders('primary');
+        $primaryProviders = $this->filterForTask($primaryProviders, $context);
         if ($primaryProviders->isNotEmpty()) {
             return $this->applyWeightedRoundRobin($primaryProviders, 'primary');
         }
 
         // 2. Fallback to Fallback
         $fallbackProviders = $this->getAvailableProviders('fallback');
+        $fallbackProviders = $this->filterForTask($fallbackProviders, $context);
         if ($fallbackProviders->isNotEmpty()) {
             return $this->applyWeightedRoundRobin($fallbackProviders, 'fallback');
         }
 
         return null;
+    }
+
+    private function filterForTask(Collection $providers, array $context): Collection
+    {
+        $providers = $providers->filter(fn (AiProvider $provider) => app(ProviderCapabilities::class)->eligible($provider, $context));
+        if (in_array($context['routing_mode'] ?? '', ['manual', 'preferred'], true)) {
+            $preferred = $providers->where('id', (int) ($context['provider_id'] ?? 0));
+            if ($preferred->isNotEmpty()) {
+                return $preferred;
+            }
+        }
+
+        return $providers->values();
     }
 
     /**

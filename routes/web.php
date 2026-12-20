@@ -78,7 +78,9 @@ Route::get('/lap-dat-bao-tri/{slug}', [MiscController::class, 'maintenance'])->n
 Route::get('/du-an', [\App\Http\Controllers\CaseStudyController::class, 'index'])->name('case-studies.index');
 Route::get('/du-an/{slug}', [\App\Http\Controllers\CaseStudyController::class, 'show'])->name('case-studies.show');
 Route::get('/bang-gia', [PriceListController::class, 'index'])->name('price-list');
-Route::get('/faq', [MiscController::class, 'faq'])->name('faq.dieu-hoa');
+Route::get('/faq', [MiscController::class, 'faq'])->middleware('throttle:60,1')->name('faq.dieu-hoa');
+Route::post('/faq/{faq}/feedback', [\App\Http\Controllers\FaqFeedbackController::class, 'store'])
+    ->middleware('throttle:10,1')->name('faq.feedback');
 
 /*
 |--------------------------------------------------------------------------

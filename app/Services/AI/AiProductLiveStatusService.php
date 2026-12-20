@@ -44,7 +44,7 @@ final class AiProductLiveStatusService
                     ?: $historyItem?->state_changed_at ?: $historyItem?->updated_at
                     ?: $product->ai_last_run_at;
                 $internal = $resolved['status'];
-                $status = $this->presenter->present($internal, $worker);
+                $status = $this->presenter->forProduct($resolved, $worker);
                 $job = $item?->job;
                 $total = (int) ($job?->total ?? 0);
                 $processed = (int) ($job?->processed ?? 0);

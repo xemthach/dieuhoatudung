@@ -15,13 +15,44 @@ class FakeBulkAdapter implements AIAdapterInterface
 
     public function generate(AiProvider $provider, array $payload, array $options = []): array
     {
+        if (app()->environment('testing') && $provider->model === 'fake-content-studio') {
+            $input = json_decode($payload['input'] ?? '{}', true, 512, JSON_THROW_ON_ERROR);
+            $task = $options['task_type'] ?? '';
+            if ($task === 'content_outline') {
+                $productId = $input['task']['products'][0] ?? null;
+                $json = ['title' => 'Giới thiệu thiết bị điều hòa', 'sections' => [
+                    ['id' => 'design', 'heading' => 'Thiết kế thiết bị', 'product_id' => $productId,
+                        'image_role' => 'indoor', 'image_needed' => true, 'purpose' => 'Giới thiệu thiết kế thiết bị'],
+                    ['id' => 'advice', 'heading' => 'Tư vấn sử dụng', 'product_id' => $productId,
+                        'image_role' => 'indoor', 'image_needed' => false, 'purpose' => 'Tư vấn khảo sát công trình'],
+                ]];
+            } elseif ($task === 'content_writing') {
+                $json = ['excerpt' => 'Giới thiệu thiết bị điều hòa cho công trình.', 'seo_title' => 'Tư vấn thiết bị điều hòa',
+                    'meta_description' => 'Khảo sát nhu cầu công trình trước khi lựa chọn thiết bị.',
+                    'sections' => array_map(fn ($section) => ['id' => $section['id'], 'product_id' => $section['product_id'],
+                        'html' => '<p>'.str_repeat('Thiết bị điều hòa cần được lựa chọn theo nhu cầu thực tế của công trình. ', 20).'</p>'],
+                        $input['outline']['sections'])];
+            } elseif ($task === 'content_section_rewrite') {
+                $json = ['html' => '<p>Phần nội dung đã được viết lại theo yêu cầu của người biên tập.</p>'];
+            } else {
+                throw new \RuntimeException('FAKE_STUDIO_TASK_UNSUPPORTED');
+            }
+
+            return ['json' => $json, 'content' => json_encode($json, JSON_UNESCAPED_UNICODE), 'tokens_used' => 20, 'latency_ms' => 1];
+        }
         $contextId = $options['context_id'] ?? null;
         $priorRateLimits = $contextId ? AiRequestLog::where('context_id', $contextId)->where('status', 'rate_limited')->count() : 0;
         $priorFailures = $contextId ? AiRequestLog::where('context_id', $contextId)->where('status', 'failed')->count() : 0;
         $rateLimitAttempts = (int) ($options['fake_429_attempts'] ?? 0);
-        if ($rateLimitAttempts > $priorRateLimits) throw new \RuntimeException(json_encode(['is_rate_limit' => true, 'code' => '429', 'message' => 'fake rate limited']));
-        if ((int) ($options['fake_timeout_attempts'] ?? 0) > $priorFailures) throw new \RuntimeException('provider_timeout');
-        if ((int) ($options['fake_5xx_attempts'] ?? 0) > $priorFailures) throw new \RuntimeException('provider_5xx');
+        if ($rateLimitAttempts > $priorRateLimits) {
+            throw new \RuntimeException(json_encode(['is_rate_limit' => true, 'code' => '429', 'message' => 'fake rate limited']));
+        }
+        if ((int) ($options['fake_timeout_attempts'] ?? 0) > $priorFailures) {
+            throw new \RuntimeException('provider_timeout');
+        }
+        if ((int) ($options['fake_5xx_attempts'] ?? 0) > $priorFailures) {
+            throw new \RuntimeException('provider_5xx');
+        }
         $started = microtime(true);
         usleep((int) ($options['fake_delay_us'] ?? 100000));
         $json = [
@@ -41,7 +72,9 @@ class FakeBulkAdapter implements AIAdapterInterface
             ],
             'internal_links' => [], 'warnings' => [], 'blocked_claims' => [],
         ];
-        if (! empty($options['fake_governance_failure'])) $json['blocked_claims'] = ['FACT_CHECK_BLOCKED'];
+        if (! empty($options['fake_governance_failure'])) {
+            $json['blocked_claims'] = ['FACT_CHECK_BLOCKED'];
+        }
         $case = (string) ($options['fake_output_case'] ?? '');
         if ($case === 'h2_only') {
             $json['content_html'] = '<h2>Thông tin kiểm thử</h2><p>'.str_repeat('Nội dung kiểm thử bulk cô lập. ', 120).'</p>';
@@ -57,6 +90,7 @@ class FakeBulkAdapter implements AIAdapterInterface
             $json['content_html'] = '<h2>Thông tin kiểm thử</h2><h3>Phạm vi</h3><p>Ngắn.</p>';
         }
         $content = json_encode($json, JSON_UNESCAPED_UNICODE);
+
         return [
             'content' => $content, 'json' => $json,
             'tokens_used' => 100, 'latency_ms' => (int) ((microtime(true) - $started) * 1000),

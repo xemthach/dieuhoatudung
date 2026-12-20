@@ -29,6 +29,8 @@ test.describe.serial('Product export real checkbox selection', () => {
             await page.getByRole('button', { name: 'Data', exact: true }).click();
             await page.getByText('Export', { exact: true }).click();
             const modal = page.getByRole('dialog').filter({ hasText: 'Export' }).last();
+            await expect(modal.locator('select[id$=".export_intent"]')).toHaveValue('business_edit');
+            await modal.locator('select[id$=".export_intent"]').selectOption('normal');
             await modal.locator('select[id$=".export_scope"]').selectOption(scope);
             await modal.locator('select[id$=".file_type"]').selectOption('json');
             if (scope === 'filter') await modal.getByRole('checkbox', { name: /Tôi xác nhận/ }).check();

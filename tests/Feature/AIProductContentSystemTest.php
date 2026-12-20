@@ -569,6 +569,17 @@ class AIProductContentSystemTest extends TestCase
         $this->assertContains('IGNORE', array_column($result['payload']['guard_diagnostics'], 'effect'));
     }
 
+    public function test_fact_policy_off_prevents_legacy_product_marketing_rewriter_from_overriding_admin(): void
+    {
+        app(\App\Services\Settings\SettingService::class)->set('ai_fact_check.policies', ['modules'=>['product'=>['chinh_hang'=>['mode'=>'OFF','fallback'=>'REVIEW_REQUIRED']]]]);
+        $product=$this->product();
+        $payload=$this->validPayload(content: $this->content(850).'<p>Sản phẩm chính hãng.</p>');
+        $result=$this->serviceReturning($payload)->generate($product,$this->config(['apply_mode'=>'needs_review']));
+        $this->assertStringContainsString('chính hãng',$result['payload']['content_html']);
+        $this->assertNotContains('chinh_hang',$result['payload']['blocked_claims']);
+        $this->assertNull($product->fresh()->long_description);
+    }
+
     #[\PHPUnit\Framework\Attributes\DataProvider('editorialSettings')]
     public function test_requested_faq_count_and_missing_headings_follow_the_editorial_setting(string $mode): void
     {

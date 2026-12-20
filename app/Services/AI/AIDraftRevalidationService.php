@@ -22,8 +22,9 @@ final class AIDraftRevalidationService
             return ['status' => 'BLOCKED', 'audit' => $audit, 'provider_calls' => 0];
         }
 
-        return DB::transaction(function () use ($draft, $audit, $reason): array {
+        return DB::transaction(function () use ($draft, $audit, $reason, $payload): array {
             $draft->update([
+                'normalized_output_json' => $payload,
                 'status' => 'needs_review',
                 'approval_status' => 'REVIEW_REQUIRED',
                 'validation_errors_json' => $audit['blocked_claims'] ?? [],

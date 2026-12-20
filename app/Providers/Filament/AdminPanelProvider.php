@@ -32,7 +32,7 @@ class AdminPanelProvider extends PanelProvider
             ->path('admin')
             ->login()
             ->colors([
-                'primary' => Color::Amber,
+                'primary' => Color::hex('#075A63'),
             ])
             ->viteTheme('resources/css/filament/admin/theme.css')
             ->navigationGroups([
@@ -61,7 +61,7 @@ class AdminPanelProvider extends PanelProvider
             ])
             ->renderHook(
                 PanelsRenderHook::SIDEBAR_FOOTER,
-                fn () => '<div style="padding:0.5rem 1rem;text-align:center;font-size:0.7rem;color:#9ca3af;">v' . trim(file_get_contents(base_path('VERSION'))) . '</div>'
+                fn () => '<div class="admin-sidebar-version">v' . trim(file_get_contents(base_path('VERSION'))) . '</div>'
             )
             ->renderHook(
                 PanelsRenderHook::BODY_END,

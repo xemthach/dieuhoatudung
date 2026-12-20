@@ -117,6 +117,8 @@
     </section>
     @endif
 
+    <x-faq-section :faqs="$faqs" title="Câu hỏi về thương hiệu" />
+
     {{-- Brand + Breadcrumb Schema --}}
     @push('schema')
     @php

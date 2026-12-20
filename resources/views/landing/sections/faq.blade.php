@@ -15,26 +15,8 @@
 </section>
 @endif
 
-{{-- FAQPage Schema.org --}}
 @if(isset($faqs) && $faqs->isNotEmpty())
 @push('schema')
-<script type="application/ld+json">
-{
-    "@@context": "https://schema.org",
-    "@@type": "FAQPage",
-    "mainEntity": [
-        @foreach($faqs as $faq)
-        {
-            "@@type": "Question",
-            "name": "{!! e($faq->question) !!}",
-            "acceptedAnswer": {
-                "@@type": "Answer",
-                "text": "{!! e($faq->answer) !!}"
-            }
-        }@if(!$loop->last),@endif
-        @endforeach
-    ]
-}
-</script>
+{!! \App\Services\Schema\SchemaService::toScript(app(\App\Services\Schema\SchemaService::class)->faqPage($faqs)) !!}
 @endpush
 @endif

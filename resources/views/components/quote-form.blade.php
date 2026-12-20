@@ -5,6 +5,7 @@
     'categoryContext' => null,
     'entryContext' => 'direct',
     'submissionToken',
+    'configurationItems' => [],
 ])
 
 {{-- Canonical full quote form: need -> useful context -> contact. --}}
@@ -57,9 +58,9 @@
             <div class="h-1.5 rounded-full bg-gradient-to-r from-primary-500 to-primary-600 transition-all duration-500"
                 :style="'width:' + progress() + '%'"></div>
         </div>
-        <div class="mt-1.5 flex justify-between text-[10px] text-surface-400">
+        <div class="mt-1.5 flex justify-between text-xs text-surface-500">
             @foreach(['Nhu cầu', 'Thông tin hữu ích', 'Liên hệ'] as $i => $label)
-                <span :class="step >= {{ $i + 1 }} ? 'text-primary-600 font-semibold' : ''">{{ $label }}</span>
+                <span :class="step >= {{ $i + 1 }} ? 'text-primary-700 font-semibold' : ''">{{ $label }}</span>
             @endforeach
         </div>
     </div>
@@ -73,6 +74,9 @@
         @if($product)
             <input type="hidden" name="product_id" value="{{ $product->id }}">
         @endif
+        @foreach($configurationItems as $configurationItem)
+            <input type="hidden" name="configuration_items[]" value="{{ $configurationItem }}">
+        @endforeach
         @if($brandContext)
             <input type="hidden" name="preferred_brand" value="{{ $brandContext['name'] }}">
         @endif
@@ -326,6 +330,7 @@
 .fqf-label { display:block; margin-bottom:.3rem; font-size:.8125rem; font-weight:600; color:#374151; }
 .fqf-optional { font-weight:400; color:#6b7280; }
 .fqf-input { display:block; width:100%; min-height:2.75rem; border-radius:.625rem; border:1.5px solid #e2e8f0; padding:.625rem .875rem; font-size:.9375rem; outline:none; transition:border-color .15s, box-shadow .15s; background:#fff; }
+.fqf-input::placeholder { color:#64748b; opacity:1; }
 .fqf-input:focus { border-color:#2563eb; box-shadow:0 0 0 3px rgba(37,99,235,.12); }
 .fqf-radio-card { display:flex; min-height:2.75rem; cursor:pointer; align-items:center; justify-content:center; border-radius:.75rem; border:1.5px solid #e2e8f0; padding:.625rem .75rem; transition:all .15s; background:#fff; text-align:center; }
 .fqf-radio-card:hover { border-color:#93c5fd; }
@@ -335,7 +340,7 @@
 .fqf-btn-primary,.fqf-btn-accent,.fqf-btn-ghost { min-height:2.75rem; }
 .fqf-btn-primary { display:inline-flex; align-items:center; gap:.375rem; border-radius:.75rem; background:#2563eb; padding:.625rem 1.5rem; font-size:.875rem; font-weight:700; color:#fff; border:none; cursor:pointer; }
 .fqf-btn-primary:hover { background:#1d4ed8; }
-.fqf-btn-accent { display:inline-flex; align-items:center; gap:.375rem; border-radius:.75rem; background:linear-gradient(135deg,#f97316,#ea580c); padding:.625rem 1.75rem; font-size:.9375rem; font-weight:700; color:#fff; border:none; cursor:pointer; box-shadow:0 2px 8px rgba(249,115,22,.3); }
+.fqf-btn-accent { display:inline-flex; align-items:center; gap:.375rem; border-radius:.75rem; background:linear-gradient(135deg,#c2410c,#9a3412); padding:.625rem 1.75rem; font-size:.9375rem; font-weight:700; color:#fff; border:none; cursor:pointer; box-shadow:0 2px 8px rgba(249,115,22,.3); }
 .fqf-btn-ghost { display:inline-flex; align-items:center; gap:.375rem; border-radius:.75rem; border:1.5px solid #e2e8f0; padding:.625rem 1.25rem; font-size:.875rem; font-weight:500; color:#4b5563; background:transparent; cursor:pointer; }
 @media (max-width: 390px) { .fqf-nav > button { flex:1; padding-left:.75rem; padding-right:.75rem; } }
 </style>

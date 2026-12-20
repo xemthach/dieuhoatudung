@@ -172,7 +172,7 @@ class ManageSiteSettings extends Page
         return $schema
             ->statePath('data')
             ->components([
-                Tabs::make('Settings')->tabs([
+                Tabs::make('Settings')->contained(false)->tabs([
 
                     /* ── Tab 0: Branding / Logo ── */
                     Tabs\Tab::make('Branding')->icon('heroicon-o-paint-brush')->schema([
@@ -298,6 +298,7 @@ class ManageSiteSettings extends Page
                         TextInput::make('general__working_hours')->label('Giờ làm việc')
                             ->helperText('Hiển thị topbar header'),
                         \Filament\Schemas\Components\Section::make()
+                            ->contained(false)
                             ->description('Tên website, slogan, logo → cấu hình tại tab Branding. Hotline, email, social links → tab Contact.')
                             ->schema([]),
                     ]),

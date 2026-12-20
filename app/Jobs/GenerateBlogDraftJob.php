@@ -4,9 +4,12 @@ namespace App\Jobs;
 
 use App\Enums\AIContentJobStatus;
 use App\Models\AiContentJob;
+use App\Models\Dealer;
+use App\Models\User;
 use App\Services\AI\AIManager;
 use App\Services\AI\AIProviderPool;
 use App\Services\AI\AITechnicalLogger;
+use App\Services\AI\DealerAiWorkflowService;
 use App\Services\AI\HVACSeoContentEngine;
 use App\Support\EncodingGuard;
 use Illuminate\Bus\Queueable;
@@ -37,6 +40,11 @@ class GenerateBlogDraftJob implements ShouldQueue
     {
         $technicalLogger ??= app(AITechnicalLogger::class);
         $job = AiContentJob::findOrFail($this->aiContentJobId);
+        if (data_get($job->input_payload, 'target_type') === Dealer::class) {
+            (new GenerateDealerDraftJob($job->id))->handle(app(DealerAiWorkflowService::class), $aiManager);
+
+            return;
+        }
 
         if (in_array($job->status, [
             AIContentJobStatus::Completed,
@@ -51,7 +59,7 @@ class GenerateBlogDraftJob implements ShouldQueue
         }
 
         if ($job->created_by) {
-            $actor = \App\Models\User::find($job->created_by);
+            $actor = User::find($job->created_by);
             $targetId = (int) data_get($job->input_payload, 'target_post_id');
             $targetPermission = (string) data_get($job->input_payload, 'required_target_permission', 'post.edit');
             $allowed = $actor?->is_active && $actor->can('ai_content_job.create')
@@ -66,6 +74,7 @@ class GenerateBlogDraftJob implements ShouldQueue
                     'finished_at' => now(),
                 ]);
                 $technicalLogger->event('ai_blog', 'job_blocked', 'Generation permission revoked before execution.', [], $job, 'warning');
+
                 return;
             }
         }
@@ -125,6 +134,7 @@ class GenerateBlogDraftJob implements ShouldQueue
                 'output_draft' => $output['content'],
                 'output_tags' => $output['tags'],
                 'output_meta' => [
+                    'studio' => $output['studio'] ?? null,
                     'title' => $output['title'],
                     'slug' => $output['slug'],
                     'excerpt' => $output['excerpt'],
@@ -166,6 +176,10 @@ class GenerateBlogDraftJob implements ShouldQueue
                 'model' => $output['model'] ?? null,
             ], $job);
         } catch (\Throwable $e) {
+            if ($e instanceof \App\Services\AI\FactCheckBlockedException) {
+                $job->update(['output_draft' => app(\App\Services\Content\RichHtmlSanitizer::class)->sanitize((string) ($e->draft['content'] ?? '')),
+                    'output_meta' => ['quarantined' => true, 'ai_governance' => ['fact_check' => $e->draft['fact_check'] ?? [], 'blocked_claims' => $e->draft['blocked_claims'] ?? []]]]);
+            }
             if ($this->isRateLimit($e) && $this->attempts() < $this->tries) {
                 $job->update([
                     'status' => AIContentJobStatus::Queued,

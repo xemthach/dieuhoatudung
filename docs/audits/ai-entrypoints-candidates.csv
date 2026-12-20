@@ -21,22 +21,22 @@ app/Filament/Resources/Posts/Pages/CreatePost.php,6,AI_CALL_SITE,use App\Service
 app/Filament/Resources/Posts/Pages/CreatePost.php,24,DECISION_CANDIDATE,->visible(fn (): bool => (bool) auth()->user()?->can('ai_content_job.create')),NEEDS_BEHAVIOR_TRACE
 app/Filament/Resources/Posts/Pages/CreatePost.php,38,AI_CALL_SITE,"$result = app(PostAiWorkflowService::class)->createForPost($this->record, $this->form->getRawState(), auth()->user(), newlyCreated: true);",NEEDS_BEHAVIOR_TRACE
 app/Filament/Resources/Posts/Pages/EditPost.php,6,AI_CALL_SITE,use App\Services\AI\PostAiWorkflowService;,NEEDS_BEHAVIOR_TRACE
-app/Filament/Resources/Posts/Pages/EditPost.php,27,DECISION_CANDIDATE,->visible(fn (): bool => (bool) auth()->user()?->can('ai_content_job.create')),NEEDS_BEHAVIOR_TRACE
-app/Filament/Resources/Posts/Pages/EditPost.php,31,AI_CALL_SITE,"$result = app(PostAiWorkflowService::class)->createForPost($this->record, $this->form->getRawState(), auth()->user());",NEEDS_BEHAVIOR_TRACE
-app/Filament/Resources/Posts/Pages/EditPost.php,48,AI_CALL_SITE,->visible(fn (): bool => filled(app(PostAiWorkflowService::class)->latestForPost($this->record)?->output_draft),NEEDS_BEHAVIOR_TRACE
-app/Filament/Resources/Posts/Pages/EditPost.php,48,DECISION_CANDIDATE,->visible(fn (): bool => filled(app(PostAiWorkflowService::class)->latestForPost($this->record)?->output_draft),NEEDS_BEHAVIOR_TRACE
-app/Filament/Resources/Posts/Pages/EditPost.php,53,AI_CALL_SITE,$draft = app(PostAiWorkflowService::class)->latestForPost($this->record)?->output_draft;,NEEDS_BEHAVIOR_TRACE
-app/Filament/Resources/Posts/Pages/EditPost.php,62,DECISION_CANDIDATE,->visible(fn (): bool => $this->latestAiJobReadyForReview()),NEEDS_BEHAVIOR_TRACE
-app/Filament/Resources/Posts/Pages/EditPost.php,65,AI_CALL_SITE,$workflow = app(PostAiWorkflowService::class);,NEEDS_BEHAVIOR_TRACE
-app/Filament/Resources/Posts/Pages/EditPost.php,74,DECISION_CANDIDATE,->visible(fn (): bool => $this->latestAiJobReadyForReview()),NEEDS_BEHAVIOR_TRACE
-app/Filament/Resources/Posts/Pages/EditPost.php,77,AI_CALL_SITE,$workflow = app(PostAiWorkflowService::class);,NEEDS_BEHAVIOR_TRACE
-app/Filament/Resources/Posts/Pages/EditPost.php,86,AI_CALL_SITE,->visible(fn (): bool => app(PostAiWorkflowService::class)->latestForPost($this->record)?->status?->value === 'reviewed'),NEEDS_BEHAVIOR_TRACE
-app/Filament/Resources/Posts/Pages/EditPost.php,86,DECISION_CANDIDATE,->visible(fn (): bool => app(PostAiWorkflowService::class)->latestForPost($this->record)?->status?->value === 'reviewed'),NEEDS_BEHAVIOR_TRACE
-app/Filament/Resources/Posts/Pages/EditPost.php,90,AI_CALL_SITE,$workflow = app(PostAiWorkflowService::class);,NEEDS_BEHAVIOR_TRACE
-app/Filament/Resources/Posts/Pages/EditPost.php,129,AI_CALL_SITE,$status = app(PostAiWorkflowService::class)->latestForPost($this->record)?->status?->value;,NEEDS_BEHAVIOR_TRACE
+app/Filament/Resources/Posts/Pages/EditPost.php,28,DECISION_CANDIDATE,->visible(fn (): bool => (bool) auth()->user()?->can('ai_content_job.create')),NEEDS_BEHAVIOR_TRACE
+app/Filament/Resources/Posts/Pages/EditPost.php,32,AI_CALL_SITE,"$result = app(PostAiWorkflowService::class)->createForPost($this->record, $this->form->getRawState(), auth()->user());",NEEDS_BEHAVIOR_TRACE
+app/Filament/Resources/Posts/Pages/EditPost.php,49,AI_CALL_SITE,->visible(fn (): bool => filled(app(PostAiWorkflowService::class)->latestForPost($this->record)?->output_draft),NEEDS_BEHAVIOR_TRACE
+app/Filament/Resources/Posts/Pages/EditPost.php,49,DECISION_CANDIDATE,->visible(fn (): bool => filled(app(PostAiWorkflowService::class)->latestForPost($this->record)?->output_draft),NEEDS_BEHAVIOR_TRACE
+app/Filament/Resources/Posts/Pages/EditPost.php,54,AI_CALL_SITE,$draft = app(PostAiWorkflowService::class)->latestForPost($this->record)?->output_draft;,NEEDS_BEHAVIOR_TRACE
+app/Filament/Resources/Posts/Pages/EditPost.php,63,DECISION_CANDIDATE,->visible(fn (): bool => $this->latestAiJobReadyForReview()),NEEDS_BEHAVIOR_TRACE
+app/Filament/Resources/Posts/Pages/EditPost.php,66,AI_CALL_SITE,$workflow = app(PostAiWorkflowService::class);,NEEDS_BEHAVIOR_TRACE
+app/Filament/Resources/Posts/Pages/EditPost.php,75,DECISION_CANDIDATE,->visible(fn (): bool => $this->latestAiJobReadyForReview()),NEEDS_BEHAVIOR_TRACE
+app/Filament/Resources/Posts/Pages/EditPost.php,78,AI_CALL_SITE,$workflow = app(PostAiWorkflowService::class);,NEEDS_BEHAVIOR_TRACE
+app/Filament/Resources/Posts/Pages/EditPost.php,87,AI_CALL_SITE,->visible(fn (): bool => app(PostAiWorkflowService::class)->latestForPost($this->record)?->status?->value === 'reviewed'),NEEDS_BEHAVIOR_TRACE
+app/Filament/Resources/Posts/Pages/EditPost.php,87,DECISION_CANDIDATE,->visible(fn (): bool => app(PostAiWorkflowService::class)->latestForPost($this->record)?->status?->value === 'reviewed'),NEEDS_BEHAVIOR_TRACE
+app/Filament/Resources/Posts/Pages/EditPost.php,91,AI_CALL_SITE,$workflow = app(PostAiWorkflowService::class);,NEEDS_BEHAVIOR_TRACE
+app/Filament/Resources/Posts/Pages/EditPost.php,130,AI_CALL_SITE,$status = app(PostAiWorkflowService::class)->latestForPost($this->record)?->status?->value;,NEEDS_BEHAVIOR_TRACE
 app/Filament/Resources/Posts/Schemas/PostForm.php,12,AI_CALL_SITE,use App\Services\AI\PostAiWorkflowService;,NEEDS_BEHAVIOR_TRACE
-app/Filament/Resources/Posts/Schemas/PostForm.php,102,AI_CALL_SITE,->options(PostAiWorkflowService::OUTPUTS),NEEDS_BEHAVIOR_TRACE
-app/Filament/Resources/Posts/Schemas/PostForm.php,103,AI_CALL_SITE,->default(array_keys(PostAiWorkflowService::OUTPUTS)),NEEDS_BEHAVIOR_TRACE
+app/Filament/Resources/Posts/Schemas/PostForm.php,103,AI_CALL_SITE,->options(PostAiWorkflowService::OUTPUTS),NEEDS_BEHAVIOR_TRACE
+app/Filament/Resources/Posts/Schemas/PostForm.php,104,AI_CALL_SITE,->default(array_keys(PostAiWorkflowService::OUTPUTS)),NEEDS_BEHAVIOR_TRACE
 app/Filament/Resources/ProductCategories/Schemas/ProductCategoryForm.php,50,AI_CALL_SITE,AdminContentAutomation::aiAction(,NEEDS_BEHAVIOR_TRACE
 app/Filament/Resources/Products/Pages/EditProduct.php,7,AI_CALL_SITE,use App\Jobs\AiProductContentSingleJob;,NEEDS_BEHAVIOR_TRACE
 app/Filament/Resources/Products/Pages/EditProduct.php,17,AI_CALL_SITE,use App\Services\AI\ProductAiApplyReadiness;,NEEDS_BEHAVIOR_TRACE
@@ -44,42 +44,42 @@ app/Filament/Resources/Products/Pages/EditProduct.php,19,AI_CALL_SITE,use App\Se
 app/Filament/Resources/Products/Pages/EditProduct.php,20,AI_CALL_SITE,use App\Services\AI\SingleOperatorControlledRolloutPolicy;,NEEDS_BEHAVIOR_TRACE
 app/Filament/Resources/Products/Pages/EditProduct.php,99,DECISION_CANDIDATE,"abort_unless($actor?->is_active && $actor->can('product.edit'), 403);",NEEDS_BEHAVIOR_TRACE
 app/Filament/Resources/Products/Pages/EditProduct.php,110,DECISION_CANDIDATE,throw new \RuntimeException('Không thể lưu sản phẩm.');,NEEDS_BEHAVIOR_TRACE
-app/Filament/Resources/Products/Pages/EditProduct.php,133,DECISION_CANDIDATE,->authorize(fn (): bool => auth()->user()?->can('product.ai_generate') ?? false),NEEDS_BEHAVIOR_TRACE
-app/Filament/Resources/Products/Pages/EditProduct.php,134,DECISION_CANDIDATE,->visible(fn (): bool => $this->aiActionPolicy()['can_generate_primary'] && $this->canRunAiMutation('GENERATE')),NEEDS_BEHAVIOR_TRACE
-app/Filament/Resources/Products/Pages/EditProduct.php,140,DECISION_CANDIDATE,"'BLOCKED', 'HARD_BLOCKED' => 'Xem lý do bị chặn',",NEEDS_BEHAVIOR_TRACE
-app/Filament/Resources/Products/Pages/EditProduct.php,146,DECISION_CANDIDATE,->authorize(fn (): bool => (auth()->user()?->can('product.ai_generate') ?? false),NEEDS_BEHAVIOR_TRACE
-app/Filament/Resources/Products/Pages/EditProduct.php,150,DECISION_CANDIDATE,->visible(fn (): bool => $this->aiActionPolicy()['can_preview'],NEEDS_BEHAVIOR_TRACE
-app/Filament/Resources/Products/Pages/EditProduct.php,161,DECISION_CANDIDATE,->authorize(fn (): bool => (bool) auth()->user()?->isSuperAdmin()),NEEDS_BEHAVIOR_TRACE
-app/Filament/Resources/Products/Pages/EditProduct.php,162,DECISION_CANDIDATE,->visible(fn (): bool => auth()->user()?->isSuperAdmin(),NEEDS_BEHAVIOR_TRACE
-app/Filament/Resources/Products/Pages/EditProduct.php,176,DECISION_CANDIDATE,->visible(fn (): bool => $this->latestDraftWarnings() !== []),NEEDS_BEHAVIOR_TRACE
-app/Filament/Resources/Products/Pages/EditProduct.php,181,AI_CALL_SITE,"->required(fn () => app(\App\Services\AI\SingleOperatorControlledRolloutPolicy::class)->active()),",NEEDS_BEHAVIOR_TRACE
-app/Filament/Resources/Products/Pages/EditProduct.php,202,DECISION_CANDIDATE,->authorize(fn (): bool => auth()->user()?->can('bulk_ai_approve') ?? false),NEEDS_BEHAVIOR_TRACE
-app/Filament/Resources/Products/Pages/EditProduct.php,204,DECISION_CANDIDATE,->visible(fn (): bool => $this->aiActionPolicy()['can_approve'] && $this->canRunAiMutation('APPROVE')),NEEDS_BEHAVIOR_TRACE
-app/Filament/Resources/Products/Pages/EditProduct.php,233,DECISION_CANDIDATE,->disabled(),NEEDS_BEHAVIOR_TRACE
-app/Filament/Resources/Products/Pages/EditProduct.php,234,DECISION_CANDIDATE,"->visible(fn (): bool => $this->aiActionPolicy()['show_processing_status']),",NEEDS_BEHAVIOR_TRACE
-app/Filament/Resources/Products/Pages/EditProduct.php,239,DECISION_CANDIDATE,->authorize(fn (): bool => auth()->user()?->can('bulk_ai_apply') ?? false),NEEDS_BEHAVIOR_TRACE
-app/Filament/Resources/Products/Pages/EditProduct.php,240,DECISION_CANDIDATE,->visible(fn (): bool => $this->aiActionPolicy()['can_apply'] && $this->canRunAiMutation('APPLY')),NEEDS_BEHAVIOR_TRACE
-app/Filament/Resources/Products/Pages/EditProduct.php,291,DECISION_CANDIDATE,->authorize(fn (): bool => auth()->user()?->can('product.ai_generate') ?? false),NEEDS_BEHAVIOR_TRACE
-app/Filament/Resources/Products/Pages/EditProduct.php,295,AI_CALL_SITE,'decision' => app(ProductAiGenerationReadiness::class)->inspectGeneration(,NEEDS_BEHAVIOR_TRACE
-app/Filament/Resources/Products/Pages/EditProduct.php,360,AI_CALL_SITE,"return app(SingleOperatorControlledRolloutPolicy::class)->denialFor(auth()->user(), $action) === null;",NEEDS_BEHAVIOR_TRACE
-app/Filament/Resources/Products/Pages/EditProduct.php,368,AI_CALL_SITE,return app(ProductAiApplyReadiness::class)->resolve($draft);,NEEDS_BEHAVIOR_TRACE
-app/Filament/Resources/Products/Pages/EditProduct.php,377,DECISION_CANDIDATE,"str_contains($code, 'FACT_CHECK_BLOCKED') => 'Bản nháp còn claim kỹ thuật chưa được xác minh.',",NEEDS_BEHAVIOR_TRACE
-app/Filament/Resources/Products/Pages/EditProduct.php,378,DECISION_CANDIDATE,"str_contains($code, 'FORBIDDEN') => 'Bạn không có quyền áp dụng nội dung AI.',",NEEDS_BEHAVIOR_TRACE
-app/Filament/Resources/Products/Pages/EditProduct.php,388,DECISION_CANDIDATE,->authorize(fn (): bool => auth()->user()?->can('product.ai_generate') ?? false),NEEDS_BEHAVIOR_TRACE
-app/Filament/Resources/Products/Pages/EditProduct.php,389,DECISION_CANDIDATE,->visible(fn (): bool => $this->aiActionPolicy()['can_generate_more'] && $this->canRunAiMutation('GENERATE')),NEEDS_BEHAVIOR_TRACE
-app/Filament/Resources/Products/Pages/EditProduct.php,399,DECISION_CANDIDATE,->authorize(fn (): bool => auth()->user()?->can('product.ai_generate') ?? false),NEEDS_BEHAVIOR_TRACE
-app/Filament/Resources/Products/Pages/EditProduct.php,400,DECISION_CANDIDATE,->visible(fn (): bool => $this->aiActionPolicy()['can_regenerate'] && $this->canRunAiMutation('GENERATE')),NEEDS_BEHAVIOR_TRACE
-app/Filament/Resources/Products/Pages/EditProduct.php,421,DECISION_CANDIDATE,->authorize(fn (): bool => auth()->user()?->can('bulk_ai_view') ?? false),NEEDS_BEHAVIOR_TRACE
-app/Filament/Resources/Products/Pages/EditProduct.php,422,DECISION_CANDIDATE,->visible(fn (): bool => $this->aiActionPolicy()['can_view_job']),NEEDS_BEHAVIOR_TRACE
-app/Filament/Resources/Products/Pages/EditProduct.php,439,DECISION_CANDIDATE,->authorize(fn (): bool => auth()->user()?->can('bulk_ai_approve') ?? false),NEEDS_BEHAVIOR_TRACE
-app/Filament/Resources/Products/Pages/EditProduct.php,440,DECISION_CANDIDATE,->visible(fn (): bool => $this->aiActionPolicy()['can_reject'] && $this->canRunAiMutation('REVIEW')),NEEDS_BEHAVIOR_TRACE
-app/Filament/Resources/Products/Pages/EditProduct.php,474,DECISION_CANDIDATE,->authorize(fn (): bool => auth()->user()?->can('bulk_ai_approve') ?? false),NEEDS_BEHAVIOR_TRACE
-app/Filament/Resources/Products/Pages/EditProduct.php,475,DECISION_CANDIDATE,->visible(fn (): bool => $this->aiActionPolicy()['can_discard'] && $this->canRunAiMutation('REVIEW')),NEEDS_BEHAVIOR_TRACE
-app/Filament/Resources/Products/Pages/EditProduct.php,508,DECISION_CANDIDATE,->authorize(fn (): bool => auth()->user()?->can('product.ai_generate') ?? false),NEEDS_BEHAVIOR_TRACE
-app/Filament/Resources/Products/Pages/EditProduct.php,509,DECISION_CANDIDATE,->visible(fn (): bool => $this->aiActionPolicy()['can_recover'] && $this->canRunAiMutation('GENERATE')),NEEDS_BEHAVIOR_TRACE
-app/Filament/Resources/Products/Pages/EditProduct.php,545,AI_CALL_SITE,$readiness = app(ProductAiGenerationReadiness::class)->inspectGeneration(,NEEDS_BEHAVIOR_TRACE
-app/Filament/Resources/Products/Pages/EditProduct.php,550,DECISION_CANDIDATE,if ($readiness['decision'] === 'BLOCK') {,NEEDS_BEHAVIOR_TRACE
-app/Filament/Resources/Products/Pages/EditProduct.php,595,AI_CALL_SITE,"AiProductContentSingleJob::dispatch($this->record->id, $job->id, $item->id, $item->dispatch_uuid)",NEEDS_BEHAVIOR_TRACE
+app/Filament/Resources/Products/Pages/EditProduct.php,134,DECISION_CANDIDATE,->authorize(fn (): bool => auth()->user()?->can('product.ai_generate') ?? false),NEEDS_BEHAVIOR_TRACE
+app/Filament/Resources/Products/Pages/EditProduct.php,135,DECISION_CANDIDATE,->visible(fn (): bool => $this->aiActionPolicy()['can_generate_primary'] && $this->canRunAiMutation('GENERATE')),NEEDS_BEHAVIOR_TRACE
+app/Filament/Resources/Products/Pages/EditProduct.php,141,DECISION_CANDIDATE,"'BLOCKED', 'HARD_BLOCKED' => 'Xem lý do bị chặn',",NEEDS_BEHAVIOR_TRACE
+app/Filament/Resources/Products/Pages/EditProduct.php,147,DECISION_CANDIDATE,->authorize(fn (): bool => (auth()->user()?->can('product.ai_generate') ?? false),NEEDS_BEHAVIOR_TRACE
+app/Filament/Resources/Products/Pages/EditProduct.php,151,DECISION_CANDIDATE,->visible(fn (): bool => $this->aiActionPolicy()['can_preview'],NEEDS_BEHAVIOR_TRACE
+app/Filament/Resources/Products/Pages/EditProduct.php,162,DECISION_CANDIDATE,->authorize(fn (): bool => (bool) auth()->user()?->isSuperAdmin()),NEEDS_BEHAVIOR_TRACE
+app/Filament/Resources/Products/Pages/EditProduct.php,163,DECISION_CANDIDATE,->visible(fn (): bool => auth()->user()?->isSuperAdmin(),NEEDS_BEHAVIOR_TRACE
+app/Filament/Resources/Products/Pages/EditProduct.php,177,DECISION_CANDIDATE,->visible(fn (): bool => $this->latestDraftWarnings() !== []),NEEDS_BEHAVIOR_TRACE
+app/Filament/Resources/Products/Pages/EditProduct.php,182,AI_CALL_SITE,"->required(fn () => app(\App\Services\AI\SingleOperatorControlledRolloutPolicy::class)->active()),",NEEDS_BEHAVIOR_TRACE
+app/Filament/Resources/Products/Pages/EditProduct.php,203,DECISION_CANDIDATE,->authorize(fn (): bool => auth()->user()?->can('bulk_ai_approve') ?? false),NEEDS_BEHAVIOR_TRACE
+app/Filament/Resources/Products/Pages/EditProduct.php,205,DECISION_CANDIDATE,->visible(fn (): bool => $this->aiActionPolicy()['can_approve'] && $this->canRunAiMutation('APPROVE')),NEEDS_BEHAVIOR_TRACE
+app/Filament/Resources/Products/Pages/EditProduct.php,234,DECISION_CANDIDATE,->disabled(),NEEDS_BEHAVIOR_TRACE
+app/Filament/Resources/Products/Pages/EditProduct.php,235,DECISION_CANDIDATE,"->visible(fn (): bool => $this->aiActionPolicy()['show_processing_status']),",NEEDS_BEHAVIOR_TRACE
+app/Filament/Resources/Products/Pages/EditProduct.php,240,DECISION_CANDIDATE,->authorize(fn (): bool => auth()->user()?->can('bulk_ai_apply') ?? false),NEEDS_BEHAVIOR_TRACE
+app/Filament/Resources/Products/Pages/EditProduct.php,241,DECISION_CANDIDATE,->visible(fn (): bool => $this->aiActionPolicy()['can_apply'] && $this->canRunAiMutation('APPLY')),NEEDS_BEHAVIOR_TRACE
+app/Filament/Resources/Products/Pages/EditProduct.php,292,DECISION_CANDIDATE,->authorize(fn (): bool => auth()->user()?->can('product.ai_generate') ?? false),NEEDS_BEHAVIOR_TRACE
+app/Filament/Resources/Products/Pages/EditProduct.php,296,AI_CALL_SITE,'decision' => app(ProductAiGenerationReadiness::class)->inspectGeneration(,NEEDS_BEHAVIOR_TRACE
+app/Filament/Resources/Products/Pages/EditProduct.php,361,AI_CALL_SITE,"return app(SingleOperatorControlledRolloutPolicy::class)->denialFor(auth()->user(), $action) === null;",NEEDS_BEHAVIOR_TRACE
+app/Filament/Resources/Products/Pages/EditProduct.php,369,AI_CALL_SITE,return app(ProductAiApplyReadiness::class)->resolve($draft);,NEEDS_BEHAVIOR_TRACE
+app/Filament/Resources/Products/Pages/EditProduct.php,378,DECISION_CANDIDATE,"str_contains($code, 'FACT_CHECK_BLOCKED') => 'Bản nháp còn claim kỹ thuật chưa được xác minh.',",NEEDS_BEHAVIOR_TRACE
+app/Filament/Resources/Products/Pages/EditProduct.php,379,DECISION_CANDIDATE,"str_contains($code, 'FORBIDDEN') => 'Bạn không có quyền áp dụng nội dung AI.',",NEEDS_BEHAVIOR_TRACE
+app/Filament/Resources/Products/Pages/EditProduct.php,389,DECISION_CANDIDATE,->authorize(fn (): bool => auth()->user()?->can('product.ai_generate') ?? false),NEEDS_BEHAVIOR_TRACE
+app/Filament/Resources/Products/Pages/EditProduct.php,390,DECISION_CANDIDATE,->visible(fn (): bool => $this->aiActionPolicy()['can_generate_more'] && $this->canRunAiMutation('GENERATE')),NEEDS_BEHAVIOR_TRACE
+app/Filament/Resources/Products/Pages/EditProduct.php,400,DECISION_CANDIDATE,->authorize(fn (): bool => auth()->user()?->can('product.ai_generate') ?? false),NEEDS_BEHAVIOR_TRACE
+app/Filament/Resources/Products/Pages/EditProduct.php,401,DECISION_CANDIDATE,->visible(fn (): bool => $this->aiActionPolicy()['can_regenerate'] && $this->canRunAiMutation('GENERATE')),NEEDS_BEHAVIOR_TRACE
+app/Filament/Resources/Products/Pages/EditProduct.php,422,DECISION_CANDIDATE,->authorize(fn (): bool => auth()->user()?->can('bulk_ai_view') ?? false),NEEDS_BEHAVIOR_TRACE
+app/Filament/Resources/Products/Pages/EditProduct.php,423,DECISION_CANDIDATE,->visible(fn (): bool => $this->aiActionPolicy()['can_view_job']),NEEDS_BEHAVIOR_TRACE
+app/Filament/Resources/Products/Pages/EditProduct.php,440,DECISION_CANDIDATE,->authorize(fn (): bool => auth()->user()?->can('bulk_ai_approve') ?? false),NEEDS_BEHAVIOR_TRACE
+app/Filament/Resources/Products/Pages/EditProduct.php,441,DECISION_CANDIDATE,->visible(fn (): bool => $this->aiActionPolicy()['can_reject'] && $this->canRunAiMutation('REVIEW')),NEEDS_BEHAVIOR_TRACE
+app/Filament/Resources/Products/Pages/EditProduct.php,475,DECISION_CANDIDATE,->authorize(fn (): bool => auth()->user()?->can('bulk_ai_approve') ?? false),NEEDS_BEHAVIOR_TRACE
+app/Filament/Resources/Products/Pages/EditProduct.php,476,DECISION_CANDIDATE,->visible(fn (): bool => $this->aiActionPolicy()['can_discard'] && $this->canRunAiMutation('REVIEW')),NEEDS_BEHAVIOR_TRACE
+app/Filament/Resources/Products/Pages/EditProduct.php,509,DECISION_CANDIDATE,->authorize(fn (): bool => auth()->user()?->can('product.ai_generate') ?? false),NEEDS_BEHAVIOR_TRACE
+app/Filament/Resources/Products/Pages/EditProduct.php,510,DECISION_CANDIDATE,->visible(fn (): bool => $this->aiActionPolicy()['can_recover'] && $this->canRunAiMutation('GENERATE')),NEEDS_BEHAVIOR_TRACE
+app/Filament/Resources/Products/Pages/EditProduct.php,546,AI_CALL_SITE,$readiness = app(ProductAiGenerationReadiness::class)->inspectGeneration(,NEEDS_BEHAVIOR_TRACE
+app/Filament/Resources/Products/Pages/EditProduct.php,551,DECISION_CANDIDATE,if ($readiness['decision'] === 'BLOCK') {,NEEDS_BEHAVIOR_TRACE
+app/Filament/Resources/Products/Pages/EditProduct.php,596,AI_CALL_SITE,"AiProductContentSingleJob::dispatch($this->record->id, $job->id, $item->id, $item->dispatch_uuid)",NEEDS_BEHAVIOR_TRACE
 app/Filament/Resources/Products/Pages/ListProducts.php,9,AI_CALL_SITE,use App\Jobs\AiProductContentBatchJob;,NEEDS_BEHAVIOR_TRACE
 app/Filament/Resources/Products/Pages/ListProducts.php,16,AI_CALL_SITE,use App\Services\AI\ProductAiGenerationReadiness;,NEEDS_BEHAVIOR_TRACE
 app/Filament/Resources/Products/Pages/ListProducts.php,61,DECISION_CANDIDATE,"->visible(fn () => auth()->user()?->can('product.ai_generate') ?? false),",NEEDS_BEHAVIOR_TRACE
@@ -138,8 +138,18 @@ app/Filament/Resources/Promotions/Schemas/PromotionForm.php,110,DECISION_CANDIDA
 app/Filament/Resources/Promotions/Schemas/PromotionForm.php,117,DECISION_CANDIDATE,"->visible(fn ($get) => $get('scope') === 'category'),",NEEDS_BEHAVIOR_TRACE
 app/Filament/Resources/Promotions/Schemas/PromotionForm.php,124,DECISION_CANDIDATE,"->visible(fn ($get) => $get('scope') === 'brand'),",NEEDS_BEHAVIOR_TRACE
 app/Filament/Resources/Shared/Forms/AdminContentAutomation.php,6,AI_CALL_SITE,use App\Services\AI\AISeoContentGenerator;,NEEDS_BEHAVIOR_TRACE
-app/Filament/Resources/Shared/Forms/AdminContentAutomation.php,80,AI_CALL_SITE,->options(AISeoContentGenerator::TONES),NEEDS_BEHAVIOR_TRACE
-app/Filament/Resources/Shared/Forms/AdminContentAutomation.php,101,AI_CALL_SITE,$generated = app(AISeoContentGenerator::class)->generate(,NEEDS_BEHAVIOR_TRACE
+app/Filament/Resources/Shared/Forms/AdminContentAutomation.php,65,DECISION_CANDIDATE,->authorize(function (?\Illuminate\Database\Eloquent\Model $record) use ($module): bool {,NEEDS_BEHAVIOR_TRACE
+app/Filament/Resources/Shared/Forms/AdminContentAutomation.php,83,AI_CALL_SITE,->options(AISeoContentGenerator::TONES),NEEDS_BEHAVIOR_TRACE
+app/Filament/Resources/Shared/Forms/AdminContentAutomation.php,97,DECISION_CANDIDATE,"abort_unless(auth()->user()?->can($module.'.'.($record?->exists ? 'edit' : 'create')), 403);",NEEDS_BEHAVIOR_TRACE
+app/Filament/Resources/Shared/Forms/AdminContentAutomation.php,105,AI_CALL_SITE,$generated = app(AISeoContentGenerator::class)->generate(,NEEDS_BEHAVIOR_TRACE
+app/Filament/Resources/Shared/Forms/ContentStudioActions.php,9,AI_CALL_SITE,use App\Services\AI\AIManager;,NEEDS_BEHAVIOR_TRACE
+app/Filament/Resources/Shared/Forms/ContentStudioActions.php,11,AI_CALL_SITE,use App\Services\AI\PostAiWorkflowService;,NEEDS_BEHAVIOR_TRACE
+app/Filament/Resources/Shared/Forms/ContentStudioActions.php,32,DECISION_CANDIDATE,->authorize(fn () => (bool) auth()->user()?->can($permission))->visible($visible),NEEDS_BEHAVIOR_TRACE
+app/Filament/Resources/Shared/Forms/ContentStudioActions.php,38,DECISION_CANDIDATE,->authorize(fn () => (bool) auth()->user()?->can($permission))->visible($visible),NEEDS_BEHAVIOR_TRACE
+app/Filament/Resources/Shared/Forms/ContentStudioActions.php,64,DECISION_CANDIDATE,->authorize(fn () => (bool) auth()->user()?->can($kind === 'post' ? 'ai_content_job.create' : 'product.ai_generate'),NEEDS_BEHAVIOR_TRACE
+app/Filament/Resources/Shared/Forms/ContentStudioActions.php,66,DECISION_CANDIDATE,->visible($visible)->requiresConfirmation(),NEEDS_BEHAVIOR_TRACE
+app/Filament/Resources/Shared/Forms/ContentStudioActions.php,77,DECISION_CANDIDATE,if (! $draft) throw new \RuntimeException('CONTENT_DRAFT_NOT_EDITABLE');,NEEDS_BEHAVIOR_TRACE
+app/Filament/Resources/Shared/Forms/ContentStudioActions.php,90,AI_CALL_SITE,return $record instanceof Post ? app(PostAiWorkflowService::class)->latestForPost($record),NEEDS_BEHAVIOR_TRACE
 app/Jobs/AiProductContentBatchJob.php,21,AI_CALL_SITE,class AiProductContentBatchJob implements ShouldQueue,NEEDS_BEHAVIOR_TRACE
 app/Jobs/AiProductContentBatchJob.php,49,DECISION_CANDIDATE,throw new \RuntimeException('GENERATION_MANIFEST_REQUIRED');,NEEDS_BEHAVIOR_TRACE
 app/Jobs/AiProductContentBatchJob.php,61,DECISION_CANDIDATE,throw new \RuntimeException('BLOCKED_TARGET_MISSING');,NEEDS_BEHAVIOR_TRACE
@@ -185,14 +195,17 @@ app/Jobs/AiProductFieldRetryJob.php,118,AI_CALL_SITE,if ($effect === AiGuardPoli
 app/Jobs/GenerateBlogDraftJob.php,7,AI_CALL_SITE,use App\Services\AI\AIManager;,NEEDS_BEHAVIOR_TRACE
 app/Jobs/GenerateBlogDraftJob.php,19,AI_CALL_SITE,class GenerateBlogDraftJob implements ShouldQueue,NEEDS_BEHAVIOR_TRACE
 app/Jobs/GenerateBlogDraftJob.php,36,AI_CALL_SITE,"public function handle(AIManager $aiManager, HVACSeoContentEngine $contentEngine, ?AITechnicalLogger $technicalLogger = null): void",NEEDS_BEHAVIOR_TRACE
-app/Jobs/GenerateBlogDraftJob.php,86,AI_CALL_SITE,"Log::info('GenerateBlogDraftJob: Bắt đầu tạo nội dung HVAC SEO', [",NEEDS_BEHAVIOR_TRACE
-app/Jobs/GenerateBlogDraftJob.php,137,AI_CALL_SITE,"Log::info('GenerateBlogDraftJob: Hoàn thành', ['job_id' => $job->id]);",NEEDS_BEHAVIOR_TRACE
-app/Jobs/GenerateBlogDraftJob.php,168,AI_CALL_SITE,"Log::error('GenerateBlogDraftJob: Thất bại', [",NEEDS_BEHAVIOR_TRACE
+app/Jobs/GenerateBlogDraftJob.php,63,DECISION_CANDIDATE,"'failed_reason' => 'BLOCKED_PERMISSION_REVOKED',",NEEDS_BEHAVIOR_TRACE
+app/Jobs/GenerateBlogDraftJob.php,64,DECISION_CANDIDATE,"'last_error_code' => 'BLOCKED_PERMISSION_REVOKED',",NEEDS_BEHAVIOR_TRACE
+app/Jobs/GenerateBlogDraftJob.php,109,AI_CALL_SITE,"Log::info('GenerateBlogDraftJob: Bắt đầu tạo nội dung HVAC SEO', [",NEEDS_BEHAVIOR_TRACE
+app/Jobs/GenerateBlogDraftJob.php,162,AI_CALL_SITE,"Log::info('GenerateBlogDraftJob: Hoàn thành', ['job_id' => $job->id]);",NEEDS_BEHAVIOR_TRACE
+app/Jobs/GenerateBlogDraftJob.php,193,AI_CALL_SITE,"Log::error('GenerateBlogDraftJob: Thất bại', [",NEEDS_BEHAVIOR_TRACE
 app/Services/AI/Adapters/ClaudeAdapter.php,69,DECISION_CANDIDATE,throw new \Exception(EncodingGuard::jsonEncode([,NEEDS_BEHAVIOR_TRACE
-app/Services/AI/Adapters/FakeBulkAdapter.php,22,DECISION_CANDIDATE,"if ($rateLimitAttempts > $priorRateLimits) throw new \RuntimeException(json_encode(['is_rate_limit' => true, 'code' => '429', 'message' => 'fake rate limited']));",NEEDS_BEHAVIOR_TRACE
-app/Services/AI/Adapters/FakeBulkAdapter.php,23,DECISION_CANDIDATE,if ((int) ($options['fake_timeout_attempts'] ?? 0) > $priorFailures) throw new \RuntimeException('provider_timeout');,NEEDS_BEHAVIOR_TRACE
-app/Services/AI/Adapters/FakeBulkAdapter.php,24,DECISION_CANDIDATE,if ((int) ($options['fake_5xx_attempts'] ?? 0) > $priorFailures) throw new \RuntimeException('provider_5xx');,NEEDS_BEHAVIOR_TRACE
-app/Services/AI/Adapters/FakeBulkAdapter.php,44,DECISION_CANDIDATE,if (! empty($options['fake_governance_failure'])) $json['blocked_claims'] = ['FACT_CHECK_BLOCKED'];,NEEDS_BEHAVIOR_TRACE
+app/Services/AI/Adapters/FakeBulkAdapter.php,38,DECISION_CANDIDATE,throw new \RuntimeException('FAKE_STUDIO_TASK_UNSUPPORTED');,NEEDS_BEHAVIOR_TRACE
+app/Services/AI/Adapters/FakeBulkAdapter.php,46,DECISION_CANDIDATE,"if ($rateLimitAttempts > $priorRateLimits) throw new \RuntimeException(json_encode(['is_rate_limit' => true, 'code' => '429', 'message' => 'fake rate limited']));",NEEDS_BEHAVIOR_TRACE
+app/Services/AI/Adapters/FakeBulkAdapter.php,47,DECISION_CANDIDATE,if ((int) ($options['fake_timeout_attempts'] ?? 0) > $priorFailures) throw new \RuntimeException('provider_timeout');,NEEDS_BEHAVIOR_TRACE
+app/Services/AI/Adapters/FakeBulkAdapter.php,48,DECISION_CANDIDATE,if ((int) ($options['fake_5xx_attempts'] ?? 0) > $priorFailures) throw new \RuntimeException('provider_5xx');,NEEDS_BEHAVIOR_TRACE
+app/Services/AI/Adapters/FakeBulkAdapter.php,68,DECISION_CANDIDATE,if (! empty($options['fake_governance_failure'])) $json['blocked_claims'] = ['FACT_CHECK_BLOCKED'];,NEEDS_BEHAVIOR_TRACE
 app/Services/AI/Adapters/GeminiAdapter.php,85,DECISION_CANDIDATE,throw new \Exception(EncodingGuard::jsonEncode([,NEEDS_BEHAVIOR_TRACE
 app/Services/AI/Adapters/GeminiAdapter.php,97,DECISION_CANDIDATE,throw new \RuntimeException(EncodingGuard::jsonEncode([,NEEDS_BEHAVIOR_TRACE
 app/Services/AI/Adapters/OpenAIAdapter.php,84,DECISION_CANDIDATE,throw new \Exception(EncodingGuard::jsonEncode([,NEEDS_BEHAVIOR_TRACE
@@ -224,9 +237,23 @@ app/Services/AI/AIJobStateMachine.php,52,DECISION_CANDIDATE,"throw new InvalidAr
 app/Services/AI/AIJsonResponseParser.php,17,DECISION_CANDIDATE,throw new RuntimeException('invalid_json_response: empty AI response.');,NEEDS_BEHAVIOR_TRACE
 app/Services/AI/AIJsonResponseParser.php,39,DECISION_CANDIDATE,throw new RuntimeException('invalid_json_response: '.json_last_error_msg());,NEEDS_BEHAVIOR_TRACE
 app/Services/AI/AIManager.php,15,AI_CALL_SITE,class AIManager,NEEDS_BEHAVIOR_TRACE
-app/Services/AI/AIManager.php,60,DECISION_CANDIDATE,throw new \RuntimeException('No AI providers available.');,NEEDS_BEHAVIOR_TRACE
-app/Services/AI/AIManager.php,180,DECISION_CANDIDATE,"throw new \RuntimeException(""AI Generation failed after {$attempts} attempts. Last error: "".$lastError);",NEEDS_BEHAVIOR_TRACE
-app/Services/AI/AIManager.php,191,DECISION_CANDIDATE,"default => throw new \InvalidArgumentException(""Unsupported provider: {$provider->provider}"")",NEEDS_BEHAVIOR_TRACE
+app/Services/AI/AIManager.php,30,DECISION_CANDIDATE,$context = $options['context_id'] ?? throw new \RuntimeException('CONTENT_OPERATION_ID_REQUIRED');,NEEDS_BEHAVIOR_TRACE
+app/Services/AI/AIManager.php,33,DECISION_CANDIDATE,if (! $lock->get()) throw new \RuntimeException('CONTENT_OPERATION_IN_PROGRESS');,NEEDS_BEHAVIOR_TRACE
+app/Services/AI/AIManager.php,39,DECISION_CANDIDATE,throw new \RuntimeException('CONTENT_OPERATION_PAYLOAD_CHANGED');,NEEDS_BEHAVIOR_TRACE
+app/Services/AI/AIManager.php,54,DECISION_CANDIDATE,throw new \RuntimeException('CONTENT_CONTEXT_TOO_LARGE');,NEEDS_BEHAVIOR_TRACE
+app/Services/AI/AIManager.php,57,DECISION_CANDIDATE,throw new \RuntimeException('UNSUPPORTED_TEXT_ADAPTER_CAPABILITY');,NEEDS_BEHAVIOR_TRACE
+app/Services/AI/AIManager.php,97,DECISION_CANDIDATE,"throw new \RuntimeException('No AI providers available for the requested capability, routing policy and budget.');",NEEDS_BEHAVIOR_TRACE
+app/Services/AI/AIManager.php,220,DECISION_CANDIDATE,"throw new \RuntimeException(""AI Generation failed after {$attempts} attempts. Last error: "".$lastError);",NEEDS_BEHAVIOR_TRACE
+app/Services/AI/AIManager.php,231,DECISION_CANDIDATE,"default => throw new \InvalidArgumentException(""Unsupported provider: {$provider->provider}"")",NEEDS_BEHAVIOR_TRACE
+app/Services/AI/AIManager.php,238,DECISION_CANDIDATE,if (! isset($options['max_cost_usd'])) throw new \RuntimeException('IMAGE_BUDGET_REQUIRED');,NEEDS_BEHAVIOR_TRACE
+app/Services/AI/AIManager.php,240,DECISION_CANDIDATE,if (! $provider) throw new \RuntimeException('IMAGE_CAPABILITY_UNAVAILABLE');,NEEDS_BEHAVIOR_TRACE
+app/Services/AI/AIManager.php,243,DECISION_CANDIDATE,throw new \RuntimeException('IMAGE_OUTPUT_RIGHTS_UNCONFIRMED');,NEEDS_BEHAVIOR_TRACE
+app/Services/AI/AIManager.php,248,DECISION_CANDIDATE,if (! $lock->get()) throw new \RuntimeException('IMAGE_OPERATION_IN_PROGRESS');,NEEDS_BEHAVIOR_TRACE
+app/Services/AI/AIManager.php,253,DECISION_CANDIDATE,if ($verified === []) throw new \RuntimeException('IMAGE_CACHED_BYTES_CHANGED');,NEEDS_BEHAVIOR_TRACE
+app/Services/AI/AIManager.php,266,DECISION_CANDIDATE,throw new \RuntimeException('IMAGE_PROVIDER_HTTP_'.$response->status());,NEEDS_BEHAVIOR_TRACE
+app/Services/AI/AIManager.php,271,DECISION_CANDIDATE,throw new \RuntimeException('IMAGE_PAYLOAD_INVALID');,NEEDS_BEHAVIOR_TRACE
+app/Services/AI/AIManager.php,274,DECISION_CANDIDATE,"if (! in_array($mime, $uploads->allowedImageTypes(), true)) throw new \RuntimeException('IMAGE_MIME_NOT_ALLOWED');",NEEDS_BEHAVIOR_TRACE
+app/Services/AI/AIManager.php,275,DECISION_CANDIDATE,"$extension = match ($mime) { 'image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp', default => throw new \RuntimeException('IMAGE_MIME_NOT_SUPPORTED') };",NEEDS_BEHAVIOR_TRACE
 app/Services/AI/AiPostLiveStatusService.php,12,AI_CALL_SITE,"private PostAiWorkflowService $workflow,",NEEDS_BEHAVIOR_TRACE
 app/Services/AI/AiPostLiveStatusService.php,59,AI_CALL_SITE,$requested = array_values((array) ($payload['requested_fields'] ?? array_keys(PostAiWorkflowService::OUTPUTS)));,NEEDS_BEHAVIOR_TRACE
 app/Services/AI/AiPostLiveStatusService.php,72,AI_CALL_SITE,"'label' => PostAiWorkflowService::OUTPUTS[$field] ?? $this->presenter->fieldLabel($field),",NEEDS_BEHAVIOR_TRACE
@@ -279,6 +306,16 @@ app/Services/AI/AISeoContentGenerator.php,24,AI_CALL_SITE,"private readonly AIMa
 app/Services/AI/AISeoContentGenerator.php,36,DECISION_CANDIDATE,throw new RuntimeException('missing_title_for_ai_generation');,NEEDS_BEHAVIOR_TRACE
 app/Services/AI/AISeoContentGenerator.php,201,DECISION_CANDIDATE,"throw new RuntimeException('unsupported_claims_detected: '.implode(', ', $blocked));",NEEDS_BEHAVIOR_TRACE
 app/Services/AI/AIWorkerDesiredStateService.php,93,DECISION_CANDIDATE,throw new InvalidArgumentException('Worker desired state must be ENABLED or DISABLED.');,NEEDS_BEHAVIOR_TRACE
+app/Services/AI/ArticleComposer.php,15,AI_CALL_SITE,"private readonly AIContentGovernance $governance,",NEEDS_BEHAVIOR_TRACE
+app/Services/AI/ArticleComposer.php,20,AI_CALL_SITE,"public function generate(AIManager $manager, array $task, string $topic, string $contextId, string $existingContent = ''): array",NEEDS_BEHAVIOR_TRACE
+app/Services/AI/ArticleComposer.php,24,DECISION_CANDIDATE,if ($products->count() !== count($task['products'])) throw new RuntimeException('CONTENT_PRODUCT_MISSING');,NEEDS_BEHAVIOR_TRACE
+app/Services/AI/ArticleComposer.php,64,DECISION_CANDIDATE,if ($estimate === null) throw new RuntimeException('CONTENT_COST_UNKNOWN');,NEEDS_BEHAVIOR_TRACE
+app/Services/AI/ArticleComposer.php,79,DECISION_CANDIDATE,if ($writingEstimate === null) throw new RuntimeException('CONTENT_COST_UNKNOWN');,NEEDS_BEHAVIOR_TRACE
+app/Services/AI/ArticleComposer.php,100,DECISION_CANDIDATE,if (trim($outline['title']) === '') throw new RuntimeException('CONTENT_TITLE_EVIDENCE_MISSING');,NEEDS_BEHAVIOR_TRACE
+app/Services/AI/ArticleComposer.php,106,DECISION_CANDIDATE,if ($written['product_id'] != $planned['product_id']) throw new RuntimeException('CONTENT_SECTION_PRODUCT_CHANGED');,NEEDS_BEHAVIOR_TRACE
+app/Services/AI/ArticleEvidenceValidator.php,11,AI_CALL_SITE,$governance = app(AIContentGovernance::class);,NEEDS_BEHAVIOR_TRACE
+app/Services/AI/ArticleEvidenceValidator.php,26,DECISION_CANDIDATE,"if ($audit['blocked_claims'] !== []) throw new RuntimeException('CONTENT_FACT_CHECK_BLOCKED:'.implode('|', $audit['blocked_claims']));",NEEDS_BEHAVIOR_TRACE
+app/Services/AI/ArticleEvidenceValidator.php,38,DECISION_CANDIDATE,throw new RuntimeException('CONTENT_REQUIRED_CLAIM_EVIDENCE_MISSING');,NEEDS_BEHAVIOR_TRACE
 app/Services/AI/BulkAiRolloutPolicy.php,19,DECISION_CANDIDATE,if (($item['blocked'] ?? false) === true) return 'BLOCKED';,NEEDS_BEHAVIOR_TRACE
 app/Services/AI/BulkAiRolloutPolicy.php,31,DECISION_CANDIDATE,"if (! in_array($to, $allowed[$from] ?? [], true)) throw new RuntimeException(""INVALID_BATCH_TRANSITION:{$from}:{$to}"");",NEEDS_BEHAVIOR_TRACE
 app/Services/AI/BulkAiRolloutPolicy.php,42,DECISION_CANDIDATE,if ($size < 1) throw new RuntimeException('INVALID_CHUNK_SIZE');,NEEDS_BEHAVIOR_TRACE
@@ -314,6 +351,38 @@ app/Services/AI/BulkRuntimeTokenService.php,75,DECISION_CANDIDATE,return false;,
 app/Services/AI/BulkRuntimeTokenService.php,80,DECISION_CANDIDATE,if ($newConsumed < 0) throw new \RuntimeException('TOKEN_RECONCILIATION_NEGATIVE_CONSUMED');,NEEDS_BEHAVIOR_TRACE
 app/Services/AI/BulkRuntimeTokenService.php,109,DECISION_CANDIDATE,if ($reserved <= 0) return false;,NEEDS_BEHAVIOR_TRACE
 app/Services/AI/BulkRuntimeTokenService.php,114,DECISION_CANDIDATE,if ($released <= 0) return false;,NEEDS_BEHAVIOR_TRACE
+app/Services/AI/ContentDraftEditor.php,20,DECISION_CANDIDATE,abort_unless($actor->is_active && ($draft instanceof AiContentJob,NEEDS_BEHAVIOR_TRACE
+app/Services/AI/ContentDraftEditor.php,24,AI_CALL_SITE,"$denial = app(SingleOperatorControlledRolloutPolicy::class)->denialFor($actor, 'GENERATE');",NEEDS_BEHAVIOR_TRACE
+app/Services/AI/ContentDraftEditor.php,25,DECISION_CANDIDATE,if ($denial) throw new RuntimeException($denial);,NEEDS_BEHAVIOR_TRACE
+app/Services/AI/ContentDraftEditor.php,28,DECISION_CANDIDATE,if (! $lock->get()) throw new RuntimeException('CONTENT_DRAFT_OPERATION_IN_PROGRESS');,NEEDS_BEHAVIOR_TRACE
+app/Services/AI/ContentDraftEditor.php,34,DECISION_CANDIDATE,throw new RuntimeException('CONTENT_DRAFT_NOT_EDITABLE');,NEEDS_BEHAVIOR_TRACE
+app/Services/AI/ContentDraftEditor.php,39,DECISION_CANDIDATE,if ($draft->applied_at || $draft->approval_status !== 'REVIEW_REQUIRED') throw new RuntimeException('CONTENT_DRAFT_NOT_EDITABLE');,NEEDS_BEHAVIOR_TRACE
+app/Services/AI/ContentDraftEditor.php,43,DECISION_CANDIDATE,"if (! hash_equals($expectedHash, $actualHash)) throw new RuntimeException('CONTENT_DRAFT_STALE');",NEEDS_BEHAVIOR_TRACE
+app/Services/AI/ContentDraftEditor.php,44,DECISION_CANDIDATE,if (! $studio) throw new RuntimeException('CONTENT_SECTIONS_UNAVAILABLE');,NEEDS_BEHAVIOR_TRACE
+app/Services/AI/ContentDraftEditor.php,46,AI_CALL_SITE,"$rewritten = $this->regenerateSection(app(AIManager::class), $studio, $sectionId, $instruction, $operationId);",NEEDS_BEHAVIOR_TRACE
+app/Services/AI/ContentDraftEditor.php,70,DECISION_CANDIDATE,"abort_unless($actor->is_active && $actor->can('post.edit') && $actor->can('ai_content_job.view'), 403);",NEEDS_BEHAVIOR_TRACE
+app/Services/AI/ContentDraftEditor.php,73,DECISION_CANDIDATE,"if (data_get($job->input_payload, 'applied_at')) throw new RuntimeException('CONTENT_ALREADY_APPLIED');",NEEDS_BEHAVIOR_TRACE
+app/Services/AI/ContentDraftEditor.php,75,DECISION_CANDIDATE,throw new RuntimeException('CONTENT_DRAFT_NOT_EDITABLE');,NEEDS_BEHAVIOR_TRACE
+app/Services/AI/ContentDraftEditor.php,77,DECISION_CANDIDATE,"if (! hash_equals($expectedHash, hash('sha256', $job->output_draft))) throw new RuntimeException('CONTENT_DRAFT_STALE');",NEEDS_BEHAVIOR_TRACE
+app/Services/AI/ContentDraftEditor.php,79,DECISION_CANDIDATE,if (! $studio) throw new RuntimeException('CONTENT_SECTIONS_UNAVAILABLE');,NEEDS_BEHAVIOR_TRACE
+app/Services/AI/ContentDraftEditor.php,95,DECISION_CANDIDATE,"abort_unless($actor->is_active && $actor->can('product.ai_generate'), 403);",NEEDS_BEHAVIOR_TRACE
+app/Services/AI/ContentDraftEditor.php,96,AI_CALL_SITE,"$denial = app(SingleOperatorControlledRolloutPolicy::class)->denialFor($actor, 'GENERATE');",NEEDS_BEHAVIOR_TRACE
+app/Services/AI/ContentDraftEditor.php,97,DECISION_CANDIDATE,if ($denial) throw new RuntimeException($denial);,NEEDS_BEHAVIOR_TRACE
+app/Services/AI/ContentDraftEditor.php,100,DECISION_CANDIDATE,if ($draft->applied_at || $draft->approval_status !== 'REVIEW_REQUIRED') throw new RuntimeException('CONTENT_DRAFT_NOT_EDITABLE');,NEEDS_BEHAVIOR_TRACE
+app/Services/AI/ContentDraftEditor.php,101,DECISION_CANDIDATE,"if (! hash_equals($expectedHash, hash('sha256', json_encode($draft->normalized_output_json)))) throw new RuntimeException('CONTENT_DRAFT_STALE');",NEEDS_BEHAVIOR_TRACE
+app/Services/AI/ContentDraftEditor.php,103,DECISION_CANDIDATE,if (! $studio) throw new RuntimeException('CONTENT_SECTIONS_UNAVAILABLE');,NEEDS_BEHAVIOR_TRACE
+app/Services/AI/ContentDraftEditor.php,117,AI_CALL_SITE,"public function regenerateSection(AIManager $manager, array $studio, string $sectionId, string $instruction, string $operationId): array",NEEDS_BEHAVIOR_TRACE
+app/Services/AI/ContentDraftEditor.php,120,DECISION_CANDIDATE,if (! $section) throw new RuntimeException('CONTENT_SECTION_MISSING');,NEEDS_BEHAVIOR_TRACE
+app/Services/AI/ContentDraftEditor.php,128,AI_CALL_SITE,"'context' => app(AIContentGovernance::class)->publicContext($context), 'style' => $task['style']], JSON_UNESCAPED_UNICODE),",NEEDS_BEHAVIOR_TRACE
+app/Services/AI/ContentDraftEditor.php,159,DECISION_CANDIDATE,if (! $old) throw new RuntimeException('CONTENT_SECTION_ID_CHANGED');,NEEDS_BEHAVIOR_TRACE
+app/Services/AI/ContentDraftEditor.php,168,DECISION_CANDIDATE,throw new RuntimeException('CONTENT_IMAGE_PRODUCT_MISMATCH_OR_RIGHTS_MISSING');,NEEDS_BEHAVIOR_TRACE
+app/Services/AI/ContentDraftEditor.php,172,DECISION_CANDIDATE,throw new RuntimeException('CONTENT_IMAGE_UNIT_ROLE_MISMATCH');,NEEDS_BEHAVIOR_TRACE
+app/Services/AI/ContentDraftEditor.php,188,DECISION_CANDIDATE,throw new RuntimeException('CONTENT_STUDIO_PAYLOAD_CHANGED');,NEEDS_BEHAVIOR_TRACE
+app/Services/AI/ContentDraftEditor.php,192,DECISION_CANDIDATE,throw new RuntimeException('CONTENT_MEDIA_OR_EVIDENCE_CHANGED_REVIEW_REQUIRED');,NEEDS_BEHAVIOR_TRACE
+app/Services/AI/ContentDraftEditor.php,202,DECISION_CANDIDATE,throw new RuntimeException('CONTENT_PRODUCT_EVIDENCE_STALE:'.$id);,NEEDS_BEHAVIOR_TRACE
+app/Services/AI/ContentDraftEditor.php,209,AI_CALL_SITE,"return $product ? app(AIContentGovernance::class)->buildProductContext($product, ['outputs' => ['content' => true]])",NEEDS_BEHAVIOR_TRACE
+app/Services/AI/ContentDraftEditor.php,218,DECISION_CANDIDATE,if ($request['estimated_max_cost_usd'] === null) throw new RuntimeException('CONTENT_COST_UNKNOWN');,NEEDS_BEHAVIOR_TRACE
+app/Services/AI/ContentTask.php,59,DECISION_CANDIDATE,"'CONTENT_FACT_CHECK_BLOCKED', 'CONTENT_REQUIRED_CLAIM_EVIDENCE_MISSING' => 'Nội dung có tuyên bố kỹ thuật chưa hợp lệ. Loại bỏ tuyên bố hoặc xác minh lại nguồn; các field kỹ thuật không được thay đổi bằng nội dung AI.',",NEEDS_BEHAVIOR_TRACE
 app/Services/AI/DraftOnlyWriteGuard.php,36,DECISION_CANDIDATE,return false;,NEEDS_BEHAVIOR_TRACE
 app/Services/AI/Governance/BusinessClaimValidator.php,222,DECISION_CANDIDATE,return false;,NEEDS_BEHAVIOR_TRACE
 app/Services/AI/Governance/ClaimClassifier.php,113,DECISION_CANDIDATE,"if (! preg_match('/^(\d+(?:[.,]\d+)?)\s*/u', trim($claimText), $match)) return false;",NEEDS_BEHAVIOR_TRACE
@@ -328,24 +397,26 @@ app/Services/AI/HVACSeoContentEngine.php,31,AI_CALL_SITE,private AIContentGovern
 app/Services/AI/HVACSeoContentEngine.php,34,AI_CALL_SITE,"public function __construct(?AIContentGovernance $governance = null, ?ProductTechnicalFactResolver $technicalFacts = null)",NEEDS_BEHAVIOR_TRACE
 app/Services/AI/HVACSeoContentEngine.php,36,AI_CALL_SITE,$this->governance = $governance ?? app(AIContentGovernance::class);,NEEDS_BEHAVIOR_TRACE
 app/Services/AI/HVACSeoContentEngine.php,40,AI_CALL_SITE,"public function generate(AIManager $aiManager, AiContentJob $job, string $contextId): array",NEEDS_BEHAVIOR_TRACE
-app/Services/AI/HVACSeoContentEngine.php,90,DECISION_CANDIDATE,"throw new RuntimeException('AI output bi chan fact-check: '.implode(', ', $output['blocked_claims']));",NEEDS_BEHAVIOR_TRACE
-app/Services/AI/HVACSeoContentEngine.php,175,DECISION_CANDIDATE,throw new RuntimeException('AI output thiếu excerpt hoặc content.');,NEEDS_BEHAVIOR_TRACE
-app/Services/AI/HVACSeoContentEngine.php,181,DECISION_CANDIDATE,"throw new RuntimeException('AI output chưa đạt chuẩn: '.implode('; ', $qualityIssues));",NEEDS_BEHAVIOR_TRACE
-app/Services/AI/HVACSeoContentEngine.php,538,DECISION_CANDIDATE,return false;,NEEDS_BEHAVIOR_TRACE
+app/Services/AI/HVACSeoContentEngine.php,112,AI_CALL_SITE,$policy = app(AiGuardPolicy::class);,NEEDS_BEHAVIOR_TRACE
+app/Services/AI/HVACSeoContentEngine.php,118,AI_CALL_SITE,if ($decision['effect'] === AiGuardPolicy::BLOCK) {,NEEDS_BEHAVIOR_TRACE
+app/Services/AI/HVACSeoContentEngine.php,118,DECISION_CANDIDATE,if ($decision['effect'] === AiGuardPolicy::BLOCK) {,NEEDS_BEHAVIOR_TRACE
+app/Services/AI/HVACSeoContentEngine.php,120,AI_CALL_SITE,} elseif ($decision['effect'] === AiGuardPolicy::WARN) {,NEEDS_BEHAVIOR_TRACE
+app/Services/AI/HVACSeoContentEngine.php,127,DECISION_CANDIDATE,"throw new RuntimeException('AI output bi chan fact-check: '.implode(', ', array_unique($output['blocked_claims'])));",NEEDS_BEHAVIOR_TRACE
+app/Services/AI/HVACSeoContentEngine.php,192,DECISION_CANDIDATE,throw new RuntimeException('AI output thiếu excerpt hoặc content.');,NEEDS_BEHAVIOR_TRACE
 app/Services/AI/PilotRuntimeGuard.php,17,DECISION_CANDIDATE,throw new RuntimeException('PHASE2F1_PILOT_DB_GUARD_FAILED');,NEEDS_BEHAVIOR_TRACE
 app/Services/AI/PostAiWorkflowService.php,7,AI_CALL_SITE,use App\Jobs\GenerateBlogDraftJob;,NEEDS_BEHAVIOR_TRACE
 app/Services/AI/PostAiWorkflowService.php,19,AI_CALL_SITE,final class PostAiWorkflowService,NEEDS_BEHAVIOR_TRACE
 app/Services/AI/PostAiWorkflowService.php,36,DECISION_CANDIDATE,"abort_unless($actor->can('ai_content_job.create'), 403);",NEEDS_BEHAVIOR_TRACE
 app/Services/AI/PostAiWorkflowService.php,37,DECISION_CANDIDATE,"abort_unless($actor->can($newlyCreated ? 'post.create' : 'post.edit'), 403);",NEEDS_BEHAVIOR_TRACE
-app/Services/AI/PostAiWorkflowService.php,73,AI_CALL_SITE,"GenerateBlogDraftJob::dispatch($job->id)->onQueue(config('ai.governed_queue', 'ai_governed'));",NEEDS_BEHAVIOR_TRACE
-app/Services/AI/PostAiWorkflowService.php,100,DECISION_CANDIDATE,"abort_unless($actor->can('post.edit') && $actor->can('ai_content_job.view'), 403);",NEEDS_BEHAVIOR_TRACE
-app/Services/AI/PostAiWorkflowService.php,103,DECISION_CANDIDATE,throw new RuntimeException('AI_DRAFT_NOT_READY_FOR_REVIEW');,NEEDS_BEHAVIOR_TRACE
-app/Services/AI/PostAiWorkflowService.php,112,DECISION_CANDIDATE,"abort_unless($actor->can('post.edit') && $actor->can('ai_content_job.view'), 403);",NEEDS_BEHAVIOR_TRACE
-app/Services/AI/PostAiWorkflowService.php,124,DECISION_CANDIDATE,throw new RuntimeException('AI_DRAFT_APPROVAL_REQUIRED');,NEEDS_BEHAVIOR_TRACE
-app/Services/AI/PostAiWorkflowService.php,135,DECISION_CANDIDATE,throw new RuntimeException('AI_POST_TARGET_CONTENT_CHANGED');,NEEDS_BEHAVIOR_TRACE
-app/Services/AI/PostAiWorkflowService.php,139,DECISION_CANDIDATE,throw new RuntimeException('AI_POST_TARGET_CONTENT_CHANGED');,NEEDS_BEHAVIOR_TRACE
-app/Services/AI/PostAiWorkflowService.php,177,DECISION_CANDIDATE,"abort_unless($actor->can('post.edit') && $actor->can('ai_content_job.view'), 403);",NEEDS_BEHAVIOR_TRACE
-app/Services/AI/PostAiWorkflowService.php,190,DECISION_CANDIDATE,throw new RuntimeException('AI_JOB_POST_SCOPE_MISMATCH');,NEEDS_BEHAVIOR_TRACE
+app/Services/AI/PostAiWorkflowService.php,82,AI_CALL_SITE,"GenerateBlogDraftJob::dispatch($job->id)->onQueue(config('ai.governed_queue', 'ai_governed'));",NEEDS_BEHAVIOR_TRACE
+app/Services/AI/PostAiWorkflowService.php,109,DECISION_CANDIDATE,"abort_unless($actor->can('post.edit') && $actor->can('ai_content_job.view'), 403);",NEEDS_BEHAVIOR_TRACE
+app/Services/AI/PostAiWorkflowService.php,112,DECISION_CANDIDATE,throw new RuntimeException('AI_DRAFT_NOT_READY_FOR_REVIEW');,NEEDS_BEHAVIOR_TRACE
+app/Services/AI/PostAiWorkflowService.php,121,DECISION_CANDIDATE,"abort_unless($actor->can('post.edit') && $actor->can('ai_content_job.view'), 403);",NEEDS_BEHAVIOR_TRACE
+app/Services/AI/PostAiWorkflowService.php,133,DECISION_CANDIDATE,throw new RuntimeException('AI_DRAFT_APPROVAL_REQUIRED');,NEEDS_BEHAVIOR_TRACE
+app/Services/AI/PostAiWorkflowService.php,144,DECISION_CANDIDATE,throw new RuntimeException('AI_POST_TARGET_CONTENT_CHANGED');,NEEDS_BEHAVIOR_TRACE
+app/Services/AI/PostAiWorkflowService.php,148,DECISION_CANDIDATE,throw new RuntimeException('AI_POST_TARGET_CONTENT_CHANGED');,NEEDS_BEHAVIOR_TRACE
+app/Services/AI/PostAiWorkflowService.php,189,DECISION_CANDIDATE,"abort_unless($actor->can('post.edit') && $actor->can('ai_content_job.view'), 403);",NEEDS_BEHAVIOR_TRACE
+app/Services/AI/PostAiWorkflowService.php,202,DECISION_CANDIDATE,throw new RuntimeException('AI_JOB_POST_SCOPE_MISMATCH');,NEEDS_BEHAVIOR_TRACE
 app/Services/AI/ProductAiActionResolver.php,11,AI_CALL_SITE,"private readonly ProductAiApplyReadiness $applyReadiness,",NEEDS_BEHAVIOR_TRACE
 app/Services/AI/ProductAiActionResolver.php,28,DECISION_CANDIDATE,$blocked = $state === 'INVARIANT_BLOCKED' || $applyBlocked;,NEEDS_BEHAVIOR_TRACE
 app/Services/AI/ProductAiActionResolver.php,51,DECISION_CANDIDATE,"'current_state' => $applyBlocked ? 'HARD_BLOCKED' : $state,",NEEDS_BEHAVIOR_TRACE
@@ -401,6 +472,12 @@ app/Services/AI/ProductBulkTargetResolver.php,53,AI_CALL_SITE,"'prompt_version' 
 app/Services/AI/ProductBulkTargetResolver.php,67,DECISION_CANDIDATE,if (! is_string($expected) || $expected === '') return false;,NEEDS_BEHAVIOR_TRACE
 app/Services/AI/ProductBulkTargetResolver.php,80,DECISION_CANDIDATE,"default => throw new RuntimeException('INVALID_SCOPE'),",NEEDS_BEHAVIOR_TRACE
 app/Services/AI/ProductBulkTargetResolver.php,112,DECISION_CANDIDATE,if ($ids === []) throw new RuntimeException($error);,NEEDS_BEHAVIOR_TRACE
+app/Services/AI/ProviderCapabilities.php,23,DECISION_CANDIDATE,if (! is_array($capabilities)) return false;,NEEDS_BEHAVIOR_TRACE
+app/Services/AI/ProviderCapabilities.php,34,DECISION_CANDIDATE,"if (! $this->supports($provider, (array) ($context['required_capabilities'] ?? []))) return false;",NEEDS_BEHAVIOR_TRACE
+app/Services/AI/ProviderCapabilities.php,35,DECISION_CANDIDATE,"if (in_array($provider->id, (array) ($context['exclude_provider_ids'] ?? []), true)) return false;",NEEDS_BEHAVIOR_TRACE
+app/Services/AI/ProviderCapabilities.php,36,DECISION_CANDIDATE,if (($context['routing_mode'] ?? 'auto') === 'manual' && $provider->id !== (int) ($context['provider_id'] ?? 0)) return false;,NEEDS_BEHAVIOR_TRACE
+app/Services/AI/ProviderCapabilities.php,38,DECISION_CANDIDATE,if (isset($policy['context_tokens']) && ($context['estimated_input_tokens'] ?? 0) + ($context['max_tokens'] ?? 0) > $policy['context_tokens']) return false;,NEEDS_BEHAVIOR_TRACE
+app/Services/AI/ProviderCapabilities.php,41,DECISION_CANDIDATE,if ($estimate === null || $estimate > (float) $context['max_cost_usd']) return false;,NEEDS_BEHAVIOR_TRACE
 app/Services/AI/SingleOperatorControlledRolloutPolicy.php,13,AI_CALL_SITE,final class SingleOperatorControlledRolloutPolicy,NEEDS_BEHAVIOR_TRACE
 app/Services/AI/SingleOperatorControlledRolloutPolicy.php,43,DECISION_CANDIDATE,return false;,NEEDS_BEHAVIOR_TRACE
 app/Services/AI/SingleOperatorControlledRolloutPolicy.php,54,DECISION_CANDIDATE,throw new RuntimeException('SINGLE_OPERATOR_POLICY_INACTIVE');,NEEDS_BEHAVIOR_TRACE
@@ -439,27 +516,27 @@ app/Services/Product/AIProductContentSystem.php,126,AI_CALL_SITE,"?AIContentGove
 app/Services/Product/AIProductContentSystem.php,130,AI_CALL_SITE,"?AiGuardPolicy $guardPolicy = null,",NEEDS_BEHAVIOR_TRACE
 app/Services/Product/AIProductContentSystem.php,132,AI_CALL_SITE,$this->governance = $governance ?? app(AIContentGovernance::class);,NEEDS_BEHAVIOR_TRACE
 app/Services/Product/AIProductContentSystem.php,136,AI_CALL_SITE,$this->guardPolicy = $guardPolicy ?? app(AiGuardPolicy::class);,NEEDS_BEHAVIOR_TRACE
-app/Services/Product/AIProductContentSystem.php,193,DECISION_CANDIDATE,"throw new RuntimeException('CONTENT_ELIGIBILITY_BLOCKED:'.implode('|', $contentEligibility['reasons']));",NEEDS_BEHAVIOR_TRACE
-app/Services/Product/AIProductContentSystem.php,238,DECISION_CANDIDATE,"throw new RuntimeException('CONTENT_ELIGIBILITY_BLOCKED:'.implode('|', $contentEligibility['reasons']));",NEEDS_BEHAVIOR_TRACE
-app/Services/Product/AIProductContentSystem.php,436,AI_CALL_SITE,if ($decision['effect'] === AiGuardPolicy::BLOCK) {,NEEDS_BEHAVIOR_TRACE
-app/Services/Product/AIProductContentSystem.php,436,DECISION_CANDIDATE,if ($decision['effect'] === AiGuardPolicy::BLOCK) {,NEEDS_BEHAVIOR_TRACE
-app/Services/Product/AIProductContentSystem.php,438,AI_CALL_SITE,} elseif ($decision['effect'] === AiGuardPolicy::WARN) {,NEEDS_BEHAVIOR_TRACE
-app/Services/Product/AIProductContentSystem.php,516,DECISION_CANDIDATE,// BLOCKED item can incorrectly render as having zero hard blockers.,NEEDS_BEHAVIOR_TRACE
-app/Services/Product/AIProductContentSystem.php,528,DECISION_CANDIDATE,"AIJobStateMachine::transition($item->refresh(), AIJobStateMachine::BLOCKED, 'fact_check_failed');",NEEDS_BEHAVIOR_TRACE
-app/Services/Product/AIProductContentSystem.php,666,DECISION_CANDIDATE,"throw new RuntimeException('AI draft rejected: forbidden Product Data field(s): '.implode(', ', $blockedDataFields));",NEEDS_BEHAVIOR_TRACE
-app/Services/Product/AIProductContentSystem.php,705,DECISION_CANDIDATE,throw new RuntimeException($message);,NEEDS_BEHAVIOR_TRACE
-app/Services/Product/AIProductContentSystem.php,1221,DECISION_CANDIDATE,"throw new RuntimeException('AI payload rejected: forbidden Product Data field(s): '.implode(', ', $blockedDataFields));",NEEDS_BEHAVIOR_TRACE
-app/Services/Product/AIProductContentSystem.php,1367,DECISION_CANDIDATE,"&& in_array($normalized, config('ai_product_allowed_fields.blocked_product_data_fields', self::BLOCKED_PRODUCT_DATA_FIELDS), true)) {",NEEDS_BEHAVIOR_TRACE
-app/Services/Product/AIProductContentSystem.php,1500,DECISION_CANDIDATE,return false;,NEEDS_BEHAVIOR_TRACE
-app/Services/Product/AIProductContentSystem.php,1515,DECISION_CANDIDATE,throw new RuntimeException('AI output không khớp sản phẩm đang xử lý.');,NEEDS_BEHAVIOR_TRACE
-app/Services/Product/AIProductContentSystem.php,1519,DECISION_CANDIDATE,throw new RuntimeException('AI output thiếu content_html.');,NEEDS_BEHAVIOR_TRACE
-app/Services/Product/AIProductContentSystem.php,1534,DECISION_CANDIDATE,"throw new RuntimeException('CONTENT_STRUCTURE_FAILED: '.implode(',', $required));",NEEDS_BEHAVIOR_TRACE
-app/Services/Product/AIProductContentSystem.php,1723,DECISION_CANDIDATE,"'FACT_CHECK_BLOCKED',",NEEDS_BEHAVIOR_TRACE
-app/Services/Product/AIProductContentSystem.php,1727,AI_CALL_SITE,if ($this->guardPolicy->evaluate((string) $claim)['effect'] === AiGuardPolicy::BLOCK) {,NEEDS_BEHAVIOR_TRACE
-app/Services/Product/AIProductContentSystem.php,1727,DECISION_CANDIDATE,if ($this->guardPolicy->evaluate((string) $claim)['effect'] === AiGuardPolicy::BLOCK) {,NEEDS_BEHAVIOR_TRACE
-app/Services/Product/AIProductContentSystem.php,1737,DECISION_CANDIDATE,return false;,NEEDS_BEHAVIOR_TRACE
-app/Services/Product/AIProductContentSystem.php,1806,DECISION_CANDIDATE,return false;,NEEDS_BEHAVIOR_TRACE
-app/Services/Product/AIProductContentSystem.php,1909,DECISION_CANDIDATE,return false;,NEEDS_BEHAVIOR_TRACE
+app/Services/Product/AIProductContentSystem.php,194,DECISION_CANDIDATE,"throw new RuntimeException('CONTENT_ELIGIBILITY_BLOCKED:'.implode('|', $contentEligibility['reasons']));",NEEDS_BEHAVIOR_TRACE
+app/Services/Product/AIProductContentSystem.php,242,DECISION_CANDIDATE,"throw new RuntimeException('CONTENT_ELIGIBILITY_BLOCKED:'.implode('|', $contentEligibility['reasons']));",NEEDS_BEHAVIOR_TRACE
+app/Services/Product/AIProductContentSystem.php,443,AI_CALL_SITE,if ($decision['effect'] === AiGuardPolicy::BLOCK) {,NEEDS_BEHAVIOR_TRACE
+app/Services/Product/AIProductContentSystem.php,443,DECISION_CANDIDATE,if ($decision['effect'] === AiGuardPolicy::BLOCK) {,NEEDS_BEHAVIOR_TRACE
+app/Services/Product/AIProductContentSystem.php,445,AI_CALL_SITE,} elseif ($decision['effect'] === AiGuardPolicy::WARN) {,NEEDS_BEHAVIOR_TRACE
+app/Services/Product/AIProductContentSystem.php,527,DECISION_CANDIDATE,// BLOCKED item can incorrectly render as having zero hard blockers.,NEEDS_BEHAVIOR_TRACE
+app/Services/Product/AIProductContentSystem.php,539,DECISION_CANDIDATE,"AIJobStateMachine::transition($item->refresh(), AIJobStateMachine::BLOCKED, 'fact_check_failed');",NEEDS_BEHAVIOR_TRACE
+app/Services/Product/AIProductContentSystem.php,677,DECISION_CANDIDATE,"throw new RuntimeException('AI draft rejected: forbidden Product Data field(s): '.implode(', ', $blockedDataFields));",NEEDS_BEHAVIOR_TRACE
+app/Services/Product/AIProductContentSystem.php,716,DECISION_CANDIDATE,throw new RuntimeException($message);,NEEDS_BEHAVIOR_TRACE
+app/Services/Product/AIProductContentSystem.php,1232,DECISION_CANDIDATE,"throw new RuntimeException('AI payload rejected: forbidden Product Data field(s): '.implode(', ', $blockedDataFields));",NEEDS_BEHAVIOR_TRACE
+app/Services/Product/AIProductContentSystem.php,1378,DECISION_CANDIDATE,"&& in_array($normalized, config('ai_product_allowed_fields.blocked_product_data_fields', self::BLOCKED_PRODUCT_DATA_FIELDS), true)) {",NEEDS_BEHAVIOR_TRACE
+app/Services/Product/AIProductContentSystem.php,1511,DECISION_CANDIDATE,return false;,NEEDS_BEHAVIOR_TRACE
+app/Services/Product/AIProductContentSystem.php,1526,DECISION_CANDIDATE,throw new RuntimeException('AI output không khớp sản phẩm đang xử lý.');,NEEDS_BEHAVIOR_TRACE
+app/Services/Product/AIProductContentSystem.php,1530,DECISION_CANDIDATE,throw new RuntimeException('AI output thiếu content_html.');,NEEDS_BEHAVIOR_TRACE
+app/Services/Product/AIProductContentSystem.php,1545,DECISION_CANDIDATE,"throw new RuntimeException('CONTENT_STRUCTURE_FAILED: '.implode(',', $required));",NEEDS_BEHAVIOR_TRACE
+app/Services/Product/AIProductContentSystem.php,1734,DECISION_CANDIDATE,"'FACT_CHECK_BLOCKED',",NEEDS_BEHAVIOR_TRACE
+app/Services/Product/AIProductContentSystem.php,1738,AI_CALL_SITE,if ($this->guardPolicy->evaluate((string) $claim)['effect'] === AiGuardPolicy::BLOCK) {,NEEDS_BEHAVIOR_TRACE
+app/Services/Product/AIProductContentSystem.php,1738,DECISION_CANDIDATE,if ($this->guardPolicy->evaluate((string) $claim)['effect'] === AiGuardPolicy::BLOCK) {,NEEDS_BEHAVIOR_TRACE
+app/Services/Product/AIProductContentSystem.php,1748,DECISION_CANDIDATE,return false;,NEEDS_BEHAVIOR_TRACE
+app/Services/Product/AIProductContentSystem.php,1817,DECISION_CANDIDATE,return false;,NEEDS_BEHAVIOR_TRACE
+app/Services/Product/AIProductContentSystem.php,1920,DECISION_CANDIDATE,return false;,NEEDS_BEHAVIOR_TRACE
 app/Services/Product/AIProductDraftApplyService.php,13,AI_CALL_SITE,use App\Services\AI\SingleOperatorControlledRolloutPolicy;,NEEDS_BEHAVIOR_TRACE
 app/Services/Product/AIProductDraftApplyService.php,15,AI_CALL_SITE,use App\Services\AI\ProductAiApplyReadiness;,NEEDS_BEHAVIOR_TRACE
 app/Services/Product/AIProductDraftApplyService.php,37,DECISION_CANDIDATE,private const FORBIDDEN = [,NEEDS_BEHAVIOR_TRACE
@@ -497,20 +574,20 @@ app/Services/Product/AIProductDraftApplyService.php,279,DECISION_CANDIDATE,throw
 app/Services/Product/AIProductDraftApplyService.php,285,DECISION_CANDIDATE,throw new RuntimeException('STALE_TECHNICAL_CONTEXT');,NEEDS_BEHAVIOR_TRACE
 app/Services/Product/AIProductDraftApplyService.php,288,DECISION_CANDIDATE,throw new RuntimeException('PRODUCT_IDENTITY_MISMATCH');,NEEDS_BEHAVIOR_TRACE
 app/Services/Product/AIProductDraftApplyService.php,291,DECISION_CANDIDATE,throw new RuntimeException('STALE_PRODUCT_CONTENT');,NEEDS_BEHAVIOR_TRACE
-app/Services/Product/AIProductDraftApplyService.php,305,DECISION_CANDIDATE,throw new RuntimeException('NOOP_ALREADY_APPLIED');,NEEDS_BEHAVIOR_TRACE
-app/Services/Product/AIProductDraftApplyService.php,311,DECISION_CANDIDATE,throw new RuntimeException('DRAFT_NOT_APPROVED');,NEEDS_BEHAVIOR_TRACE
-app/Services/Product/AIProductDraftApplyService.php,314,DECISION_CANDIDATE,throw new RuntimeException('STALE_PRODUCT_CONTENT');,NEEDS_BEHAVIOR_TRACE
-app/Services/Product/AIProductDraftApplyService.php,365,DECISION_CANDIDATE,throw new RuntimeException('CONTROLLED_APPLY_FAILURE');,NEEDS_BEHAVIOR_TRACE
-app/Services/Product/AIProductDraftApplyService.php,444,DECISION_CANDIDATE,if (! $draft instanceof AiProductDraft) throw new RuntimeException('INVALID_BATCH_DRAFT');,NEEDS_BEHAVIOR_TRACE
-app/Services/Product/AIProductDraftApplyService.php,446,DECISION_CANDIDATE,if ($injectFailure && $index === 1) throw new RuntimeException('CONTROLLED_BATCH_FAILURE');,NEEDS_BEHAVIOR_TRACE
-app/Services/Product/AIProductDraftApplyService.php,468,AI_CALL_SITE,if (app(SingleOperatorControlledRolloutPolicy::class)->active()) {,NEEDS_BEHAVIOR_TRACE
-app/Services/Product/AIProductDraftApplyService.php,469,AI_CALL_SITE,"app(SingleOperatorControlledRolloutPolicy::class)->assertAction($actor, 'ROLLBACK');",NEEDS_BEHAVIOR_TRACE
-app/Services/Product/AIProductDraftApplyService.php,470,AI_CALL_SITE,"app(SingleOperatorControlledRolloutPolicy::class)->assertExplicitRollbackConfirmation($reason, $confirmation, $this->productLabel($draft));",NEEDS_BEHAVIOR_TRACE
-app/Services/Product/AIProductDraftApplyService.php,473,DECISION_CANDIDATE,if (! $versionId) return false;,NEEDS_BEHAVIOR_TRACE
-app/Services/Product/AIProductDraftApplyService.php,522,DECISION_CANDIDATE,"if (in_array($key, self::FORBIDDEN, true)) $found[] = $key;",NEEDS_BEHAVIOR_TRACE
-app/Services/Product/AIProductDraftApplyService.php,527,DECISION_CANDIDATE,"if ($found !== []) throw new RuntimeException('FORBIDDEN_PRODUCT_FIELD: '.implode(', ', array_unique($found)));",NEEDS_BEHAVIOR_TRACE
-app/Services/Product/AIProductDraftApplyService.php,533,DECISION_CANDIDATE,if (! empty($blocked)) throw new RuntimeException('FACT_CHECK_BLOCKED');,NEEDS_BEHAVIOR_TRACE
-app/Services/Product/AIProductDraftApplyService.php,536,DECISION_CANDIDATE,"if (is_string($json) && str_contains($json, $needle)) throw new RuntimeException('FACT_CHECK_BLOCKED: '.$needle);",NEEDS_BEHAVIOR_TRACE
+app/Services/Product/AIProductDraftApplyService.php,309,DECISION_CANDIDATE,throw new RuntimeException('NOOP_ALREADY_APPLIED');,NEEDS_BEHAVIOR_TRACE
+app/Services/Product/AIProductDraftApplyService.php,315,DECISION_CANDIDATE,throw new RuntimeException('DRAFT_NOT_APPROVED');,NEEDS_BEHAVIOR_TRACE
+app/Services/Product/AIProductDraftApplyService.php,318,DECISION_CANDIDATE,throw new RuntimeException('STALE_PRODUCT_CONTENT');,NEEDS_BEHAVIOR_TRACE
+app/Services/Product/AIProductDraftApplyService.php,369,DECISION_CANDIDATE,throw new RuntimeException('CONTROLLED_APPLY_FAILURE');,NEEDS_BEHAVIOR_TRACE
+app/Services/Product/AIProductDraftApplyService.php,448,DECISION_CANDIDATE,if (! $draft instanceof AiProductDraft) throw new RuntimeException('INVALID_BATCH_DRAFT');,NEEDS_BEHAVIOR_TRACE
+app/Services/Product/AIProductDraftApplyService.php,450,DECISION_CANDIDATE,if ($injectFailure && $index === 1) throw new RuntimeException('CONTROLLED_BATCH_FAILURE');,NEEDS_BEHAVIOR_TRACE
+app/Services/Product/AIProductDraftApplyService.php,472,AI_CALL_SITE,if (app(SingleOperatorControlledRolloutPolicy::class)->active()) {,NEEDS_BEHAVIOR_TRACE
+app/Services/Product/AIProductDraftApplyService.php,473,AI_CALL_SITE,"app(SingleOperatorControlledRolloutPolicy::class)->assertAction($actor, 'ROLLBACK');",NEEDS_BEHAVIOR_TRACE
+app/Services/Product/AIProductDraftApplyService.php,474,AI_CALL_SITE,"app(SingleOperatorControlledRolloutPolicy::class)->assertExplicitRollbackConfirmation($reason, $confirmation, $this->productLabel($draft));",NEEDS_BEHAVIOR_TRACE
+app/Services/Product/AIProductDraftApplyService.php,477,DECISION_CANDIDATE,if (! $versionId) return false;,NEEDS_BEHAVIOR_TRACE
+app/Services/Product/AIProductDraftApplyService.php,537,DECISION_CANDIDATE,"if (in_array($key, self::FORBIDDEN, true)) $found[] = $key;",NEEDS_BEHAVIOR_TRACE
+app/Services/Product/AIProductDraftApplyService.php,542,DECISION_CANDIDATE,"if ($found !== []) throw new RuntimeException('FORBIDDEN_PRODUCT_FIELD: '.implode(', ', array_unique($found)));",NEEDS_BEHAVIOR_TRACE
+app/Services/Product/AIProductDraftApplyService.php,548,DECISION_CANDIDATE,if (! empty($blocked)) throw new RuntimeException('FACT_CHECK_BLOCKED');,NEEDS_BEHAVIOR_TRACE
+app/Services/Product/AIProductDraftApplyService.php,551,DECISION_CANDIDATE,"if (is_string($json) && str_contains($json, $needle)) throw new RuntimeException('FACT_CHECK_BLOCKED: '.$needle);",NEEDS_BEHAVIOR_TRACE
 app/Services/Product/ProductAIContentService.php,7,AI_CALL_SITE,use App\Services\AI\AIManager;,NEEDS_BEHAVIOR_TRACE
 app/Services/Product/ProductAIContentService.php,16,AI_CALL_SITE,private AIManager $aiManager;,NEEDS_BEHAVIOR_TRACE
 app/Services/Product/ProductAIContentService.php,19,AI_CALL_SITE,"public function __construct(AIManager $aiManager, ?AIProductContentSanitizer $sanitizer = null)",NEEDS_BEHAVIOR_TRACE

@@ -8,7 +8,7 @@ type State = {
     products: Record<string, { product_id: number; name: string; model_code: string }>;
 };
 
-const fixture = (mode: 'setup' | 'snapshot' | 'cleanup', key?: string): any => JSON.parse(execFileSync(
+const fixture = (mode: 'setup' | 'snapshot' | 'cleanup' | 'scope_setup', key?: string): any => JSON.parse(execFileSync(
     'php',
     ['tests/browser/ai-product-action-matrix-fixture.php', mode, ...(key ? [key] : [])],
     { cwd: root, encoding: 'utf8' },
@@ -42,7 +42,7 @@ const selectSearchedProduct = async (page: Page, product: State['products'][stri
 
 const openBulkAction = async (page: Page, action: RegExp) => {
     await page.getByRole('button', { name: /Tác vụ hàng loạt/i }).click();
-    await page.getByText('AI Product System', { exact: true }).click();
+    await page.getByText('AI cho sản phẩm đã chọn', { exact: true }).click();
     const panel = page.locator('.fi-dropdown-panel:visible').last();
     await panel.getByText(action).click();
 };
@@ -78,7 +78,7 @@ test.describe.serial('Product List governed AI bulk actions', () => {
         await page.getByRole('button', { name: 'Đóng', exact: true }).last().click();
 
         await page.getByRole('button', { name: /Tác vụ hàng loạt/i }).click();
-        await page.getByText('AI Product System', { exact: true }).click();
+        await page.getByText('AI cho sản phẩm đã chọn', { exact: true }).click();
         const panel = page.locator('.fi-dropdown-panel:visible').last();
         await expect(panel.getByText(/Duyệt các bản nháp/i)).toBeDisabled();
         await expect(panel.getByText(/Áp dụng nội dung đã duyệt/i)).toBeDisabled();
@@ -87,12 +87,62 @@ test.describe.serial('Product List governed AI bulk actions', () => {
         expect(runtimeErrors, runtimeErrors.join('\n')).toEqual([]);
     });
 
+    test('approve modal excludes an already approved draft and explains empty eligibility', async ({ page }) => {
+        await login(page, state.operator);
+        await page.goto('/admin/products');
+        await selectSearchedProduct(page, state.products.apply);
+        await openBulkAction(page, /Duyệt các bản nháp/i);
+        const modal = page.locator('.fi-modal-window:visible').last();
+        await expect(modal.getByText('Không có mục nào đủ điều kiện cho thao tác này.', { exact: false })).toBeVisible();
+        await expect(modal.locator('input[type="checkbox"]')).toHaveCount(1); // warning override only
+        await expect(modal.getByText(/Đã duyệt/).first()).toBeVisible();
+        expect(runtimeErrors, runtimeErrors.join('\n')).toEqual([]);
+    });
+
+    test('bulk Apply selection and modal fit desktop, tablet and mobile widths', async ({ page }) => {
+        await login(page, state.operator);
+        await page.goto('/admin/products');
+        await selectSearchedProduct(page, state.products.apply);
+        await openBulkAction(page, /Áp dụng nội dung đã duyệt/i);
+        const modal = page.locator('.fi-modal-window:visible').last();
+        const choices = modal.locator('input[type="checkbox"]');
+        await expect(choices).toHaveCount(1);
+        for (const width of [375, 768, 1024, 1440, 1920]) {
+            await page.setViewportSize({ width, height: 900 });
+            await expect(modal).toBeVisible();
+            const box = await modal.boundingBox();
+            expect(box).not.toBeNull();
+            expect(box!.width).toBeLessThanOrEqual(width);
+            expect(box!.x).toBeGreaterThanOrEqual(-1);
+        }
+        await modal.getByText('Bỏ chọn tất cả', { exact: true }).click();
+        await expect(choices).not.toBeChecked();
+        await modal.getByText('Chọn tất cả', { exact: true }).click();
+        await expect(choices).toBeChecked();
+        expect(runtimeErrors, runtimeErrors.join('\n')).toEqual([]);
+    });
+
+    test('all filtered selection covers 287 products across pages without running a mutation', async ({ page }) => {
+        test.setTimeout(180_000);
+        expect(fixture('scope_setup').count).toBe(287);
+        await login(page, state.operator);
+        await page.goto('/admin/products');
+        await page.locator('input[placeholder*="Tìm kiếm"]').last().fill('[BULK SCOPE TEST]');
+        await expect(page.getByText(/287 kết quả|287 bản ghi/i).first()).toBeVisible();
+        await page.locator('thead input[type="checkbox"]').first().check();
+        await page.getByText(/Chọn tất cả 287/i).first().click();
+        await expect(page.getByText(/Đã chọn 287 bản ghi/i)).toBeVisible();
+        await openBulkAction(page, /Duyệt nội dung AI/i);
+        await expect(page.getByTestId('ai-bulk-preflight')).toHaveAttribute('data-selected-count', '287');
+        await expect(page.getByTestId('ai-bulk-preflight')).toContainText('Hiển thị 100/287');
+        expect(runtimeErrors, runtimeErrors.join('\n')).toEqual([]);
+    });
+
     test('configured operator can run governed approve, warning approval, reject, discard, mixed apply and regenerate', async ({ page }) => {
         test.setTimeout(240_000);
         await login(page, state.operator);
 
-        // Mixed apply: the modal starts with only safe approved drafts checked;
-        // selecting the full snapshot proves per-item SUCCESS/SKIPPED/BLOCKED results.
+        // Apply exposes only safe approved drafts; blocked and stale drafts stay in preflight details.
         await page.goto('/admin/products');
         await selectAllMatrixProducts(page);
         await openBulkAction(page, /Áp dụng nội dung đã duyệt/i);
@@ -103,9 +153,8 @@ test.describe.serial('Product List governed AI bulk actions', () => {
         await expect(hardBlockedRow).toHaveAttribute('data-ai-state', 'APPROVED');
         await expect(hardBlockedRow.locator('td').nth(5)).toHaveText('1');
         const checkboxes = applyModal.locator('input[type="checkbox"]');
-        await checkboxes.evaluateAll(inputs => inputs.forEach(input => {
-            if (!(input as HTMLInputElement).checked) (input as HTMLElement).click();
-        }));
+        await expect(checkboxes).toHaveCount(2);
+        await expect(applyModal.locator('input[type="checkbox"]:checked')).toHaveCount(2);
         await applyModal.getByLabel(/Mã xác nhận áp dụng/i).fill('APPLY 2 PRODUCTS');
         await applyModal.getByRole('button', { name: /Xác nhận áp dụng/i }).click();
         await expect.poll(() => fixture('snapshot', 'apply').approval_status).toBe('APPLIED');

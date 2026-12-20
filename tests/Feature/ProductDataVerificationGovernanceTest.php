@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Brand;
+use App\Filament\Pages\ProductDataGovernancePage;
 use App\Models\Product;
 use App\Models\ProductCategory;
 use App\Models\ProductDataGovernanceEvent;
@@ -13,12 +14,23 @@ use App\Services\Product\ProductMarketingCapacityAuditService;
 use App\Services\Product\ProductTaxonomyAuditService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Artisan;
+use Livewire\Livewire;
 use Spatie\Permission\Models\Role;
 use Tests\TestCase;
 
 final class ProductDataVerificationGovernanceTest extends TestCase
 {
     use RefreshDatabase;
+
+    public function test_empty_taxonomy_approval_reports_no_eligible_rows_without_creating_event(): void
+    {
+        $actor = $this->superAdmin();
+        Livewire::actingAs($actor)->test(ProductDataGovernancePage::class)
+            ->set('taxonomyReason', 'Rà soát')
+            ->call('approveTaxonomy')
+            ->assertOk();
+        $this->assertSame(0, ProductDataGovernanceEvent::count());
+    }
 
     public function test_approved_partial_taxonomy_apply_verifies_only_deterministic_rows(): void
     {

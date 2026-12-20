@@ -2,53 +2,84 @@
 
 namespace App\Filament\Pages;
 
-use App\Services\Catalogue\CatalogueProductExchange;
 use App\Models\CatalogDossierModel;
+use App\Models\CatalogDossierPage;
 use App\Models\CatalogDossierReview;
+use App\Models\CatalogDossierSource;
 use App\Models\CatalogDossierStatement;
 use App\Models\Product;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Cache;
+use App\Services\Catalogue\CatalogueProductExchange;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
+use Livewire\Attributes\Locked;
+use Livewire\WithFileUploads;
+use Livewire\WithPagination;
 use RuntimeException;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
-use Livewire\WithFileUploads;
 
 final class CatalogueDossierPage extends Page
 {
     use WithFileUploads;
-    use \Livewire\WithPagination;
+    use WithPagination;
 
     protected string $view = 'filament.pages.catalogue-dossier';
+
     protected static ?string $slug = 'catalogue-dossier';
+
     protected static ?int $navigationSort = 12;
 
     public $importFile = null;
-    #[\Livewire\Attributes\Locked]
+
+    #[Locked]
     public ?array $preview = null;
-    #[\Livewire\Attributes\Locked]
+
+    #[Locked]
     public ?string $previewDigest = null;
+
     public int|string|null $linkModelId = null;
+
     public int|string|null $linkProductId = null;
+
     public string $reviewReason = '';
-    #[\Livewire\Attributes\Locked]
+
+    #[Locked]
     public ?int $completedBatchId = null;
 
-    public static function getNavigationIcon(): ?string { return 'heroicon-o-book-open'; }
-    public static function getNavigationLabel(): string { return 'Hồ sơ catalogue'; }
-    public static function getNavigationGroup(): ?string { return 'Sản phẩm'; }
-    public function getTitle(): string { return 'Hồ sơ catalogue sản phẩm'; }
+    public static function getNavigationIcon(): ?string
+    {
+        return 'heroicon-o-book-open';
+    }
+
+    public static function getNavigationLabel(): string
+    {
+        return 'Hồ sơ catalogue';
+    }
+
+    public static function getNavigationGroup(): ?string
+    {
+        return 'Sản phẩm';
+    }
+
+    public function getTitle(): string
+    {
+        return 'Hồ sơ catalogue sản phẩm';
+    }
 
     public function mount(): void
     {
-        abort_unless(static::canAccess(), 403);
-        abort_unless(\Illuminate\Support\Facades\Schema::hasTable('catalog_dossier_reviews'), 503, 'Hồ sơ catalogue cần hoàn tất migration sau backup.');
+        abort_unless(self::canAccess(), 403);
+        abort_unless(Schema::hasTable('catalog_dossier_reviews'), 503, 'Hồ sơ catalogue cần hoàn tất migration sau backup.');
     }
 
     public static function canAccess(): bool
     {
         $user = auth()->user();
+
         return (bool) ($user && ($user->isSuperAdmin() || $user->can('catalogue_dossier.view')
             || $user->can('catalogue_dossier.import') || $user->can('catalogue_dossier.export')
             || $user->can('catalogue_dossier.review')));
@@ -58,6 +89,7 @@ final class CatalogueDossierPage extends Page
     {
         abort_unless(auth()->user()?->isSuperAdmin() || auth()->user()?->can('catalogue_dossier.export'), 403);
         $path = app(CatalogueProductExchange::class)->export($format);
+
         return response()->download($path)->deleteFileAfterSend();
     }
 
@@ -95,7 +127,7 @@ final class CatalogueDossierPage extends Page
             );
             $this->reset(['importFile', 'preview', 'previewDigest']);
             $this->completedBatchId = $batch->id;
-            Notification::make()->title('Đã nhập hồ sơ catalogue')->body('Mã lô: ' . $batch->id . ' · trạng thái ' . $batch->status)->success()->send();
+            Notification::make()->title('Đã nhập hồ sơ catalogue')->body('Mã lô: '.$batch->id.' · trạng thái '.$batch->status)->success()->send();
         } catch (\Throwable $exception) {
             Notification::make()->title('Lô nhập đã bị hủy an toàn')->body($this->safeError($exception))->danger()->send();
         }
@@ -104,10 +136,10 @@ final class CatalogueDossierPage extends Page
     public function counts(): array
     {
         return [
-            'sources' => \App\Models\CatalogDossierSource::query()->count(),
-            'models' => \App\Models\CatalogDossierModel::query()->count(),
-            'statements' => \App\Models\CatalogDossierStatement::query()->count(),
-            'pages' => \App\Models\CatalogDossierPage::query()->count(),
+            'sources' => CatalogDossierSource::query()->count(),
+            'models' => CatalogDossierModel::query()->count(),
+            'statements' => CatalogDossierStatement::query()->count(),
+            'pages' => CatalogDossierPage::query()->count(),
         ];
     }
 
@@ -120,14 +152,15 @@ final class CatalogueDossierPage extends Page
     {
         return Product::query()->orderBy('brand_id')->orderBy('model_code')->limit(1000)
             ->get(['id', 'name', 'model_code', 'sku'])
-            ->mapWithKeys(fn (Product $product) => [$product->id => trim(($product->model_code ?: $product->sku ?: '') . ' · ' . $product->name)])
+            ->mapWithKeys(fn (Product $product) => [$product->id => trim(($product->model_code ?: $product->sku ?: '').' · '.$product->name)])
             ->all();
     }
 
     public function dossierModelOptions(): array
     {
-        return CatalogDossierModel::query()->with('source')->orderBy('model_raw')->get()
-            ->mapWithKeys(fn (CatalogDossierModel $model) => [$model->id => $model->model_raw . ' · ' . $model->source?->source_code . ' · ' . $model->role])
+        return CatalogDossierModel::query()->where('role', '!=', 'unresolved_mention')
+            ->with('source')->orderBy('model_raw')->get()
+            ->mapWithKeys(fn (CatalogDossierModel $model) => [$model->id => $model->model_raw.' · '.$model->source?->source_code.' · '.$model->role])
             ->all();
     }
 
@@ -136,12 +169,16 @@ final class CatalogueDossierPage extends Page
         abort_unless($this->canReview(), 403);
         $data = $this->validate([
             'linkModelId' => ['required', 'integer', 'exists:catalog_dossier_models,id'],
-            'linkProductId' => ['required', 'integer', 'exists:products,id'],
+            'linkProductId' => ['required', 'integer', Rule::exists('products', 'id')->whereNull('deleted_at')],
             'reviewReason' => ['required', 'string', 'min:12', 'max:2000'],
         ]);
         DB::transaction(function () use ($data): void {
             $model = CatalogDossierModel::query()->lockForUpdate()->findOrFail($data['linkModelId']);
-            abort_if($model->role === 'unresolved_mention', 422, 'Chuỗi ứng viên chưa xác minh không thể liên kết Product.');
+            if ($model->role === 'unresolved_mention') {
+                throw ValidationException::withMessages([
+                    'linkModelId' => 'Chuỗi ứng viên chưa được xác minh. Chọn model đã được xác định vai trò; đối chiếu mã ứng viên với trang PDF nguồn trước khi sử dụng.',
+                ]);
+            }
             $model->update(['product_id' => $data['linkProductId'], 'review_state' => 'needs_review']);
             $model->statements()->update(['review_state' => 'needs_review', 'reviewed_by' => null, 'reviewed_at' => null, 'review_reason' => null]);
             $this->recordReview($model, null, 'link_product', $data['reviewReason']);
@@ -154,11 +191,15 @@ final class CatalogueDossierPage extends Page
     public function approveModel(int $modelId): void
     {
         abort_unless($this->canReview(), 403);
-        $reason = validator(['reason' => $this->reviewReason], ['reason' => ['required', 'string', 'min:12', 'max:2000']])->validated()['reason'];
+        $reason = $this->validate(['reviewReason' => ['required', 'string', 'min:12', 'max:2000']])['reviewReason'];
         DB::transaction(function () use ($modelId, $reason): void {
             $model = CatalogDossierModel::query()->with('source')->lockForUpdate()->findOrFail($modelId);
-            abort_if($model->role === 'unresolved_mention', 422, 'Chuỗi ứng viên cần được xác minh danh tính trước khi duyệt.');
-            abort_unless($model->product_id, 422, 'Cần liên kết Product bằng lựa chọn rõ ràng trước.');
+            if ($model->role === 'unresolved_mention') {
+                throw ValidationException::withMessages(['reviewReason' => 'Chuỗi ứng viên cần được xác minh danh tính trước khi duyệt. Đối chiếu trang PDF nguồn và chọn model đã xác định vai trò.']);
+            }
+            if (! $model->product()->exists()) {
+                throw ValidationException::withMessages(['reviewReason' => 'Cần chọn một Product còn tồn tại và lưu liên kết trước khi duyệt.']);
+            }
             $this->verifySourceFile($model->source);
             $model->update(['review_state' => 'approved']);
             $this->recordReview($model, null, 'approve_model_link', $reason);
@@ -171,11 +212,15 @@ final class CatalogueDossierPage extends Page
     public function approveStatement(int $statementId): void
     {
         abort_unless($this->canReview(), 403);
-        $reason = validator(['reason' => $this->reviewReason], ['reason' => ['required', 'string', 'min:12', 'max:2000']])->validated()['reason'];
+        $reason = $this->validate(['reviewReason' => ['required', 'string', 'min:12', 'max:2000']])['reviewReason'];
         DB::transaction(function () use ($statementId, $reason): void {
             $statement = CatalogDossierStatement::query()->with(['model.source'])->lockForUpdate()->findOrFail($statementId);
-            abort_if($statement->kind === 'mention', 422, 'Chuỗi OCR/ứng viên chưa phải thông tin có thể công bố.');
-            abort_unless($statement->model->product_id && $statement->model->review_state === 'approved', 422, 'Cần duyệt liên kết model với Product trước.');
+            if ($statement->kind === 'mention') {
+                throw ValidationException::withMessages(['reviewReason' => 'Chuỗi OCR/ứng viên cần được xác minh từ trang PDF trước khi có thể công bố.']);
+            }
+            if (! $statement->model->product()->exists() || $statement->model->review_state !== 'approved') {
+                throw ValidationException::withMessages(['reviewReason' => 'Cần lưu và duyệt liên kết model với Product còn tồn tại trước khi duyệt thông tin.']);
+            }
             $this->verifySourceFile($statement->model->source);
             $statement->update(['review_state' => 'approved', 'reviewed_by' => auth()->id(), 'reviewed_at' => now(), 'review_reason' => $reason]);
             $this->recordReview($statement->model, $statement, 'approve_statement', $reason);
@@ -193,11 +238,17 @@ final class CatalogueDossierPage extends Page
     private function verifySourceFile($source): void
     {
         $relative = ltrim((string) $source?->relative_path, '/\\');
-        abort_unless($relative !== '', 422, 'Nguồn PDF chưa có đường dẫn để đối chiếu.');
+        if ($relative === '') {
+            throw ValidationException::withMessages(['reviewReason' => 'Nguồn PDF chưa có đường dẫn để đối chiếu. Hãy bổ sung đúng tệp nguồn trước khi duyệt.']);
+        }
         $root = realpath(config('catalogue.source_root'));
-        $path = $root ? realpath($root . DIRECTORY_SEPARATOR . str_replace(['/', '\\'], DIRECTORY_SEPARATOR, $relative)) : false;
-        abort_unless($root && $path && str_starts_with($path, $root . DIRECTORY_SEPARATOR), 422, 'Đường dẫn PDF nằm ngoài kho nguồn catalogue.');
-        abort_unless(is_file($path) && hash_equals($source->sha256, hash_file('sha256', $path)), 422, 'PDF nguồn không có hoặc SHA-256 không khớp; giữ trạng thái review.');
+        $path = $root ? realpath($root.DIRECTORY_SEPARATOR.str_replace(['/', '\\'], DIRECTORY_SEPARATOR, $relative)) : false;
+        if (! $root || ! $path || ! str_starts_with($path, $root.DIRECTORY_SEPARATOR) || ! is_file($path)) {
+            throw ValidationException::withMessages(['reviewReason' => 'Không tìm thấy PDF trong kho nguồn catalogue. Hãy kiểm tra tệp nguồn và CATALOGUE_SOURCE_ROOT.']);
+        }
+        if (! is_readable($path) || ! hash_equals($source->sha256, hash_file('sha256', $path))) {
+            throw ValidationException::withMessages(['reviewReason' => 'PDF không đọc được hoặc SHA-256 không khớp. Hãy cung cấp đúng bản PDF đã đăng ký trước khi duyệt.']);
+        }
     }
 
     private function recordReview(CatalogDossierModel $model, ?CatalogDossierStatement $statement, string $action, string $reason): void

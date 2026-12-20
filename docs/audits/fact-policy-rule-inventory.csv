@@ -1,0 +1,91 @@
+rule,name,category,module,default,effective,source,mandatory,version
+specific_btu_result,"Kết quả BTU theo phòng",calculation,product,WARN,WARN,DEFAULT,NO,fact-v1:a10f0b6e7cbdc1a3cd5410d7c1927514707432d94282af3a0fa4c524d87aabc3
+specific_btu_result,"Kết quả BTU theo phòng",calculation,blog,WARN,WARN,DEFAULT,NO,fact-v1:a10f0b6e7cbdc1a3cd5410d7c1927514707432d94282af3a0fa4c524d87aabc3
+specific_btu_result,"Kết quả BTU theo phòng",calculation,dealer,WARN,WARN,DEFAULT,NO,fact-v1:a10f0b6e7cbdc1a3cd5410d7c1927514707432d94282af3a0fa4c524d87aabc3
+specific_btu_result,"Kết quả BTU theo phòng",calculation,seo,WARN,WARN,DEFAULT,NO,fact-v1:a10f0b6e7cbdc1a3cd5410d7c1927514707432d94282af3a0fa4c524d87aabc3
+specific_btu_result,"Kết quả BTU theo phòng",calculation,studio,WARN,WARN,DEFAULT,NO,fact-v1:a10f0b6e7cbdc1a3cd5410d7c1927514707432d94282af3a0fa4c524d87aabc3
+btu_per_m2,"Công thức BTU/m²",calculation,product,WARN,WARN,DEFAULT,NO,fact-v1:a10f0b6e7cbdc1a3cd5410d7c1927514707432d94282af3a0fa4c524d87aabc3
+btu_per_m2,"Công thức BTU/m²",calculation,blog,WARN,WARN,DEFAULT,NO,fact-v1:a10f0b6e7cbdc1a3cd5410d7c1927514707432d94282af3a0fa4c524d87aabc3
+btu_per_m2,"Công thức BTU/m²",calculation,dealer,WARN,WARN,DEFAULT,NO,fact-v1:a10f0b6e7cbdc1a3cd5410d7c1927514707432d94282af3a0fa4c524d87aabc3
+btu_per_m2,"Công thức BTU/m²",calculation,seo,WARN,WARN,DEFAULT,NO,fact-v1:a10f0b6e7cbdc1a3cd5410d7c1927514707432d94282af3a0fa4c524d87aabc3
+btu_per_m2,"Công thức BTU/m²",calculation,studio,WARN,WARN,DEFAULT,NO,fact-v1:a10f0b6e7cbdc1a3cd5410d7c1927514707432d94282af3a0fa4c524d87aabc3
+verified_product_capacity,"Công suất Product đã xác minh",technical,product,BLOCK,BLOCK,SYSTEM,YES,fact-v1:a10f0b6e7cbdc1a3cd5410d7c1927514707432d94282af3a0fa4c524d87aabc3
+verified_product_capacity,"Công suất Product đã xác minh",technical,blog,BLOCK,BLOCK,SYSTEM,YES,fact-v1:a10f0b6e7cbdc1a3cd5410d7c1927514707432d94282af3a0fa4c524d87aabc3
+verified_product_capacity,"Công suất Product đã xác minh",technical,dealer,BLOCK,BLOCK,SYSTEM,YES,fact-v1:a10f0b6e7cbdc1a3cd5410d7c1927514707432d94282af3a0fa4c524d87aabc3
+verified_product_capacity,"Công suất Product đã xác minh",technical,seo,BLOCK,BLOCK,SYSTEM,YES,fact-v1:a10f0b6e7cbdc1a3cd5410d7c1927514707432d94282af3a0fa4c524d87aabc3
+verified_product_capacity,"Công suất Product đã xác minh",technical,studio,BLOCK,BLOCK,SYSTEM,YES,fact-v1:a10f0b6e7cbdc1a3cd5410d7c1927514707432d94282af3a0fa4c524d87aabc3
+verified_product_specifications,"Thông số Product đã xác minh",technical,product,BLOCK,BLOCK,SYSTEM,YES,fact-v1:a10f0b6e7cbdc1a3cd5410d7c1927514707432d94282af3a0fa4c524d87aabc3
+verified_product_specifications,"Thông số Product đã xác minh",technical,blog,BLOCK,BLOCK,SYSTEM,YES,fact-v1:a10f0b6e7cbdc1a3cd5410d7c1927514707432d94282af3a0fa4c524d87aabc3
+verified_product_specifications,"Thông số Product đã xác minh",technical,dealer,BLOCK,BLOCK,SYSTEM,YES,fact-v1:a10f0b6e7cbdc1a3cd5410d7c1927514707432d94282af3a0fa4c524d87aabc3
+verified_product_specifications,"Thông số Product đã xác minh",technical,seo,BLOCK,BLOCK,SYSTEM,YES,fact-v1:a10f0b6e7cbdc1a3cd5410d7c1927514707432d94282af3a0fa4c524d87aabc3
+verified_product_specifications,"Thông số Product đã xác minh",technical,studio,BLOCK,BLOCK,SYSTEM,YES,fact-v1:a10f0b6e7cbdc1a3cd5410d7c1927514707432d94282af3a0fa4c524d87aabc3
+price,"Tuyên bố giá",commercial,product,WARN,WARN,DEFAULT,NO,fact-v1:a10f0b6e7cbdc1a3cd5410d7c1927514707432d94282af3a0fa4c524d87aabc3
+price,"Tuyên bố giá",commercial,blog,WARN,WARN,DEFAULT,NO,fact-v1:a10f0b6e7cbdc1a3cd5410d7c1927514707432d94282af3a0fa4c524d87aabc3
+price,"Tuyên bố giá",commercial,dealer,WARN,WARN,DEFAULT,NO,fact-v1:a10f0b6e7cbdc1a3cd5410d7c1927514707432d94282af3a0fa4c524d87aabc3
+price,"Tuyên bố giá",commercial,seo,WARN,WARN,DEFAULT,NO,fact-v1:a10f0b6e7cbdc1a3cd5410d7c1927514707432d94282af3a0fa4c524d87aabc3
+price,"Tuyên bố giá",commercial,studio,WARN,WARN,DEFAULT,NO,fact-v1:a10f0b6e7cbdc1a3cd5410d7c1927514707432d94282af3a0fa4c524d87aabc3
+warranty,"Tuyên bố bảo hành",commercial,product,WARN,WARN,DEFAULT,NO,fact-v1:a10f0b6e7cbdc1a3cd5410d7c1927514707432d94282af3a0fa4c524d87aabc3
+warranty,"Tuyên bố bảo hành",commercial,blog,WARN,WARN,DEFAULT,NO,fact-v1:a10f0b6e7cbdc1a3cd5410d7c1927514707432d94282af3a0fa4c524d87aabc3
+warranty,"Tuyên bố bảo hành",commercial,dealer,WARN,BLOCK,MODULE_DEFAULT,NO,fact-v1:a10f0b6e7cbdc1a3cd5410d7c1927514707432d94282af3a0fa4c524d87aabc3
+warranty,"Tuyên bố bảo hành",commercial,seo,WARN,BLOCK,MODULE_DEFAULT,NO,fact-v1:a10f0b6e7cbdc1a3cd5410d7c1927514707432d94282af3a0fa4c524d87aabc3
+warranty,"Tuyên bố bảo hành",commercial,studio,WARN,WARN,DEFAULT,NO,fact-v1:a10f0b6e7cbdc1a3cd5410d7c1927514707432d94282af3a0fa4c524d87aabc3
+vat,VAT,commercial,product,WARN,WARN,DEFAULT,NO,fact-v1:a10f0b6e7cbdc1a3cd5410d7c1927514707432d94282af3a0fa4c524d87aabc3
+vat,VAT,commercial,blog,WARN,WARN,DEFAULT,NO,fact-v1:a10f0b6e7cbdc1a3cd5410d7c1927514707432d94282af3a0fa4c524d87aabc3
+vat,VAT,commercial,dealer,WARN,WARN,DEFAULT,NO,fact-v1:a10f0b6e7cbdc1a3cd5410d7c1927514707432d94282af3a0fa4c524d87aabc3
+vat,VAT,commercial,seo,WARN,BLOCK,MODULE_DEFAULT,NO,fact-v1:a10f0b6e7cbdc1a3cd5410d7c1927514707432d94282af3a0fa4c524d87aabc3
+vat,VAT,commercial,studio,WARN,WARN,DEFAULT,NO,fact-v1:a10f0b6e7cbdc1a3cd5410d7c1927514707432d94282af3a0fa4c524d87aabc3
+chinh_hang,"Chính hãng",marketing,product,WARN,WARN,DEFAULT,NO,fact-v1:a10f0b6e7cbdc1a3cd5410d7c1927514707432d94282af3a0fa4c524d87aabc3
+chinh_hang,"Chính hãng",marketing,blog,WARN,WARN,DEFAULT,NO,fact-v1:a10f0b6e7cbdc1a3cd5410d7c1927514707432d94282af3a0fa4c524d87aabc3
+chinh_hang,"Chính hãng",marketing,dealer,WARN,BLOCK,MODULE_DEFAULT,NO,fact-v1:a10f0b6e7cbdc1a3cd5410d7c1927514707432d94282af3a0fa4c524d87aabc3
+chinh_hang,"Chính hãng",marketing,seo,WARN,WARN,DEFAULT,NO,fact-v1:a10f0b6e7cbdc1a3cd5410d7c1927514707432d94282af3a0fa4c524d87aabc3
+chinh_hang,"Chính hãng",marketing,studio,WARN,WARN,DEFAULT,NO,fact-v1:a10f0b6e7cbdc1a3cd5410d7c1927514707432d94282af3a0fa4c524d87aabc3
+tot_nhat,"Tốt nhất",marketing,product,WARN,WARN,DEFAULT,NO,fact-v1:a10f0b6e7cbdc1a3cd5410d7c1927514707432d94282af3a0fa4c524d87aabc3
+tot_nhat,"Tốt nhất",marketing,blog,WARN,WARN,DEFAULT,NO,fact-v1:a10f0b6e7cbdc1a3cd5410d7c1927514707432d94282af3a0fa4c524d87aabc3
+tot_nhat,"Tốt nhất",marketing,dealer,WARN,BLOCK,MODULE_DEFAULT,NO,fact-v1:a10f0b6e7cbdc1a3cd5410d7c1927514707432d94282af3a0fa4c524d87aabc3
+tot_nhat,"Tốt nhất",marketing,seo,WARN,WARN,DEFAULT,NO,fact-v1:a10f0b6e7cbdc1a3cd5410d7c1927514707432d94282af3a0fa4c524d87aabc3
+tot_nhat,"Tốt nhất",marketing,studio,WARN,WARN,DEFAULT,NO,fact-v1:a10f0b6e7cbdc1a3cd5410d7c1927514707432d94282af3a0fa4c524d87aabc3
+gia_tot_nhat,"Giá tốt nhất",marketing,product,WARN,WARN,DEFAULT,NO,fact-v1:a10f0b6e7cbdc1a3cd5410d7c1927514707432d94282af3a0fa4c524d87aabc3
+gia_tot_nhat,"Giá tốt nhất",marketing,blog,WARN,WARN,DEFAULT,NO,fact-v1:a10f0b6e7cbdc1a3cd5410d7c1927514707432d94282af3a0fa4c524d87aabc3
+gia_tot_nhat,"Giá tốt nhất",marketing,dealer,WARN,BLOCK,MODULE_DEFAULT,NO,fact-v1:a10f0b6e7cbdc1a3cd5410d7c1927514707432d94282af3a0fa4c524d87aabc3
+gia_tot_nhat,"Giá tốt nhất",marketing,seo,WARN,WARN,DEFAULT,NO,fact-v1:a10f0b6e7cbdc1a3cd5410d7c1927514707432d94282af3a0fa4c524d87aabc3
+gia_tot_nhat,"Giá tốt nhất",marketing,studio,WARN,WARN,DEFAULT,NO,fact-v1:a10f0b6e7cbdc1a3cd5410d7c1927514707432d94282af3a0fa4c524d87aabc3
+tiet_kiem_nhat,"Tiết kiệm nhất",marketing,product,WARN,WARN,DEFAULT,NO,fact-v1:a10f0b6e7cbdc1a3cd5410d7c1927514707432d94282af3a0fa4c524d87aabc3
+tiet_kiem_nhat,"Tiết kiệm nhất",marketing,blog,WARN,WARN,DEFAULT,NO,fact-v1:a10f0b6e7cbdc1a3cd5410d7c1927514707432d94282af3a0fa4c524d87aabc3
+tiet_kiem_nhat,"Tiết kiệm nhất",marketing,dealer,WARN,WARN,DEFAULT,NO,fact-v1:a10f0b6e7cbdc1a3cd5410d7c1927514707432d94282af3a0fa4c524d87aabc3
+tiet_kiem_nhat,"Tiết kiệm nhất",marketing,seo,WARN,WARN,DEFAULT,NO,fact-v1:a10f0b6e7cbdc1a3cd5410d7c1927514707432d94282af3a0fa4c524d87aabc3
+tiet_kiem_nhat,"Tiết kiệm nhất",marketing,studio,WARN,WARN,DEFAULT,NO,fact-v1:a10f0b6e7cbdc1a3cd5410d7c1927514707432d94282af3a0fa4c524d87aabc3
+mien_phi,"Miễn phí",commercial,product,WARN,WARN,DEFAULT,NO,fact-v1:a10f0b6e7cbdc1a3cd5410d7c1927514707432d94282af3a0fa4c524d87aabc3
+mien_phi,"Miễn phí",commercial,blog,WARN,WARN,DEFAULT,NO,fact-v1:a10f0b6e7cbdc1a3cd5410d7c1927514707432d94282af3a0fa4c524d87aabc3
+mien_phi,"Miễn phí",commercial,dealer,WARN,WARN,DEFAULT,NO,fact-v1:a10f0b6e7cbdc1a3cd5410d7c1927514707432d94282af3a0fa4c524d87aabc3
+mien_phi,"Miễn phí",commercial,seo,WARN,BLOCK,MODULE_DEFAULT,NO,fact-v1:a10f0b6e7cbdc1a3cd5410d7c1927514707432d94282af3a0fa4c524d87aabc3
+mien_phi,"Miễn phí",commercial,studio,WARN,WARN,DEFAULT,NO,fact-v1:a10f0b6e7cbdc1a3cd5410d7c1927514707432d94282af3a0fa4c524d87aabc3
+vuot_troi,"Vượt trội",marketing,product,WARN,WARN,DEFAULT,NO,fact-v1:a10f0b6e7cbdc1a3cd5410d7c1927514707432d94282af3a0fa4c524d87aabc3
+vuot_troi,"Vượt trội",marketing,blog,WARN,WARN,DEFAULT,NO,fact-v1:a10f0b6e7cbdc1a3cd5410d7c1927514707432d94282af3a0fa4c524d87aabc3
+vuot_troi,"Vượt trội",marketing,dealer,WARN,WARN,DEFAULT,NO,fact-v1:a10f0b6e7cbdc1a3cd5410d7c1927514707432d94282af3a0fa4c524d87aabc3
+vuot_troi,"Vượt trội",marketing,seo,WARN,WARN,DEFAULT,NO,fact-v1:a10f0b6e7cbdc1a3cd5410d7c1927514707432d94282af3a0fa4c524d87aabc3
+vuot_troi,"Vượt trội",marketing,studio,WARN,WARN,DEFAULT,NO,fact-v1:a10f0b6e7cbdc1a3cd5410d7c1927514707432d94282af3a0fa4c524d87aabc3
+co_cq,"Chứng nhận CO/CQ",commercial,product,WARN,WARN,DEFAULT,NO,fact-v1:a10f0b6e7cbdc1a3cd5410d7c1927514707432d94282af3a0fa4c524d87aabc3
+co_cq,"Chứng nhận CO/CQ",commercial,blog,WARN,WARN,DEFAULT,NO,fact-v1:a10f0b6e7cbdc1a3cd5410d7c1927514707432d94282af3a0fa4c524d87aabc3
+co_cq,"Chứng nhận CO/CQ",commercial,dealer,WARN,WARN,DEFAULT,NO,fact-v1:a10f0b6e7cbdc1a3cd5410d7c1927514707432d94282af3a0fa4c524d87aabc3
+co_cq,"Chứng nhận CO/CQ",commercial,seo,WARN,BLOCK,MODULE_DEFAULT,NO,fact-v1:a10f0b6e7cbdc1a3cd5410d7c1927514707432d94282af3a0fa4c524d87aabc3
+co_cq,"Chứng nhận CO/CQ",commercial,studio,WARN,WARN,DEFAULT,NO,fact-v1:a10f0b6e7cbdc1a3cd5410d7c1927514707432d94282af3a0fa4c524d87aabc3
+percent_100,"Tuyên bố tuyệt đối 100%",marketing,product,BLOCK,BLOCK,DEFAULT,NO,fact-v1:a10f0b6e7cbdc1a3cd5410d7c1927514707432d94282af3a0fa4c524d87aabc3
+percent_100,"Tuyên bố tuyệt đối 100%",marketing,blog,BLOCK,BLOCK,DEFAULT,NO,fact-v1:a10f0b6e7cbdc1a3cd5410d7c1927514707432d94282af3a0fa4c524d87aabc3
+percent_100,"Tuyên bố tuyệt đối 100%",marketing,dealer,BLOCK,BLOCK,DEFAULT,NO,fact-v1:a10f0b6e7cbdc1a3cd5410d7c1927514707432d94282af3a0fa4c524d87aabc3
+percent_100,"Tuyên bố tuyệt đối 100%",marketing,seo,BLOCK,BLOCK,DEFAULT,NO,fact-v1:a10f0b6e7cbdc1a3cd5410d7c1927514707432d94282af3a0fa4c524d87aabc3
+percent_100,"Tuyên bố tuyệt đối 100%",marketing,studio,BLOCK,BLOCK,DEFAULT,NO,fact-v1:a10f0b6e7cbdc1a3cd5410d7c1927514707432d94282af3a0fa4c524d87aabc3
+giao_hang,"Giao hàng",commercial,product,WARN,WARN,DEFAULT,NO,fact-v1:a10f0b6e7cbdc1a3cd5410d7c1927514707432d94282af3a0fa4c524d87aabc3
+giao_hang,"Giao hàng",commercial,blog,WARN,WARN,DEFAULT,NO,fact-v1:a10f0b6e7cbdc1a3cd5410d7c1927514707432d94282af3a0fa4c524d87aabc3
+giao_hang,"Giao hàng",commercial,dealer,WARN,WARN,DEFAULT,NO,fact-v1:a10f0b6e7cbdc1a3cd5410d7c1927514707432d94282af3a0fa4c524d87aabc3
+giao_hang,"Giao hàng",commercial,seo,WARN,WARN,DEFAULT,NO,fact-v1:a10f0b6e7cbdc1a3cd5410d7c1927514707432d94282af3a0fa4c524d87aabc3
+giao_hang,"Giao hàng",commercial,studio,WARN,WARN,DEFAULT,NO,fact-v1:a10f0b6e7cbdc1a3cd5410d7c1927514707432d94282af3a0fa4c524d87aabc3
+lap_dat,"Lắp đặt",commercial,product,WARN,WARN,DEFAULT,NO,fact-v1:a10f0b6e7cbdc1a3cd5410d7c1927514707432d94282af3a0fa4c524d87aabc3
+lap_dat,"Lắp đặt",commercial,blog,WARN,WARN,DEFAULT,NO,fact-v1:a10f0b6e7cbdc1a3cd5410d7c1927514707432d94282af3a0fa4c524d87aabc3
+lap_dat,"Lắp đặt",commercial,dealer,WARN,WARN,DEFAULT,NO,fact-v1:a10f0b6e7cbdc1a3cd5410d7c1927514707432d94282af3a0fa4c524d87aabc3
+lap_dat,"Lắp đặt",commercial,seo,WARN,WARN,DEFAULT,NO,fact-v1:a10f0b6e7cbdc1a3cd5410d7c1927514707432d94282af3a0fa4c524d87aabc3
+lap_dat,"Lắp đặt",commercial,studio,WARN,WARN,DEFAULT,NO,fact-v1:a10f0b6e7cbdc1a3cd5410d7c1927514707432d94282af3a0fa4c524d87aabc3
+khuyen_mai,"Khuyến mãi",commercial,product,WARN,WARN,DEFAULT,NO,fact-v1:a10f0b6e7cbdc1a3cd5410d7c1927514707432d94282af3a0fa4c524d87aabc3
+khuyen_mai,"Khuyến mãi",commercial,blog,WARN,WARN,DEFAULT,NO,fact-v1:a10f0b6e7cbdc1a3cd5410d7c1927514707432d94282af3a0fa4c524d87aabc3
+khuyen_mai,"Khuyến mãi",commercial,dealer,WARN,WARN,DEFAULT,NO,fact-v1:a10f0b6e7cbdc1a3cd5410d7c1927514707432d94282af3a0fa4c524d87aabc3
+khuyen_mai,"Khuyến mãi",commercial,seo,WARN,WARN,DEFAULT,NO,fact-v1:a10f0b6e7cbdc1a3cd5410d7c1927514707432d94282af3a0fa4c524d87aabc3
+khuyen_mai,"Khuyến mãi",commercial,studio,WARN,WARN,DEFAULT,NO,fact-v1:a10f0b6e7cbdc1a3cd5410d7c1927514707432d94282af3a0fa4c524d87aabc3

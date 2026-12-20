@@ -105,7 +105,7 @@
                         <a href="{{ $slide->cta_primary_url ?? '#' }}"
                            class="{{ match($slide->cta_primary_style) {
                                'primary' => 'btn-primary',
-                               'outline' => 'btn-outline border-white/30 text-white hover:bg-white/10',
+                               'outline' => 'btn-outline btn-outline-light',
                                default   => 'btn-accent',
                            } }} w-full px-8 py-4 text-base sm:w-auto"
                            @if($slide->open_in_new_tab) target="_blank" rel="noopener" @endif
@@ -118,7 +118,7 @@
                            class="{{ match($slide->cta_secondary_style) {
                                'accent'  => 'btn-accent',
                                'primary' => 'btn-primary',
-                               default   => 'btn-outline border-white/30 text-white hover:bg-white/10',
+                               default   => 'btn-outline btn-outline-light',
                            } }} w-full px-8 py-4 text-base sm:w-auto"
                            @if($slide->open_in_new_tab) target="_blank" rel="noopener" @endif
                            aria-label="{{ $slide->cta_secondary_text }}">
@@ -176,7 +176,7 @@
                     <svg class="mr-2 h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
                     Nhận báo giá
                 </a>
-                <a href="{{ route('products.index') }}" class="btn-outline w-full border-white/30 px-8 py-4 text-base text-white hover:bg-white/10 sm:w-auto">
+                <a href="{{ route('products.index') }}" class="btn-outline btn-outline-light w-full px-8 py-4 text-base sm:w-auto">
                     Xem sản phẩm
                 </a>
             </div>

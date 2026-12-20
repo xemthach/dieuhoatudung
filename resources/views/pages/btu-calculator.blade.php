@@ -23,14 +23,7 @@
                     ],
                 ],
             ],
-            [
-                '@type' => 'FAQPage',
-                'mainEntity' => collect($calculatorFaqs)->map(fn (array $faq): array => [
-                    '@type' => 'Question',
-                    'name' => $faq['question'],
-                    'acceptedAnswer' => ['@type' => 'Answer', 'text' => $faq['answer']],
-                ])->values()->all(),
-            ],
+            app(\App\Services\Schema\SchemaService::class)->faqPage($calculatorFaqs),
         ],
     ];
 @endphp
@@ -73,11 +66,11 @@
             @foreach($calculatorFaqs as $faq)
             <details class="group rounded-xl border border-surface-200 bg-white">
                 <summary class="flex cursor-pointer items-center justify-between gap-4 p-4 font-medium text-surface-800 hover:text-primary-600">
-                    {{ $faq['question'] }}
+                    {{ $faq->question }}
                     <svg class="h-4 w-4 flex-shrink-0 transition-transform group-open:rotate-180" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
                 </summary>
                 <div class="border-t border-surface-100 px-4 pb-4 pt-3 text-sm text-surface-600 leading-relaxed">
-                    {{ $faq['answer'] }}
+                    {{ $faq->answer }}
                 </div>
             </details>
             @endforeach

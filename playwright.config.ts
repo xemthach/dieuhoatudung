@@ -5,6 +5,7 @@ const browserDatabase = resolve('storage/framework/testing/product-data-governan
 const browserEnvironment = {
     ...process.env,
     APP_ENV: 'testing',
+    APP_LOCALE: 'vi',
     BROWSER_ALLOW_REAL_PROVIDER: '0',
     AI_PRODUCT_REAL_PROVIDER_TEST: '0',
     AI_GUARD_REAL_PROVIDER_TEST: '0',

@@ -10,8 +10,12 @@ use App\Models\Product;
 use App\Models\ProductCategory;
 use App\Models\QuoteRequest;
 use App\Services\Calculator\BtuCalculatorService;
+use App\Services\Catalogue\HvacCatalogue;
+use App\Services\Catalogue\HvacOffers;
+use App\Services\Catalogue\HvacProductView;
 use App\Services\Mail\MailDispatchService;
 use App\Services\Marketing\GoogleAdsOfflineConversionService;
+use App\Services\Product\PromotionPriceResolver;
 use App\Services\Quote\QuoteSubmissionService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
@@ -32,10 +36,22 @@ class QuoteController extends Controller
     public function index(Request $request)
     {
         $product = null;
-        if ($request->query('product')) {
-            $product = Product::where('slug', $request->query('product'))
+        $selection = validator($request->query(), [
+            'product' => ['nullable', 'string', 'max:255'],
+            'configuration_items' => ['sometimes', 'array', 'list', 'max:20'],
+            'configuration_items.*' => ['integer', 'distinct', 'min:1'],
+        ])->validate();
+        if (! empty($selection['product'])) {
+            $product = Product::where('slug', $selection['product'])
                 ->where('is_active', true)
                 ->first();
+        }
+        $configurationItems = $selection['configuration_items'] ?? [];
+        abort_if($configurationItems !== [] && ! $product, 422, 'Cần chọn sản phẩm trước khi báo giá cấu hình.');
+        try {
+            $hvacQuote = $product ? app(HvacOffers::class)->quoteSnapshot($product, $configurationItems) : null;
+        } catch (\Illuminate\Validation\ValidationException $exception) {
+            abort(422, $exception->validator->errors()->first());
         }
 
         $calculatorContext = $request->query('source') === 'calculator'
@@ -62,6 +78,8 @@ class QuoteController extends Controller
 
         return view('pages.quote', [
             'product'          => $product,
+            'hvacQuote'        => $hvacQuote,
+            'configurationItems' => $configurationItems,
             'calculatorContext'=> $calculatorContext,
             'brandContext'     => $brand?->only(['id', 'name', 'slug']),
             'categoryContext'  => $category?->only(['id', 'name', 'slug']),
@@ -102,6 +120,7 @@ class QuoteController extends Controller
         // Snapshot product data
         $snapshot = null;
         if ($productModel) {
+            $supportsCapacity = HvacProductView::supportsLegacyCapacity(app(HvacCatalogue::class)->verifiedTaxonomy($productModel));
             $snapshot = [
                 'id'       => $productModel->id,
                 'name'     => $productModel->name,
@@ -109,8 +128,9 @@ class QuoteController extends Controller
                 'slug'     => $productModel->slug,
                 'brand'    => $productModel->brand?->name,
                 'category' => $productModel->category?->name,
-                'btu'      => app(\App\Services\Product\ProductTechnicalFactResolver::class)->getDisplay($productModel, 'marketing_capacity_btu')['value'] ?? null,
+                'btu'      => $supportsCapacity ? (app(\App\Services\Product\ProductTechnicalFactResolver::class)->getDisplay($productModel, 'marketing_capacity_btu')['value'] ?? null) : null,
                 'url'      => $validated['product_url'] ?? route('product.show', $productModel->slug),
+                'hvac'     => app(HvacOffers::class)->quoteSnapshot($productModel, []),
             ];
         }
 
@@ -132,7 +152,7 @@ class QuoteController extends Controller
             // Prefer POST (hidden fields from modal) → fallback to DB model
             'product_brand'              => $validated['product_brand'] ?? $productModel?->brand?->name,
             'product_category'           => $validated['product_category'] ?? $productModel?->category?->name,
-            'product_capacity_btu'       => $validated['product_capacity_btu'] ?? ($productModel ? app(\App\Services\Product\ProductTechnicalFactResolver::class)->getDisplay($productModel, 'marketing_capacity_btu')['value'] : null),
+            'product_capacity_btu'       => $snapshot['btu'] ?? null,
             'selected_product_snapshot'  => $snapshot,
             'source_page'                => $validated['source_page'] ?? url()->current(),
             'utm_source'                 => $validated['utm_source'] ?? null,
@@ -312,8 +332,14 @@ class QuoteController extends Controller
 
         // ── Resolve product + build snapshot ─────────────────────────
         $productModel = !empty($validated['product_id'])
-            ? Product::with(['brand','category'])->find($validated['product_id'])
+            ? Product::with(['brand','category'])->where('is_active', true)->find($validated['product_id'])
             : null;
+        $configurationItems = $validated['configuration_items'] ?? [];
+        if (($configurationItems !== [] || isset($validated['product_id'])) && ! $productModel) {
+            throw \Illuminate\Validation\ValidationException::withMessages(['product_id' => 'Sản phẩm hiện không nhận báo giá.']);
+        }
+        $supportsCapacity = ! $productModel || HvacProductView::supportsLegacyCapacity(app(HvacCatalogue::class)->verifiedTaxonomy($productModel));
+        $hvacSnapshot = $productModel ? app(HvacOffers::class)->quoteSnapshot($productModel, $configurationItems) : null;
         $productSnapshot = $productModel ? [
             'id'       => $productModel->id,
             'name'     => $productModel->name,
@@ -321,10 +347,15 @@ class QuoteController extends Controller
             'model'    => $productModel->model_code,
             'brand'    => $productModel->brand?->name,
             'category' => $productModel->category?->name,
-            'btu'      => app(\App\Services\Product\ProductTechnicalFactResolver::class)->getDisplay($productModel, 'marketing_capacity_btu')['value'] ?? null,
-            'price'    => $productModel->sale_price ?? $productModel->regular_price,
+            'btu'      => $supportsCapacity ? (app(\App\Services\Product\ProductTechnicalFactResolver::class)->getDisplay($productModel, 'marketing_capacity_btu')['value'] ?? null) : null,
+            'price'    => $hvacSnapshot !== null
+                ? ($hvacSnapshot['set_price'] ?? null)
+                : app(PromotionPriceResolver::class)->resolve($productModel)['final_price'],
+            'pricing_mode' => $hvacSnapshot['pricing_mode'] ?? null,
+            'price_includes_vat' => $hvacSnapshot['price_includes_vat'] ?? null,
             'url'      => route('product.show', $productModel->slug),
             'snapshot_at' => now()->toISOString(),
+            'hvac'     => $hvacSnapshot,
         ] : null;
 
         // ── Intent score ──────────────────────────────────────────────
@@ -350,7 +381,7 @@ class QuoteController extends Controller
             'product_model'            => $productModel?->model_code,
             'product_brand'            => $productModel?->brand?->name,
             'product_category'         => $productModel?->category?->name,
-            'product_capacity_btu'     => $productModel ? (app(\App\Services\Product\ProductTechnicalFactResolver::class)->getDisplay($productModel, 'marketing_capacity_btu')['value'] ?? null) : null,
+            'product_capacity_btu'     => $productSnapshot['btu'] ?? null,
             'product_url'              => $productModel ? route('product.show', $productModel->slug) : null,
             'selected_product_snapshot'=> $productSnapshot,
             'calculator_context'       => $calculatorContext,

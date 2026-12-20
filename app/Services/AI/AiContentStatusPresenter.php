@@ -6,6 +6,17 @@ use BackedEnum;
 
 final class AiContentStatusPresenter
 {
+    public function forProduct(array $resolved, ?array $worker = null): array
+    {
+        $view = $this->present($resolved['status'], $worker);
+        if ($view['key'] === 'APPROVED') {
+            $view['label'] = 'Đã duyệt · Chưa áp dụng';
+        } elseif ($view['key'] === 'AVAILABLE' && ($resolved['latest_history']['status'] ?? null) === 'APPLIED') {
+            $view['label'] = 'Đã áp dụng · Có thể tạo bản mới';
+        }
+        return $view;
+    }
+
     /** @return array{key:string,label:string,color:string,active:bool,terminal:bool,review_required:bool} */
     public function present(string|BackedEnum|null $status, ?array $worker = null, bool $applied = false): array
     {

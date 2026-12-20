@@ -146,10 +146,24 @@
             </div>
 
             <div class="overflow-hidden rounded-2xl border border-surface-200 bg-white shadow-lg">
-                <div class="bg-gradient-to-r from-primary-600 to-primary-800 px-6 py-4 text-white">
-                    <p class="text-sm text-primary-100">3 bước ngắn — chỉ tên và số điện thoại là bắt buộc</p>
+                <div class="bg-gradient-to-r from-primary-700 to-primary-800 px-6 py-4 text-white">
+                    <p class="text-sm text-white">3 bước ngắn — chỉ tên và số điện thoại là bắt buộc</p>
                 </div>
                 <div class="p-6">
+                    @if($hvacQuote)
+                        <section class="mb-4 rounded-lg bg-surface-50 p-4 text-sm" aria-label="Cấu hình báo giá">
+                            <h2 class="font-semibold">{{ $hvacQuote['type'] === 'configuration' ? 'Cấu hình yêu cầu báo giá' : 'Báo giá trọn bộ' }}</h2>
+                            @if($hvacQuote['type'] === 'bundle_pending')
+                                <p class="mt-2">Đội ngũ tư vấn sẽ xác nhận cấu hình và giá của bộ.</p>
+                            @else
+                                <ul class="mt-2 space-y-1">
+                                    @foreach($hvacQuote['items'] as $item)
+                                        <li>{{ $item['model_code'] }} × {{ $item['quantity'] }}</li>
+                                    @endforeach
+                                </ul>
+                            @endif
+                        </section>
+                    @endif
                     <x-quote-form
                         :product="$product"
                         :calculator-context="$calculatorContext"
@@ -157,6 +171,7 @@
                         :category-context="$categoryContext"
                         :entry-context="$entryContext"
                         :submission-token="$submissionToken"
+                        :configuration-items="$configurationItems"
                     />
                 </div>
             </div>
@@ -175,7 +190,7 @@
                 </a>
                 @endif
                 @if(setting('general.working_hours'))
-                <p class="mt-2 text-sm text-primary-600">{{ setting('general.working_hours') }}</p>
+                <p class="mt-2 text-sm text-primary-700">{{ setting('general.working_hours') }}</p>
                 @endif
             </div>
 

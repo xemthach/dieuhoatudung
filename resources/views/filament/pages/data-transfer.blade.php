@@ -47,7 +47,7 @@
                     <span class="text-xs font-medium text-gray-500 dark:text-gray-400">{{ $s['label'] }}</span>
                 </div>
                 <div class="mt-2 text-3xl font-bold tracking-tight text-gray-950 dark:text-white">{{ number_format($s['value']) }}</div>
-                <div class="mt-0.5 text-xs text-gray-400 dark:text-gray-500">{{ $s['sub'] }}</div>
+                <div class="mt-0.5 text-xs text-gray-500 dark:text-gray-400">{{ $s['sub'] }}</div>
             </div>
             @endforeach
         </div>
@@ -55,11 +55,11 @@
         {{-- ═══ 2. Export Jobs ══════════════════════════════════════ --}}
         <div class="dt-card">
             <div class="dt-card-head">
-                <h3 class="text-sm font-semibold text-gray-950 dark:text-white flex items-center gap-2">
+                <h2 class="text-sm font-semibold text-gray-950 dark:text-white flex items-center gap-2">
                     <x-filament::icon icon="heroicon-o-arrow-down-tray" class="fi-wi-stats-overview-stat-icon text-success-500" />
                     Export Jobs gần đây
-                </h3>
-                <span class="text-xs text-gray-400 dark:text-gray-500">{{ $this->exportJobsQuery()->count() }} tổng</span>
+                </h2>
+                <span class="text-xs text-gray-500 dark:text-gray-400">{{ $this->exportJobsQuery()->count() }} tổng</span>
             </div>
             <div class="dt-tw">
                 <table class="dt-tbl" style="min-width:760px;">
@@ -103,7 +103,7 @@
                                 <div class="mx-auto flex items-center justify-center rounded-full bg-gray-50 dark:bg-gray-800" style="width:40px;height:40px;">
                                     <x-filament::icon icon="heroicon-o-inbox" class="text-gray-300 dark:text-gray-600" />
                                 </div>
-                                <p class="mt-2 text-sm text-gray-400 dark:text-gray-500">Chưa có export nào</p>
+                                <p class="mt-2 text-sm text-gray-500 dark:text-gray-400">Chưa có export nào</p>
                             </td>
                         </tr>
                         @endforelse
@@ -115,11 +115,11 @@
         {{-- ═══ 3. Import Jobs ══════════════════════════════════════ --}}
         <div class="dt-card">
             <div class="dt-card-head">
-                <h3 class="text-sm font-semibold text-gray-950 dark:text-white flex items-center gap-2">
+                <h2 class="text-sm font-semibold text-gray-950 dark:text-white flex items-center gap-2">
                     <x-filament::icon icon="heroicon-o-arrow-up-tray" class="fi-wi-stats-overview-stat-icon text-primary-500" />
                     Import Jobs gần đây
-                </h3>
-                <span class="text-xs text-gray-400 dark:text-gray-500">{{ $this->importJobsQuery()->count() }} tổng</span>
+                </h2>
+                <span class="text-xs text-gray-500 dark:text-gray-400">{{ $this->importJobsQuery()->count() }} tổng</span>
             </div>
             <div class="dt-tw">
                 <table class="dt-tbl" style="min-width:960px;">
@@ -200,7 +200,7 @@
                                 <div class="mx-auto flex items-center justify-center rounded-full bg-gray-50 dark:bg-gray-800" style="width:40px;height:40px;">
                                     <x-filament::icon icon="heroicon-o-inbox" class="text-gray-300 dark:text-gray-600" />
                                 </div>
-                                <p class="mt-2 text-sm text-gray-400 dark:text-gray-500">Chưa có import nào</p>
+                                <p class="mt-2 text-sm text-gray-500 dark:text-gray-400">Chưa có import nào</p>
                             </td>
                         </tr>
                         @endforelse
@@ -212,17 +212,17 @@
         {{-- ═══ 4. Module Reference (collapsible) ══════════════════ --}}
         <details class="dt-card group">
             <summary class="dt-card-head cursor-pointer select-none list-none">
-                <h3 class="text-sm font-semibold text-gray-950 dark:text-white flex items-center gap-2">
+                <h2 class="text-sm font-semibold text-gray-950 dark:text-white flex items-center gap-2">
                     <x-filament::icon icon="heroicon-o-information-circle" class="fi-wi-stats-overview-stat-icon text-gray-400" />
                     Nhóm dữ liệu theo Module
                     <svg class="shrink-0 transition-transform group-open:rotate-90" style="width:14px;height:14px;" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M7.21 14.77a.75.75 0 01.02-1.06L11.168 10 7.23 6.29a.75.75 0 111.04-1.08l4.5 4.25a.75.75 0 010 1.08l-4.5 4.25a.75.75 0 01-1.06-.02z" clip-rule="evenodd" /></svg>
-                </h3>
+                </h2>
             </summary>
             <div style="padding:1.5rem;">
                 <div class="dt-module-grid">
                     @foreach(\App\Services\DataTransfer\ModuleRegistry::modules() as $mk => $mn)
                     <div class="space-y-2">
-                        <h4 class="font-semibold text-gray-950 dark:text-white text-sm">{{ $mn }}</h4>
+                        <h3 class="font-semibold text-gray-950 dark:text-white text-sm">{{ $mn }}</h3>
                         @foreach(\App\Services\DataTransfer\ModuleRegistry::fieldGroups($mk) as $gk => $group)
                         <div class="bg-gray-50 dark:bg-white/5 rounded-lg p-3">
                             <div class="font-medium text-xs text-gray-700 dark:text-gray-300 mb-1">{{ $group['label'] }}</div>

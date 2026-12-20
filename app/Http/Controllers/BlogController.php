@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Enums\PostStatus;
 use App\Models\Post;
 use App\Models\PostCategory;
+use App\Services\Faq\FaqContextResolver;
 
 class BlogController extends Controller
 {
@@ -32,10 +33,12 @@ class BlogController extends Controller
      */
     public function show(string $slug)
     {
-        $post = Post::with(['category', 'author', 'tags', 'activeFaqs', 'products.brand'])
+        $post = Post::with(['category', 'author', 'tags', 'products.brand'])
             ->where('slug', $slug)
             ->where('status', PostStatus::Published)
             ->firstOrFail();
+
+        $faqs = app(FaqContextResolver::class)->forPost($post);
 
         $relatedPosts = Post::with(['category', 'author'])
             ->where('post_category_id', $post->post_category_id)
@@ -45,6 +48,6 @@ class BlogController extends Controller
             ->take(3)
             ->get();
 
-        return view('blog.show', compact('post', 'relatedPosts'));
+        return view('blog.show', compact('post', 'relatedPosts', 'faqs'));
     }
 }

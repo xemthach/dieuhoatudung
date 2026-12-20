@@ -109,6 +109,126 @@ class ProductAiBulkWorkflowTest extends TestCase
         $this->assertSame('COMPLETED', $operation->status);
     }
 
+    public function test_bulk_modal_lists_only_drafts_eligible_for_its_action(): void
+    {
+        $review = $this->reviewProduct();
+        $approved = $this->approvedProduct();
+        $this->actingAs($this->actor);
+
+        Livewire::test(ListProducts::class)
+            ->mountTableBulkAction('ai_bulk_approve', [$review->id, $approved->id])
+            ->assertFormFieldExists('product_ids', function ($field) use ($review, $approved): bool {
+                $options = $field->getOptions();
+
+                return count($options) === 1
+                    && isset($options[(string) $review->id])
+                    && ! isset($options[(string) $approved->id]);
+            });
+
+        Livewire::test(ListProducts::class)
+            ->mountTableBulkAction('ai_bulk_apply', [$review->id, $approved->id])
+            ->assertFormFieldExists('product_ids', function ($field) use ($review, $approved): bool {
+                $options = $field->getOptions();
+
+                return count($options) === 1
+                    && isset($options[(string) $approved->id])
+                    && ! isset($options[(string) $review->id]);
+            });
+    }
+
+    public function test_bulk_approve_with_no_selected_draft_does_not_fall_back_to_all_products(): void
+    {
+        $review = $this->reviewProduct();
+        $this->actingAs($this->actor);
+
+        Livewire::test(ListProducts::class)
+            ->callTableBulkAction('ai_bulk_approve', collect([$review]), [
+                'product_ids' => [],
+                'reason' => 'No draft selected',
+            ]);
+
+        $this->assertSame('REVIEW_REQUIRED', $this->draftFor($review)->approval_status);
+        $this->assertSame(0, ProductBulkOperation::count());
+    }
+
+    public function test_product_table_distinguishes_approved_draft_from_applied_history(): void
+    {
+        $this->approvedProduct();
+        $this->approvedProduct(true);
+        $this->actingAs($this->actor);
+
+        Livewire::test(ListProducts::class)
+            ->assertSee('Đã duyệt · Chưa áp dụng')
+            ->assertSee('Đã áp dụng · Có thể tạo bản mới');
+    }
+
+    public function test_bulk_approve_rejects_draft_changed_after_modal_preflight(): void
+    {
+        $review = $this->reviewProduct();
+        $this->actingAs($this->actor);
+
+        $modal = Livewire::test(ListProducts::class)
+            ->mountTableBulkAction('ai_bulk_approve', [$review->id]);
+        $this->draftFor($review)->forceFill([
+            'approval_status' => 'APPROVED_FOR_APPLY',
+            'status' => 'approved',
+        ])->save();
+
+        $modal->callMountedTableBulkAction();
+
+        $this->assertSame('APPROVED_FOR_APPLY', $this->draftFor($review)->approval_status);
+        $this->assertSame(0, ProductBulkOperation::count());
+    }
+
+    public function test_bulk_approve_rejects_changed_content_even_when_draft_id_and_state_match(): void
+    {
+        $review = $this->reviewProduct();
+        $this->actingAs($this->actor);
+        $modal = Livewire::test(ListProducts::class)->mountTableBulkAction('ai_bulk_approve', [$review->id]);
+        $draft = $this->draftFor($review);
+        $payload = $draft->normalized_output_json;
+        $payload['seo_title'] = 'Edited after preview';
+        $draft->forceFill(['normalized_output_json' => $payload])->save();
+        $modal->callMountedTableBulkAction();
+        $this->assertSame('REVIEW_REQUIRED', $draft->fresh()->approval_status);
+        $this->assertSame(0, ProductBulkOperation::count());
+    }
+
+    public function test_fifty_product_selection_exposes_only_forty_two_approved_drafts_to_apply(): void
+    {
+        $approved = collect(range(1, 42))->map(fn () => $this->approvedProduct());
+        $withoutDraft = Product::factory()->count(8)->create();
+        $ids = $approved->concat($withoutDraft)->pluck('id')->all();
+        $this->actingAs($this->actor);
+
+        Livewire::test(ListProducts::class)
+            ->mountTableBulkAction('ai_bulk_approve', $ids)
+            ->assertFormFieldExists('product_ids', fn ($field): bool => $field->getOptions() === []);
+
+        Livewire::test(ListProducts::class)
+            ->mountTableBulkAction('ai_bulk_apply', $ids)
+            ->assertFormFieldExists('product_ids', fn ($field): bool => count($field->getOptions()) === 42);
+
+        $this->assertSame(0, ProductBulkOperation::count());
+        $this->assertSame(0, AiProductDraft::whereNotNull('applied_at')->count());
+    }
+
+    public function test_all_filtered_selection_resolves_ids_across_pages_without_unrelated_product(): void
+    {
+        $matching = Product::factory()->count(287)->create(['name' => 'BULK_SCOPE_MATCH']);
+        $unrelated = Product::factory()->create(['name' => 'OUTSIDE_SELECTION']);
+        $this->actingAs($this->actor);
+
+        $table = Livewire::test(ListProducts::class)->set('tableSearch', 'BULK_SCOPE_MATCH');
+        $filtered = array_map('intval', $table->instance()->getAllSelectableTableRecordKeys());
+        $page = $table->instance()->getTableRecords();
+
+        $this->assertCount(287, $filtered);
+        $this->assertLessThan(287, $page->count());
+        $this->assertEqualsCanonicalizing($matching->pluck('id')->all(), $filtered);
+        $this->assertNotContains($unrelated->id, $filtered);
+    }
+
     public function test_bulk_apply_is_per_item_idempotent_and_stale_target_is_blocked(): void
     {
         $ready = $this->approvedProduct();

@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Faq;
 use Illuminate\Http\Request;
 
 class MiscController extends Controller
@@ -43,9 +42,30 @@ class MiscController extends Controller
         return redirect()->route('case-studies.index', [], 301);
     }
 
-    public function faq()
+    public function faq(Request $request, \App\Services\Faq\FaqSearchService $search)
     {
-        $faqs = Faq::where('is_active', true)->orderBy('sort_order')->get();
-        return view('pages.faq', compact('faqs'));
+        $criteria = $request->validate([
+            'q' => ['nullable', 'string', 'max:200'],
+            'page' => ['nullable', 'integer', 'min:1', 'max:100000'],
+            'topic' => ['nullable', 'string', 'max:100'],
+            'sort' => ['nullable', 'in:relevance,featured,newest,editorial'],
+            'context' => ['nullable', 'in:product,blog,category,brand'],
+            'context_id' => ['nullable', 'integer', 'min:1'],
+        ]);
+        $faqSettings = app(\App\Services\Faq\FaqSettings::class)->forModule('global');
+        if (! $faqSettings['search_enabled']) {
+            unset($criteria['q']);
+        }
+        $faqs = $search->search($criteria, $faqSettings);
+        abort_if($faqs->currentPage() > $faqs->lastPage(), 404);
+        $schemaReady = app(\App\Services\Faq\FaqSchema::class)->ready();
+        if ($schemaReady && $faqSettings['zero_result_logging'] && ! empty($criteria['q']) && ($criteria['page'] ?? 1) == 1) {
+            app(\App\Services\Faq\FaqAnalytics::class)->search($criteria['q'], $faqs->total());
+        }
+        $topics = $schemaReady ? \App\Models\FaqTopic::query()->orderBy('name')->limit(100)->get() : collect();
+        $page = $faqs->currentPage();
+        $canonical = route('faq.dieu-hoa', $page > 1 ? ['page' => $page] : []);
+        $robots = collect($criteria)->except('page')->filter()->isNotEmpty() ? 'noindex,follow' : 'index,follow';
+        return view('pages.faq', compact('faqs', 'criteria', 'faqSettings', 'topics', 'canonical', 'robots'));
     }
 }

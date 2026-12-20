@@ -17,7 +17,7 @@
                     @if($posts->isNotEmpty())
                         <div class="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
                             @foreach($posts as $post)
-                                <x-post-card :post="$post" />
+                                <x-post-card :post="$post" :heading-level="2" />
                             @endforeach
                         </div>
 
@@ -35,13 +35,13 @@
                 <aside class="mt-8 lg:mt-0 lg:w-72 lg:flex-shrink-0">
                     {{-- Categories --}}
                     <div class="rounded-xl border border-surface-200 bg-white p-5">
-                        <h3 class="mb-4 text-sm font-semibold uppercase tracking-wider text-surface-900">Chuyên mục</h3>
+                        <h2 class="mb-4 text-sm font-semibold uppercase tracking-wider text-surface-900">Chuyên mục</h2>
                         <ul class="space-y-2">
                             @foreach($categories as $cat)
                                 <li>
                                     <a href="{{ route('blog.index') }}?category={{ $cat->slug }}" class="flex items-center justify-between rounded-lg px-3 py-2 text-sm text-surface-600 transition-colors hover:bg-surface-50 hover:text-primary-600">
                                         <span>{{ $cat->name }}</span>
-                                        <span class="rounded-full bg-surface-100 px-2 py-0.5 text-xs text-surface-500">{{ $cat->posts_count }}</span>
+                                        <span class="rounded-full bg-surface-100 px-2 py-0.5 text-xs text-surface-600">{{ $cat->posts_count }}</span>
                                     </a>
                                 </li>
                             @endforeach
@@ -49,9 +49,9 @@
                     </div>
 
                     {{-- CTA Box --}}
-                    <div class="mt-6 rounded-xl bg-gradient-to-br from-primary-600 to-primary-800 p-6 text-center text-white">
-                        <h3 class="text-lg font-bold">Cần tư vấn?</h3>
-                        <p class="mt-2 text-sm text-primary-100">Chuyên gia sẵn sàng hỗ trợ bạn chọn điều hòa phù hợp.</p>
+                    <div class="mt-6 rounded-xl bg-gradient-to-br from-primary-700 to-primary-800 p-6 text-center text-white">
+                        <h2 class="text-lg font-bold">Cần tư vấn?</h2>
+                        <p class="mt-2 text-sm text-white">Chuyên gia sẵn sàng hỗ trợ bạn chọn điều hòa phù hợp.</p>
                         <a href="{{ route('quote.index') }}" class="mt-4 inline-block rounded-lg bg-white px-6 py-2.5 text-sm font-semibold text-primary-700 transition-colors hover:bg-primary-50">
                             Nhận báo giá
                         </a>

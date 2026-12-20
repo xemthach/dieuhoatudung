@@ -1,38 +1,19 @@
 <x-filament-panels::page>
-    <x-filament::section heading="Product Data Governance">
-        <p class="mb-3 text-sm text-gray-600">Taxonomy verification and commercial marketing-capacity approvals are managed in the same governance architecture.</p>
-        <x-filament::button tag="a" href="{{ \App\Filament\Pages\ProductDataGovernancePage::getUrl() }}">Open Product Taxonomy & Capacity Review</x-filament::button>
-    </x-filament::section>
-    <div class="space-y-4">
-        @foreach($this->policies() as $policy)
-            <x-filament::section>
-                <div class="grid gap-3 md:grid-cols-7">
-                    <div class="md:col-span-2"><div class="font-semibold">{{ $policy['key'] }}</div><div class="text-sm text-gray-500">{{ $policy['description'] }}</div></div>
-                    <div><div class="text-xs text-gray-500">Module</div>{{ $policy['module'] }}</div>
-                    <div><div class="text-xs text-gray-500">Risk / Default</div>{{ $policy['risk'] }} / {{ $policy['default'] }}</div>
-                    <div><div class="text-xs text-gray-500">Last change</div>{{ $policy['last_changed_by'] ?? 'Never' }}<div class="text-xs text-gray-500">{{ $policy['last_changed_at'] }} {{ $policy['last_reason'] }}</div></div>
-                    <div>
-                        @if($policy['system_locked'] ?? false)
-                            <x-filament::badge color="danger">LOCKED — SYSTEM INTEGRITY</x-filament::badge>
-                        @else
-                            <select wire:model="modes.{{ $this->stateKey($policy['key']) }}" class="w-full rounded-lg border-gray-300 dark:bg-gray-900" data-policy-mode="{{ $policy['key'] }}">
-                                @foreach($policy['modes'] as $mode)<option value="{{ $mode }}">{{ $mode }}</option>@endforeach
-                            </select>
-                            <input wire:model="reasons.{{ $this->stateKey($policy['key']) }}" class="mt-2 w-full rounded-lg border-gray-300 dark:bg-gray-900" placeholder="Required change reason" data-policy-reason="{{ $policy['key'] }}">
-                        @endif
-                    </div>
-                    <div>
-                        @if(!($policy['system_locked'] ?? false))
-                            <x-filament::button wire:click="savePolicy('{{ $policy['key'] }}')" wire:confirm="Confirm this governance policy change?" data-policy-save="{{ $policy['key'] }}">Save</x-filament::button>
-                        @endif
-                    </div>
-                </div>
-            </x-filament::section>
-        @endforeach
+    @php($policies = $this->policies())
+    <div class="cml-admin-page">
+        <header class="cml-admin-page__header">
+            <div><div class="cml-admin-page__eyebrow">Hệ thống · Governance</div><h1 class="cml-admin-page__title">Import / Export & Data Governance</h1><p class="cml-admin-page__description">Theo dõi policy theo module, mức rủi ro, trạng thái hiệu lực và lịch sử thay đổi. Integrity safeguards luôn được bảo vệ.</p></div>
+            <a href="{{ \App\Filament\Pages\ProductDataGovernancePage::getUrl() }}" class="inline-flex items-center gap-2 rounded-lg border border-gray-300 px-3 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:text-gray-200 dark:hover:bg-gray-800"><x-heroicon-o-check-badge class="h-4 w-4"/> Product Data Governance</a>
+        </header>
+        <div class="cml-admin-summary-grid">
+            <div class="cml-admin-summary-card"><span class="cml-admin-summary-card__label">Tổng policy</span><strong class="cml-admin-summary-card__value">{{ count($policies) }}</strong></div>
+            <div class="cml-admin-summary-card"><span class="cml-admin-summary-card__label">System locked</span><strong class="cml-admin-summary-card__value">{{ collect($policies)->where('system_locked', true)->count() }}</strong></div>
+            <div class="cml-admin-summary-card"><span class="cml-admin-summary-card__label">Đang có consumer</span><strong class="cml-admin-summary-card__value">{{ collect($policies)->where('active', true)->count() }}</strong></div>
+            <div class="cml-admin-summary-card"><span class="cml-admin-summary-card__label">Có thể chỉnh</span><strong class="cml-admin-summary-card__value">{{ collect($policies)->where('system_locked', false)->where('active', true)->count() }}</strong></div>
+        </div>
+        <x-filament::section heading="Policy matrix" description="Mỗi policy giữ nguyên contract backend; policy chưa có consumer chỉ hiển thị trạng thái, không cho chỉnh từ UI.">
+            <div class="cml-admin-table-wrap"><table class="cml-admin-table"><thead><tr><th>Policy / module</th><th>Risk</th><th>Configured / effective</th><th>Source</th><th>Last change</th><th>Action</th></tr></thead><tbody>@forelse($policies as $policy)<tr wire:key="governance-{{ $policy['key'] }}"><td><strong>{{ $policy['key'] }}</strong><p class="cml-admin-muted mt-1 max-w-sm whitespace-normal text-xs">{{ $policy['description'] }}</p></td><td><span class="cml-admin-status {{ in_array(strtolower($policy['risk'] ?? ''), ['high', 'critical'], true) ? 'cml-admin-status--danger' : 'cml-admin-status--warning' }}">{{ $policy['risk'] ?? '—' }}</span><div class="cml-admin-muted mt-1 text-xs">{{ $policy['module'] }}</div></td><td><span class="font-semibold">{{ $policy['current'] }}</span><div class="cml-admin-muted mt-1 text-xs">Default: {{ $policy['default'] }}</div></td><td>@if($policy['system_locked'] ?? false)<span class="cml-admin-status cml-admin-status--danger">SYSTEM LOCKED</span>@elseif($policy['source'] === 'Site Settings')<span class="cml-admin-status cml-admin-status--success">OVERRIDDEN</span>@else<span class="cml-admin-status cml-admin-status--muted">INHERITED</span>@endif</td><td class="whitespace-normal">{{ $policy['last_changed_by'] ?? 'Chưa có' }}<div class="cml-admin-muted text-xs">{{ $policy['last_changed_at'] ?? '—' }}</div></td><td>@if($policy['system_locked'] ?? false)<span class="cml-admin-muted text-xs">Bắt buộc bởi hệ thống</span>@elseif(! $policy['active'])<span class="cml-admin-status cml-admin-status--warning">Chưa áp dụng</span><p class="cml-admin-muted mt-1 text-xs">Chưa có consumer</p>@else @php($stateKey = $this->stateKey($policy['key']))<select data-policy-mode="{{ $policy['key'] }}" wire:model="modes.{{ $stateKey }}" aria-label="Chế độ {{ $policy['key'] }}" class="w-full min-w-40 rounded-lg border-gray-300 text-sm dark:border-gray-700 dark:bg-gray-900">@foreach($policy['modes'] as $mode)<option value="{{ $mode }}">{{ $mode }}</option>@endforeach</select><input data-policy-reason="{{ $policy['key'] }}" wire:model="reasons.{{ $stateKey }}" aria-label="Lý do {{ $policy['key'] }}" class="mt-2 w-full min-w-40 rounded-lg border-gray-300 text-sm dark:border-gray-700 dark:bg-gray-900" placeholder="Lý do thay đổi" @error('reasons.'.$stateKey) aria-invalid="true" aria-describedby="reason-error-{{ $stateKey }}" @enderror>@error('reasons.'.$stateKey)<p id="reason-error-{{ $stateKey }}" role="alert" class="mt-1 text-xs text-red-600">{{ $message }}</p>@enderror<x-filament::button data-policy-save="{{ $policy['key'] }}" class="mt-2" size="sm" wire:click="savePolicy('{{ $policy['key'] }}')">Lưu policy</x-filament::button>@endif</td></tr>@empty<tr><td colspan="6" class="p-6 text-center cml-admin-muted">Chưa có policy.</td></tr>@endforelse</tbody></table></div>
+        </x-filament::section>
+        <x-filament::section heading="Audit history"><div class="cml-admin-table-wrap"><table class="cml-admin-table"><thead><tr><th>Policy</th><th>Thay đổi</th><th>Operator</th><th>Thời gian</th><th>Lý do</th></tr></thead><tbody>@forelse($this->recentAudits() as $audit)<tr><td>{{ $audit->policy_key }}</td><td>{{ $audit->old_mode }} → {{ $audit->new_mode }}</td><td>{{ $audit->operator?->name ?? '#'.$audit->changed_by }}</td><td>{{ $audit->changed_at }}</td><td class="max-w-md whitespace-normal">{{ $audit->reason }}</td></tr>@empty<tr><td colspan="5" class="p-6 text-center cml-admin-muted">Chưa có lịch sử.</td></tr>@endforelse</tbody></table></div></x-filament::section>
     </div>
-    <x-filament::section heading="Recent high-risk governance changes">
-        <div class="overflow-x-auto"><table class="w-full text-sm"><thead><tr><th>Policy</th><th>Old</th><th>New</th><th>Operator</th><th>Time</th><th>Reason</th></tr></thead><tbody>
-        @foreach($this->recentAudits() as $audit)<tr><td>{{ $audit->policy_key }}</td><td>{{ $audit->old_mode }}</td><td>{{ $audit->new_mode }}</td><td>{{ $audit->operator?->name ?? '#'.$audit->changed_by }}</td><td>{{ $audit->changed_at }}</td><td>{{ $audit->reason }}</td></tr>@endforeach
-        </tbody></table></div>
-    </x-filament::section>
 </x-filament-panels::page>

@@ -71,7 +71,7 @@ trait HasDataTransferActions
                         'business_edit' => 'File nghiệp vụ — chỉnh sửa và nhập lại CSV/XLSX',
                         'product_transfer' => 'Product Transfer',
                     ] : ['normal' => 'Normal Export'])
-                    ->default('normal')
+                    ->default($module === 'product' ? 'business_edit' : 'normal')
                     ->live()
                     ->afterStateUpdated(fn ($set) => $set('file_type', 'xlsx'))
                     ->required(),
@@ -260,6 +260,7 @@ trait HasDataTransferActions
                     ->helperText('File nghiệp vụ hiện không nhập thông số kỹ thuật hoặc specs_json. Product Transfer giữ các trường kỹ thuật trong hợp đồng và kiểm tra nguồn Catalog tại nơi nhận.')
                     ->options([
                         'business' => 'File nghiệp vụ chỉnh sửa',
+                        'detect' => 'Tự nhận diện contract',
                         'product_transfer' => 'Product Transfer',
                         'system_restore' => 'System Restore',
                     ])
@@ -272,7 +273,7 @@ trait HasDataTransferActions
                 Select::make('file_type')
                     ->label('Định dạng file')
                     ->options(fn ($get): array => $module === 'product'
-                        ? (($get('import_intent') ?? 'business') === 'business'
+                        ? (in_array($get('import_intent') ?? 'business', ['business', 'detect'], true)
                             ? ['xlsx' => 'Excel (XLSX)', 'csv' => 'CSV (UTF-8)']
                             : ['xlsx' => 'Excel (XLSX) có manifest'])
                         : ['xlsx' => 'Excel (XLSX)', 'csv' => 'CSV (UTF-8)', 'json' => 'JSON'])
@@ -284,7 +285,7 @@ trait HasDataTransferActions
                     ->keyLabel('Tên cột trong file')
                     ->valueLabel('Tên trường hệ thống')
                     ->helperText('Ví dụ: Giá bán → regular_price; dùng _skip để bỏ cột. Brand/category dùng brand_slug hoặc category_slug.')
-                    ->visible(fn ($get): bool => $module === 'product' && ($get('import_intent') ?? 'business') === 'business'),
+                    ->visible(fn ($get): bool => $module === 'product' && in_array($get('import_intent') ?? 'business', ['business', 'detect'], true)),
 
                 Select::make('mode')
                     ->label('Chế độ import')
@@ -293,21 +294,21 @@ trait HasDataTransferActions
                         'update' => 'Chỉ cập nhật',
                         'upsert' => 'Tạo mới + Cập nhật',
                     ])
-                    ->default('create')
+                    ->default($module === 'product' ? 'update' : 'create')
                     ->required()
                     ->live()
-                    ->visible(fn ($get): bool => $module !== 'product' || ($get('import_intent') ?? 'business') === 'business'),
+                    ->visible(fn ($get): bool => $module !== 'product' || in_array($get('import_intent') ?? 'business', ['business', 'detect'], true)),
 
                 Select::make('matching_key')
                     ->label('Trường khóa match')
                     ->options(function () use ($module) {
                         return $module === 'product'
-                            ? ['sku' => 'SKU', 'slug' => 'Slug']
+                            ? ['sku' => 'SKU']
                             : ModuleRegistry::matchingKeys($module);
                     })
                     ->default($module === 'product' ? 'sku' : 'id')
                     ->visible(fn ($get): bool => in_array($get('mode'), ['update', 'upsert'], true)
-                        && ($module !== 'product' || ($get('import_intent') ?? 'business') === 'business')),
+                        && ($module !== 'product' || in_array($get('import_intent') ?? 'business', ['business', 'detect'], true))),
 
                 FileUpload::make('import_file')
                     ->label('Chọn file')

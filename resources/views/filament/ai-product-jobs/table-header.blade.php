@@ -7,14 +7,14 @@
             ['label' => 'Hoàn thành', 'value' => $summary['completed'] ?? 0, 'color' => 'success'],
             ['label' => 'Lỗi / bị chặn', 'value' => $summary['failed'] ?? 0, 'color' => 'danger'],
         ] as $item)
-            <div class="admin-status-card">
+            <div class="min-w-0 px-2 py-1">
                 <div class="text-xs font-medium text-gray-500 dark:text-gray-400">{{ $item['label'] }}</div>
                 <div class="mt-1 text-2xl font-semibold text-gray-950 dark:text-white">{{ number_format($item['value']) }}</div>
             </div>
         @endforeach
     </div>
 
-    <details class="admin-technical-details rounded-xl border border-gray-200 p-4 dark:border-gray-700">
+    <details class="admin-technical-details border-t border-gray-200 px-2 pt-4 dark:border-gray-700">
         <summary>Chính sách vận hành AI</summary>
         <div class="admin-kv-grid admin-kv-grid-4 mt-4">
             @foreach([

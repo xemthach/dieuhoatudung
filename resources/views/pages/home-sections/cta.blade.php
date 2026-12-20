@@ -1,7 +1,7 @@
 <section class="bg-gradient-to-r from-primary-700 to-primary-900 py-12 lg:py-16">
         <div class="container-main text-center">
             <h2 class="text-2xl font-bold text-white sm:text-3xl">{{ app(\App\Services\Navigation\SiteProductScope::class)->consultationTitle() }}</h2>
-            <p class="mx-auto mt-3 max-w-2xl text-primary-100">
+            <p class="mx-auto mt-3 max-w-2xl text-balance text-primary-100">
                 {{ app(\App\Services\Navigation\SiteProductScope::class)->consultationDescription() }}
             </p>
             <div class="mt-6 flex flex-col items-center justify-center gap-4 sm:flex-row">

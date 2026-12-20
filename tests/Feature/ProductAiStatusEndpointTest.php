@@ -183,7 +183,7 @@ class ProductAiStatusEndpointTest extends TestCase
 
         $response
             ->assertOk()
-            ->assertSee('AI Tools')
+            ->assertSee('AI theo trang/bộ lọc')
             ->assertSee('Refresh AI status')
             ->assertSee('AI Queue')
             ->assertSee('ProductAiStatusPoller', false)

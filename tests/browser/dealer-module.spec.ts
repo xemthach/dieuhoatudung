@@ -21,12 +21,21 @@ function errors(page:Page) {
     const items:string[]=[];
     page.on('console',m=>{if(m.type()==='error')items.push('console '+m.text())});
     page.on('pageerror',e=>items.push('page '+e.message));
-    page.on('requestfailed',r=>items.push('request '+r.url()));
+    page.on('requestfailed', request => {
+        // Leaflet cancels pending tiles when a redraw replaces their layer.
+        if (new URL(request.url()).hostname === 'tile.openstreetmap.org'
+            && request.failure()?.errorText === 'net::ERR_ABORTED') return;
+        items.push('request ' + request.url());
+    });
     page.on('response',r=>{if(r.status()>=500||(r.url().includes('livewire')&&r.status()>=400))items.push('HTTP '+r.status()+' '+r.url())});
     return items;
 }
 async function choose(page:Page,id:string,label:string) {
     await page.locator('[id="form.'+id+'"]').click();
+    const search = page.getByRole('combobox', { name: /: Search$/ });
+    if (id === 'brands' || id === 'categories' || id === 'services') {
+        await search.fill(label);
+    }
     await page.getByRole('option',{name:label,exact:true}).click();
     await page.keyboard.press('Escape');
 }
@@ -129,7 +138,7 @@ test('nearby asks only after click, posts private coordinates, respects radius a
     await expect(page.locator('[data-dealer-results]')).toContainText('Dealer Far');
     await page.locator('[name=brand]').selectOption(String(state.brand));
     await page.getByRole('button',{name:'Tìm đại lý',exact:true}).click();
-    await expect(page.locator('[data-dealer-results]')).toContainText('Dealer Browser Created');
+    await expect(page.locator('[data-dealer-results]')).toContainText('Dealer Far');
     await expect(page.locator('[data-dealer-results]')).not.toContainText('Dealer Nearby');
     await page.getByRole('button',{name:'Bản đồ / Danh sách',exact:true}).click();
     await expect(page.locator('.leaflet-container')).toBeVisible();

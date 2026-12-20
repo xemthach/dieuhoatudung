@@ -4,11 +4,16 @@ namespace App\Services\Product;
 
 use App\Enums\ProductHvacClass;
 use App\Models\Product;
+use App\Services\Catalogue\HvacCatalogue;
+use App\Services\Catalogue\HvacProductView;
 
 final class ProductHvacClassResolver
 {
     public function resolve(Product $product): array
     {
+        if (! HvacProductView::supportsLegacyCapacity(app(HvacCatalogue::class)->verifiedTaxonomy($product))) {
+            return ['class' => ProductHvacClass::UNKNOWN, 'source' => 'HVAC_CATALOGUE', 'verified' => false, 'reason' => 'NOT_A_LEGACY_DX_ITEM'];
+        }
         $sources = array_filter([
             'PRODUCT_CATEGORY' => (string) ($product->category?->name ?? ''),
             'PRODUCT_TYPE' => (string) ($product->product_type ?? ''),

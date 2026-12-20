@@ -126,6 +126,13 @@ final class ProductAiBulkWorkflowService
                 'product_id' => $id,
                 'product_name' => (string) $product->name,
                 'draft_id' => $draft?->id,
+                'draft_fingerprint' => $draft ? app(CanonicalJsonHasher::class)->hash([
+                    'status' => $draft->status,
+                    'approval_status' => $draft->approval_status,
+                    'applied_at' => $draft->applied_at?->toJSON(),
+                    'output' => $draft->normalized_output_json,
+                    'warnings' => $draft->warnings_json,
+                ]) : null,
                 'item_id' => $item?->id,
                 'history_item_id' => $historyItem?->id,
                 'history_status' => $resolved['latest_history']['status'],

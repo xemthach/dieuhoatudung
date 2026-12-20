@@ -3,6 +3,218 @@
 @source '../../../../app/Filament/**/*';
 @source '../../../../resources/views/filament/**/*';
 
+/* Chọn Máy Lạnh Admin design tokens. Keep these scoped to the Filament panel. */
+:root {
+    --cml-admin-primary: #075a63;
+    --cml-admin-primary-dark: #064951;
+    --cml-admin-primary-soft: #e6f3f4;
+    --cml-admin-surface: #ffffff;
+    --cml-admin-surface-muted: #f8fafc;
+    --cml-admin-border: #d9e2e5;
+    --cml-admin-text: #173237;
+    --cml-admin-text-muted: #5d7479;
+    --cml-admin-focus: #0b7280;
+}
+
+.fi-body {
+    color: var(--cml-admin-text);
+}
+
+.fi-sidebar {
+    border-right-color: var(--cml-admin-border);
+}
+
+.cml-admin-page {
+    display: flex;
+    flex-direction: column;
+    gap: 1.25rem;
+}
+
+.cml-admin-page__header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 1rem;
+    flex-wrap: wrap;
+}
+
+.cml-admin-page__eyebrow {
+    color: var(--cml-admin-primary);
+    font-size: .7rem;
+    font-weight: 700;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+}
+
+.cml-admin-page__title {
+    margin-top: .25rem;
+    font-size: 1.35rem;
+    line-height: 1.25;
+    font-weight: 700;
+    letter-spacing: -.01em;
+}
+
+.cml-admin-page__description {
+    max-width: 60rem;
+    margin-top: .4rem;
+    color: var(--cml-admin-text-muted);
+    font-size: .875rem;
+    line-height: 1.55;
+}
+
+.cml-admin-summary-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: .75rem;
+}
+
+@media (min-width: 768px) {
+    .cml-admin-summary-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+
+@media (min-width: 1280px) {
+    .cml-admin-summary-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+}
+
+.cml-admin-summary-card {
+    min-width: 0;
+    padding: 1rem;
+    border: 1px solid var(--cml-admin-border);
+    border-radius: .75rem;
+    background: var(--cml-admin-surface);
+    box-shadow: 0 1px 2px rgb(7 90 99 / .05);
+}
+
+.cml-admin-summary-card__label {
+    color: var(--cml-admin-text-muted);
+    font-size: .75rem;
+    line-height: 1.3;
+}
+
+.cml-admin-summary-card__value {
+    display: block;
+    margin-top: .35rem;
+    color: var(--cml-admin-primary-dark);
+    font-size: 1.45rem;
+    font-weight: 700;
+}
+
+.cml-admin-toolbar {
+    display: grid;
+    gap: .75rem;
+    align-items: end;
+}
+
+@media (min-width: 768px) {
+    .cml-admin-toolbar { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+
+.cml-admin-table-wrap {
+    overflow-x: auto;
+    border: 1px solid var(--cml-admin-border);
+    border-radius: .75rem;
+    -webkit-overflow-scrolling: touch;
+}
+
+.cml-admin-table {
+    width: 100%;
+    min-width: 42rem;
+    border-collapse: collapse;
+    font-size: .8125rem;
+}
+
+.cml-admin-table th {
+    padding: .7rem .875rem;
+    background: var(--cml-admin-surface-muted);
+    color: var(--cml-admin-text-muted);
+    font-size: .68rem;
+    font-weight: 700;
+    letter-spacing: .05em;
+    text-align: left;
+    text-transform: uppercase;
+    white-space: nowrap;
+}
+
+.cml-admin-table td {
+    padding: .75rem .875rem;
+    border-top: 1px solid var(--cml-admin-border);
+    vertical-align: top;
+}
+
+.cml-admin-table tbody tr:hover { background: var(--cml-admin-primary-soft); }
+
+.cml-admin-status {
+    display: inline-flex;
+    align-items: center;
+    gap: .35rem;
+    border-radius: 999px;
+    padding: .25rem .6rem;
+    font-size: .7rem;
+    font-weight: 700;
+    line-height: 1.2;
+    white-space: nowrap;
+}
+
+.cml-admin-status--success { background: #dcfce7; color: #166534; }
+.cml-admin-status--warning { background: #fef3c7; color: #92400e; }
+.cml-admin-status--danger { background: #fee2e2; color: #991b1b; }
+.cml-admin-status--muted { background: #eef2f3; color: #52676b; }
+
+.cml-admin-media-grid {
+    display: grid;
+    grid-template-columns: repeat(1, minmax(0, 1fr));
+    gap: 1rem;
+}
+
+@media (min-width: 640px) {
+    .cml-admin-media-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (min-width: 1024px) {
+    .cml-admin-media-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+.cml-admin-media-card {
+    overflow: hidden;
+    border: 1px solid var(--cml-admin-border);
+    border-radius: .75rem;
+    background: var(--cml-admin-surface);
+}
+
+.cml-admin-media-card__preview {
+    aspect-ratio: 16 / 9;
+    width: 100%;
+    object-fit: cover;
+    background: var(--cml-admin-surface-muted);
+}
+
+.cml-admin-media-card__body { padding: .875rem; }
+.cml-admin-muted { color: var(--cml-admin-text-muted); }
+
+.dark .cml-admin-summary-card,
+.dark .cml-admin-media-card { background: rgb(24 24 27); }
+.dark .cml-admin-table th { background: rgb(39 39 42); }
+.dark .cml-admin-table td { border-color: rgb(63 63 70); }
+.dark .cml-admin-table tbody tr:hover { background: rgb(7 90 99 / .2); }
+
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; }
+}
+
+/* Article preview is scoped to Studio; frontend typography is not loaded in Admin. */
+.content-studio-preview { line-height: 1.7; overflow-wrap: anywhere; min-width: 0; }
+.content-studio-preview h1 { font-size: 1.5rem; font-weight: 700; margin-block: 0 1rem; }
+.content-studio-preview h2 { font-size: 1.25rem; font-weight: 600; margin-block: 1.5rem .75rem; }
+.content-studio-preview h3 { font-size: 1.1rem; font-weight: 600; margin-block: 1rem .5rem; }
+.content-studio-preview p, .content-studio-preview figure { margin-block: .75rem; }
+.content-studio-preview img { max-width: 100%; height: auto; max-height: 32rem; object-fit: contain; }
+.content-studio-preview figcaption { font-size: .875rem; opacity: .75; margin-top: .5rem; }
+.content-studio-preview ul { list-style: disc; padding-inline-start: 1.5rem; }
+.content-studio-preview ol { list-style: decimal; padding-inline-start: 1.5rem; }
+.content-studio-preview table, .content-studio-preview pre { display: block; max-width: 100%; overflow-x: auto; }
+.content-studio-preview th, .content-studio-preview td { border: 1px solid currentColor; padding: .5rem; }
+.content-studio-preview a { text-decoration: underline; }
+
 /* Shared admin presentation primitives. Keep data/status semantics in PHP. */
 .admin-card-grid {
     display: grid;
@@ -141,8 +353,21 @@
 .dt-grid-4{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.75rem}@media(min-width:640px){.dt-grid-4{grid-template-columns:repeat(4,minmax(0,1fr))}}
 .dt-card{border-radius:.75rem;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.05);border:1px solid rgba(0,0,0,.05);overflow:hidden}.dark .dt-card{background:#111827;border-color:rgba(255,255,255,.1)}
 .dt-card-head{padding:.875rem 1.5rem;border-bottom:1px solid rgba(0,0,0,.05);display:flex;align-items:center;justify-content:space-between}.dark .dt-card-head{border-color:rgba(255,255,255,.08)}
-.dt-stat{position:relative;overflow:hidden;padding:1rem 1.25rem}.dt-stat::before{content:'';position:absolute;inset:0 0 auto;height:3px}.dt-stat.ac-export::before{background:#16a34a}.dt-stat.ac-import::before{background:#2563eb}.dt-stat.ac-success::before{background:#059669}.dt-stat.ac-danger::before{background:#dc2626}
+.dt-stat{padding:1rem 1.25rem}
 .dt-tw{overflow-x:auto;-webkit-overflow-scrolling:touch}.dt-tbl{width:100%;border-collapse:collapse;font-size:.8125rem}.dt-tbl th{position:sticky;top:0;z-index:10;white-space:nowrap;padding:.5rem .875rem;font-weight:600;font-size:.6875rem;text-transform:uppercase;letter-spacing:.05em;background:#f9fafb;color:#6b7280;border-bottom:2px solid #e5e7eb;text-align:left}.dark .dt-tbl th{background:rgba(255,255,255,.03);color:#9ca3af;border-color:rgba(255,255,255,.1)}
 .dt-tbl td{padding:.5rem .875rem;white-space:nowrap;color:#374151;vertical-align:middle}.dark .dt-tbl td{color:#d1d5db}.dt-tbl tbody tr{border-bottom:1px solid rgba(0,0,0,.03)}.dt-tbl tbody tr:nth-child(even){background:rgba(0,0,0,.012)}.dt-tbl tbody tr:hover{background:rgba(59,130,246,.04)}
-.dt-tbl .mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.6875rem}.dt-tbl .fname{max-width:200px;overflow:hidden;text-overflow:ellipsis}.dt-tbl .num-ok{color:#059669;font-weight:600}.dt-tbl .num-err{color:#dc2626;font-weight:600}.dt-tbl .num-err.zero{color:#d1d5db;font-weight:400}
+.dt-tbl .mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.8125rem}.dt-tbl .fname{max-width:200px;overflow:hidden;text-overflow:ellipsis}.dt-tbl .num-ok{color:#047857;font-weight:600}.dt-tbl .num-err{color:#dc2626;font-weight:600}.dt-tbl .num-err.zero{color:#4b5563;font-weight:400}.dark .dt-tbl .num-ok{color:#6ee7b7}.dark .dt-tbl .num-err{color:#fca5a5}.dark .dt-tbl .num-err.zero{color:#d1d5db}
 .dt-act{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:.375rem;color:#6b7280}.dt-act:hover{background:rgba(59,130,246,.1);color:#3b82f6}.dt-module-grid{display:grid;grid-template-columns:1fr;gap:1.25rem}@media(min-width:1024px){.dt-module-grid{grid-template-columns:repeat(2,1fr)}}
+
+/* Keep admin search and version text legible in both themes. */
+.fi-global-search-field input::placeholder,
+.fi-ta-search-field input::placeholder { color: #52525b; opacity: 1; }
+.dark .fi-global-search-field input::placeholder,
+.dark .fi-ta-search-field input::placeholder { color: #d4d4d8; }
+.admin-sidebar-version { padding: .5rem 1rem; text-align: center; font-size: .7rem; color: #52525b; }
+.dark .admin-sidebar-version { color: #d4d4d8; }
+
+/* Governance policy labels and controls must fit their grid tracks. */
+.governance-policy-grid > div { min-width: 0; overflow-wrap: anywhere; }
+.governance-reason::placeholder { color: #52525b; opacity: 1; }
+.dark .governance-reason::placeholder { color: #d4d4d8; }

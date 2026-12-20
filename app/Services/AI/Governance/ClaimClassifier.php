@@ -53,10 +53,26 @@ class ClaimClassifier
     public function classify(string $claimText, string $sentenceContext): string
     {
         $ascii = Str::ascii(Str::lower($sentenceContext));
-        foreach (self::BUSINESS_CLAIM_KEYWORDS as $keyword) if (str_contains($ascii, $keyword)) return 'business_config_claim';
-        foreach (self::FORMULA_PATTERNS as $pattern) if (preg_match($pattern, $sentenceContext) || preg_match($pattern, $ascii)) return 'formula_calculation_claim';
-        foreach (self::EDUCATIONAL_PATTERNS as $pattern) if (preg_match($pattern, $sentenceContext)) return 'educational_statement';
-        foreach (self::EDUCATIONAL_ASCII_PATTERNS as $pattern) if (preg_match($pattern, $ascii)) return 'educational_statement';
+        foreach (self::BUSINESS_CLAIM_KEYWORDS as $keyword) {
+            if (str_contains($ascii, $keyword)) {
+                return 'business_config_claim';
+            }
+        }
+        foreach (self::FORMULA_PATTERNS as $pattern) {
+            if (preg_match($pattern, $sentenceContext) || preg_match($pattern, $ascii)) {
+                return 'formula_calculation_claim';
+            }
+        }
+        foreach (self::EDUCATIONAL_PATTERNS as $pattern) {
+            if (preg_match($pattern, $sentenceContext)) {
+                return 'educational_statement';
+            }
+        }
+        foreach (self::EDUCATIONAL_ASCII_PATTERNS as $pattern) {
+            if (preg_match($pattern, $ascii)) {
+                return 'educational_statement';
+            }
+        }
 
         // Capacity has two deliberately non-interchangeable meanings. This
         // classification must happen before generic fact-registry matching so
@@ -84,15 +100,23 @@ class ClaimClassifier
         if (preg_match('/\b(?:btu|kw)\b/iu', $sentenceContext)) {
             return 'generic_capacity_mention';
         }
-        foreach (self::PRODUCT_CLAIM_INDICATORS as $pattern) if (preg_match($pattern, $sentenceContext) || preg_match($pattern, $ascii)) return 'product_technical_claim';
+        foreach (self::PRODUCT_CLAIM_INDICATORS as $pattern) {
+            if (preg_match($pattern, $sentenceContext) || preg_match($pattern, $ascii)) {
+                return 'product_technical_claim';
+            }
+        }
+
         return 'product_technical_claim';
     }
 
     public function extractSentenceContext(string $fullText, string $claimText): string
     {
         $position = mb_stripos($fullText, $claimText);
-        if ($position === false) return $fullText;
-        $before = mb_substr($fullText, 0, $position); $after = mb_substr($fullText, $position);
+        if ($position === false) {
+            return $fullText;
+        }
+        $before = mb_substr($fullText, 0, $position);
+        $after = mb_substr($fullText, $position);
         $sentenceStart = 0;
         foreach (['.', '!', '?', "\n"] as $delimiter) {
             $delimiterPosition = mb_strrpos($before, $delimiter);
@@ -100,23 +124,35 @@ class ClaimClassifier
                 $sentenceStart = max($sentenceStart, $delimiterPosition + 1);
             }
         }
-        $sentenceEnd = $position + mb_strlen($claimText);
+        $sentenceEnd = mb_strlen($fullText);
         foreach (['.', '!', '?', "\n"] as $delimiter) {
             $pos = mb_strpos($after, $delimiter, mb_strlen($claimText));
-            if ($pos !== false) { $sentenceEnd = min($sentenceEnd, $position + $pos + 1); break; }
+            if ($pos !== false) {
+                $sentenceEnd = min($sentenceEnd, $position + $pos + 1);
+            }
         }
+
         return trim(mb_substr($fullText, $sentenceStart, $sentenceEnd - $sentenceStart));
     }
 
     public function isUnitDefinitionNumber(string $claimText, string $sentenceContext): bool
     {
-        if (! preg_match('/^(\d+(?:[.,]\d+)?)\s*/u', trim($claimText), $match)) return false;
-        if ((float) str_replace(',', '.', $match[1]) > 1.0) return false;
+        if (! preg_match('/^(\d+(?:[.,]\d+)?)\s*/u', trim($claimText), $match)) {
+            return false;
+        }
+        if ((float) str_replace(',', '.', $match[1]) > 1.0) {
+            return false;
+        }
         $ascii = Str::ascii(Str::lower($sentenceContext));
         foreach ([
             '/(?:mỗi|moi)\s+1\s*/iu', '/1\s*(?:m[2²]|btu|kw|hp|pa|db)\s+(?:là|la|=|tương ứng|tuong ung)/iu',
             '/(?:đơn vị|don vi)\s+/iu', '/(?:quy đổi|quy doi|chuyển đổi|chuyen doi)/iu',
-        ] as $pattern) if (preg_match($pattern, $sentenceContext) || preg_match($pattern, $ascii)) return true;
+        ] as $pattern) {
+            if (preg_match($pattern, $sentenceContext) || preg_match($pattern, $ascii)) {
+                return true;
+            }
+        }
+
         return false;
     }
 }
