@@ -2,6 +2,7 @@
 @plugin '@tailwindcss/typography';
 
 @source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
+@source '../../storage/framework/views/*.php';
 @source '../**/*.blade.php';
 @source '../**/*.js';
 
@@ -15,17 +16,17 @@
     --font-heading: 'Be Vietnam Pro', 'Segoe UI', system-ui, -apple-system, sans-serif;
 
     /* Brand Colors */
-    --color-primary-50: #eff8ff;
-    --color-primary-100: #dbeefe;
-    --color-primary-200: #bfdffd;
-    --color-primary-300: #93c9fc;
-    --color-primary-400: #60abf8;
-    --color-primary-500: #3b8af3;
-    --color-primary-600: #256ce8;
-    --color-primary-700: #1d57d5;
-    --color-primary-800: #1e47ad;
-    --color-primary-900: #1e3f88;
-    --color-primary-950: #172853;
+    --color-primary-50: #edf8f8;
+    --color-primary-100: #d7eff0;
+    --color-primary-200: #b5dfe1;
+    --color-primary-300: #85c8cc;
+    --color-primary-400: #4aaeb5;
+    --color-primary-500: #168c96;
+    --color-primary-600: #0b7079;
+    --color-primary-700: #075a63;
+    --color-primary-800: #064951;
+    --color-primary-900: #053b42;
+    --color-primary-950: #03282d;
 
     /* Accent / CTA */
     --color-accent-50: #fff7ed;

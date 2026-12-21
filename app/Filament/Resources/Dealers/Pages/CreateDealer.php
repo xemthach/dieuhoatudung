@@ -8,6 +8,7 @@ use App\Services\Dealer\DealerCodeGenerator;
 use App\Services\Dealer\DealerMediaService;
 use Filament\Resources\Pages\CreateRecord;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\DB;
 
 class CreateDealer extends CreateRecord
 {
@@ -24,17 +25,27 @@ class CreateDealer extends CreateRecord
         $logoMode = $this->data['_logo_mode'] ?? null;
         unset($data['_code_signature'], $data['_logo_signature'], $data['_cover_signature'], $data['_logo_mode'], $data['_cover_choice']);
         $data['is_active'] = false;
-        $data = app(DealerMediaService::class)->prepare($data, $logoMode);
-        $dealer = new Dealer($data);
-        if ($generated) {
-            $dealer->withGeneratedCode();
-        }
-        if (filled($data['slug'] ?? null) && ($data['slug'] === ($this->data['_slug_auto_source'] ?? null))) {
-            $dealer->withGeneratedSlug();
-        }
-        $dealer->save();
+        $media = app(DealerMediaService::class);
+        $data = $media->prepare($data, $logoMode);
+        $generatedLogo = $media->generatedInitialsLogoPath($data['logo'] ?? null);
 
-        return $dealer;
+        try {
+            return DB::transaction(function () use ($data, $generated, $generatedLogo, $media): Dealer {
+                $dealer = new Dealer($data);
+                if ($generated) {
+                    $dealer->withGeneratedCode();
+                }
+                if (filled($data['slug'] ?? null) && ($data['slug'] === ($this->data['_slug_auto_source'] ?? null))) {
+                    $dealer->withGeneratedSlug();
+                }
+                $dealer->save();
+
+                return $dealer;
+            });
+        } catch (\Throwable $error) {
+            $media->cleanupGeneratedInitialsLogo($generatedLogo);
+            throw $error;
+        }
     }
 
     protected function getRedirectUrl(): string

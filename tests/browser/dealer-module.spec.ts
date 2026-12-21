@@ -14,6 +14,7 @@ async function login(page:Page) {
     await page.goto('/admin/login');
     await page.locator('[id="form.email"]').fill(state.email);
     await page.locator('[id="form.password"]').fill(state.password);
+    await expect(page.locator('button[type=submit]')).toBeEnabled();
     await page.locator('button[type=submit]').click();
     await expect(page).toHaveURL(/\/admin\/?$/);
 }
@@ -21,21 +22,12 @@ function errors(page:Page) {
     const items:string[]=[];
     page.on('console',m=>{if(m.type()==='error')items.push('console '+m.text())});
     page.on('pageerror',e=>items.push('page '+e.message));
-    page.on('requestfailed', request => {
-        // Leaflet cancels pending tiles when a redraw replaces their layer.
-        if (new URL(request.url()).hostname === 'tile.openstreetmap.org'
-            && request.failure()?.errorText === 'net::ERR_ABORTED') return;
-        items.push('request ' + request.url());
-    });
+    page.on('requestfailed',r=>items.push('request '+r.url()));
     page.on('response',r=>{if(r.status()>=500||(r.url().includes('livewire')&&r.status()>=400))items.push('HTTP '+r.status()+' '+r.url())});
     return items;
 }
 async function choose(page:Page,id:string,label:string) {
     await page.locator('[id="form.'+id+'"]').click();
-    const search = page.getByRole('combobox', { name: /: Search$/ });
-    if (id === 'brands' || id === 'categories' || id === 'services') {
-        await search.fill(label);
-    }
     await page.getByRole('option',{name:label,exact:true}).click();
     await page.keyboard.press('Escape');
 }
@@ -68,7 +60,13 @@ test('Admin creates dealer with current and legacy address, map and relationship
     await page.getByRole('button',{name:/^Tạo$|^Create$/}).first().click();
     await expect(page).not.toHaveURL(/create$/);
     await expect.poll(()=>fixture('snapshot').dealers.some((d:any)=>d.name==='Dealer Browser Created')).toBe(true);
-    const dealer=fixture('snapshot').dealers.find((d:any)=>d.name==='Dealer Browser Created');
+    let dealer=fixture('snapshot').dealers.find((d:any)=>d.name==='Dealer Browser Created');
+    expect(dealer.is_active).toBe(false);
+    await page.getByRole('tab',{name:'Thông tin',exact:true}).click();
+    await page.locator('[id="form.is_active"]').check();
+    await page.getByRole('button',{name:/Lưu thay đổi|Save changes/}).click();
+    await expect.poll(()=>fixture('snapshot').dealers.find((d:any)=>d.name==='Dealer Browser Created')?.is_active).toBe(true);
+    dealer=fixture('snapshot').dealers.find((d:any)=>d.name==='Dealer Browser Created');
     expect(dealer.ward_id).toBe(state.ward);
     expect(dealer.legacy_ward_id).toBe(state.legacy_ward);
     expect(dealer.brands).toHaveLength(1);expect(dealer.categories).toHaveLength(1);expect(dealer.services).toHaveLength(1);
@@ -90,7 +88,7 @@ test('Admin creates dealer with current and legacy address, map and relationship
     await expect(publicPage.locator('[data-product-line-style]')).toBeVisible();
     await expect(publicPage.locator('[data-service-style]')).toBeVisible();
     await expect(publicPage.locator('.leaflet-container')).toBeVisible();
-    for(const width of [1440,1024,768,390]) {
+    for(const width of [1920,1440,1024,768,375]) {
         await publicPage.setViewportSize({width,height:844});
         expect(await publicPage.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
     }
@@ -138,7 +136,7 @@ test('nearby asks only after click, posts private coordinates, respects radius a
     await expect(page.locator('[data-dealer-results]')).toContainText('Dealer Far');
     await page.locator('[name=brand]').selectOption(String(state.brand));
     await page.getByRole('button',{name:'Tìm đại lý',exact:true}).click();
-    await expect(page.locator('[data-dealer-results]')).toContainText('Dealer Far');
+    await expect(page.locator('[data-dealer-results]')).toContainText('Dealer Browser Created');
     await expect(page.locator('[data-dealer-results]')).not.toContainText('Dealer Nearby');
     await page.getByRole('button',{name:'Bản đồ / Danh sách',exact:true}).click();
     await expect(page.locator('.leaflet-container')).toBeVisible();

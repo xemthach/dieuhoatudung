@@ -3,10 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\AdministrativeUnit;
-use App\Models\Brand;
 use App\Models\Dealer;
-use App\Models\DealerService;
-use App\Models\ProductCategory;
 use App\Services\Dealer\DealerDirectoryService;
 use App\Services\Dealer\DealerLocationQuery;
 use App\Services\Dealer\DealerReviewService;
@@ -46,9 +43,7 @@ class DealerController extends Controller
     {
         $dealers = $directory->query($filters)->paginate(12)->withQueryString();
         $regions = $directory->regions($filters);
-        $brands = Brand::where('is_active', true)->orderBy('name')->get(['id', 'name']);
-        $categories = ProductCategory::where('is_active', true)->orderBy('name')->get(['id', 'name']);
-        $services = DealerService::where('is_active', true)->orderBy('name')->get(['id', 'name']);
+        ['brands' => $brands, 'categories' => $categories, 'services' => $services] = $directory->options();
         $canonical = $region ? url($request->path()) : route('dealers.index');
         $filtered = array_diff(array_keys($filters), ['scheme', 'province', 'district']) !== [];
         $indexable = $region ? $region->is_indexable && filled($region->introduction) && $dealers->total() > 0 && ! $filtered

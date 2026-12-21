@@ -21,7 +21,10 @@ class GeminiAdapter implements AIAdapterInterface
                         ],
                     ],
                 ],
-            ], 10);
+            ],
+                (int) config('ai.connection_test.request_timeout_seconds', 30),
+                (int) config('ai.connection_test.connect_timeout_seconds', 10),
+            );
 
             if ($response->successful()) {
                 return ['success' => true, 'message' => 'Connected successfully'];
@@ -115,12 +118,16 @@ class GeminiAdapter implements AIAdapterInterface
         ];
     }
 
-    private function request(AiProvider $provider, array $body, int $timeout)
+    private function request(AiProvider $provider, array $body, int $timeout, ?int $connectTimeout = null)
     {
         $url = $this->endpoint($provider);
-        $request = Http::withHeaders($this->headers($provider))->timeout($timeout);
+        $request = Http::withHeaders($this->headers($provider));
 
-        return $request->post($url, $body);
+        if ($connectTimeout !== null) {
+            $request = $request->connectTimeout($connectTimeout);
+        }
+
+        return $request->timeout($timeout)->post($url, $body);
     }
 
     private function endpoint(AiProvider $provider): string

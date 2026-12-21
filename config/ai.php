@@ -10,6 +10,10 @@ return [
     // This is an explicit provider-side ceiling, not a token usage estimate.
     'hard_budget_default_max_output_tokens' => (int) env('AI_HARD_BUDGET_MAX_OUTPUT_TOKENS', 12000),
     'token_estimator_bytes_per_token' => 4,
+    'connection_test' => [
+        'request_timeout_seconds' => (int) env('AI_PROVIDER_CONNECTION_TEST_TIMEOUT', 30),
+        'connect_timeout_seconds' => (int) env('AI_PROVIDER_CONNECTION_TEST_CONNECT_TIMEOUT', 10),
+    ],
     'production' => [
         'provider' => env('AI_PRODUCTION_PROVIDER', 'custom'),
         'model' => env('AI_PRODUCTION_MODEL', 'gemini-2.5-flash'),

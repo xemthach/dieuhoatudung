@@ -66,7 +66,7 @@
 
     {{-- Vite Assets --}}
     @vite(['resources/css/app.css', 'resources/js/app.js'])
-    @if(request()->routeIs('dealers.*') || (request()->routeIs('home') && setting('display.homepage_dealers_enabled', false)))
+    @if(request()->routeIs('dealers.*') || (request()->routeIs('home') && app(\App\Services\Dealer\DealerHomepageService::class)->enabled()))
         @vite('resources/js/dealers.js')
     @endif
 

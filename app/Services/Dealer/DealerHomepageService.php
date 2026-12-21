@@ -81,8 +81,11 @@ final class DealerHomepageService
             $mode = 'auto';
         }
 
-        $filters = $directory->filters(array_intersect_key($query, array_flip(['scheme', 'province', 'district', 'ward'])));
+        $filters = $directory->filters(array_intersect_key($query, array_flip([
+            'q', 'scheme', 'province', 'district', 'ward', 'brand', 'category', 'service', 'sort',
+        ])));
         $hasSelectedRegion = ! empty($filters['province']) || ! empty($filters['district']) || ! empty($filters['ward']);
+        $hasDirectoryFilter = collect(['q', 'brand', 'category', 'service'])->contains(fn (string $key): bool => filled($filters[$key] ?? null));
         $limit = $this->limit();
 
         if ($mode === 'manual') {
@@ -96,7 +99,8 @@ final class DealerHomepageService
                 'filters' => $filters, 'mode' => $mode];
         }
 
-        $useRegion = ($mode === 'region' && $hasSelectedRegion) || ($mode === 'auto' && $hasSelectedRegion);
+        $useRegion = ($mode === 'region' && ($hasSelectedRegion || $hasDirectoryFilter))
+            || ($mode === 'auto' && ($hasSelectedRegion || $hasDirectoryFilter));
         if ($mode === 'region' && ! $hasSelectedRegion) {
             $defaultProvince = (int) setting('display.homepage_dealers_default_province', 0);
             $province = AdministrativeUnit::query()->whereKey($defaultProvince)->where('scheme', 'current')

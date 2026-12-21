@@ -63,6 +63,9 @@
 
     {{-- Vite Assets --}}
     @vite(['resources/css/app.css', 'resources/js/app.js'])
+    @if(request()->routeIs('dealers.*') || (request()->routeIs('home') && app(\App\Services\Dealer\DealerHomepageService::class)->enabled()))
+        @vite('resources/js/dealers.js')
+    @endif
 
     @if(setting('seo.enable_schema', true))
     {{-- JSON-LD Schema --}}

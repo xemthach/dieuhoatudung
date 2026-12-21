@@ -141,6 +141,7 @@ final class AiContentStatusPresenter
             'missing_api_key' => 'Nhà cung cấp AI chưa được cấu hình.',
             'job_cancelled' => 'Yêu cầu đã được hủy.',
             'queue_job_stuck_timeout' => 'Worker không hoàn tất yêu cầu trong thời gian cho phép.',
+            'policy_blocked' => 'Nội dung chứa claim chưa có bằng chứng hoặc bị policy chặn: cần chỉnh sửa hoặc cập nhật nguồn xác minh.',
             default => 'Không thể hoàn tất yêu cầu. Operator có thể xem chi tiết kỹ thuật.',
         };
     }
