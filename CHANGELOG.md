@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented here.
 
+## [1.33.26-rc.4] - 2026-12-22 — Search query input hotfix
+
+- Guarded `q` at both public search HTTP boundaries so null, array and nested-array inputs return safe empty results instead of causing a `TypeError`.
+- Preserved valid Vietnamese normalization, autocomplete response shape, max-length response and search-page SEO output.
+- Added controller contract tests for missing, empty, whitespace, array, nested array, valid Vietnamese and overlong queries.
+- Production deployment is pending operator approval.
+
 ## [1.33.26-rc.3] - 2026-12-21 — Dealer AI policy and responsive Dealer UI
 
 - Candidate is built on v1.33.26-rc.2 and contains the reviewed Dealer/AI/UI change set from the development worktree.
