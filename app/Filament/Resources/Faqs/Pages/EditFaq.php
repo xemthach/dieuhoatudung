@@ -56,7 +56,7 @@ class EditFaq extends EditRecord
                 ->label('Duyệt & xuất bản')
                 ->icon('heroicon-o-check-badge')
                 ->color('success')
-                ->visible(fn (): bool => (bool) auth()->user()?->can('faq.publish'))
+                ->authorize('faq.publish')
                 ->requiresConfirmation()
                 ->modalDescription('Xuất bản chỉ khi evidence.verified=true và sources không rỗng. Không dùng checkbox evidence để tự duyệt fact AI.')
                 ->action(function (): void {

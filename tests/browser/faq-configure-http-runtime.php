@@ -13,6 +13,11 @@ if (! app()->environment('testing')
 }
 
 $configuration = config()->all();
+$configuration['cache']['stores']['faq-browser-mailbox'] = [
+    'driver' => 'file',
+    'path' => storage_path('framework/testing/faq-browser-mailbox'),
+];
+$configuration['filament']['cache_store'] = 'faq-browser-mailbox';
 $configuration['filesystems']['disks']['tmp-for-tests'] = [
     'driver' => 'local',
     'root' => storage_path('framework/testing/faq-browser-upload-tmp'),

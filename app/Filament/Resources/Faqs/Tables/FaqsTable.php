@@ -2,9 +2,11 @@
 
 namespace App\Filament\Resources\Faqs\Tables;
 
+use App\Filament\Resources\Faqs\Pages\ListFaqs;
 use App\Models\Faq;
 use App\Models\FaqTopic;
 use App\Services\Faq\FaqAdminActionService;
+use App\Services\Faq\FaqPublicationService;
 use App\Services\Faq\FaqSchema;
 use Filament\Actions\Action;
 use Filament\Actions\BulkAction;
@@ -22,9 +24,13 @@ use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Filters\TernaryFilter;
 use Filament\Tables\Filters\TrashedFilter;
 use Filament\Tables\Table;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\HtmlString;
+use Illuminate\Validation\ValidationException;
 
 class FaqsTable
 {
@@ -55,9 +61,11 @@ class FaqsTable
                 TextColumn::make('status')
                     ->label('Trạng thái')
                     ->badge()
+                    ->formatStateUsing(fn (string $state): string => $state === 'approved' ? 'Đã duyệt' : $state)
                     ->color(fn (string $state): string => match ($state) {
                         'published' => 'success',
                         'needs_review' => 'warning',
+                        'approved' => 'info',
                         default => 'gray',
                     }),
                 TextColumn::make('source_type')
@@ -127,6 +135,7 @@ class FaqsTable
                     ->options([
                         'draft' => 'draft',
                         'needs_review' => 'needs_review',
+                        'approved' => 'Đã duyệt',
                         'published' => 'published',
                     ]),
                 SelectFilter::make('source_type')
@@ -271,6 +280,8 @@ class FaqsTable
             ])
             ->toolbarActions([
                 BulkActionGroup::make([
+                    self::publicationBulkAction(publish: false),
+                    self::publicationBulkAction(publish: true),
                     BulkAction::make('activate')
                         ->label('Kích hoạt')
                         ->icon('heroicon-o-check-circle')
@@ -313,6 +324,68 @@ class FaqsTable
                     RestoreBulkAction::make(),
                 ]),
             ]);
+    }
+
+    private static function publicationBulkAction(bool $publish): BulkAction
+    {
+        $operation = $publish ? 'Xuất bản' : 'Duyệt';
+        $permission = $publish ? 'faq.publish' : 'faq.edit';
+
+        return BulkAction::make($publish ? 'publish_selected' : 'approve_selected')
+            ->label($operation.' FAQ đã chọn')
+            ->icon($publish ? 'heroicon-o-globe-alt' : 'heroicon-o-check-badge')
+            ->authorize($permission)
+            ->fetchSelectedRecords(false)
+            ->requiresConfirmation()
+            ->modalHeading(fn (BulkAction $action): string => $operation.' '.$action->getSelectedRecords()->count().' FAQ đã chọn')
+            ->modalDescription($publish
+                ? 'Chỉ xuất bản FAQ đã duyệt và có nguồn xác minh. FAQ chưa duyệt sẽ được bỏ qua.'
+                : 'Ghi nhận duyệt cho các FAQ có nguồn xác minh. Bạn có thể xuất bản sau.')
+            ->modalSubmitActionLabel($operation)
+            ->deselectRecordsAfterCompletion()
+            ->action(function (BulkAction $action, ListFaqs $livewire, FaqPublicationService $publication) use ($publish, $permission): void {
+                Gate::authorize($permission);
+                $actor = auth()->user();
+                $processed = $failed = 0;
+                $skipped = [];
+
+                // Snapshot only the IDs from Filament's filtered selection before changing statuses.
+                foreach ($action->getSelectedRecords()->chunk(100) as $ids) {
+                    $records = Faq::query()->whereKey($ids->all())->get(['id', 'version'])->keyBy('id');
+                    foreach ($ids as $id) {
+                        try {
+                            $faq = $records->get($id) ?? throw (new ModelNotFoundException())->setModel(Faq::class, [$id]);
+                            $result = $publish ? $publication->publishApproved($faq, $actor) : $publication->approve($faq, $actor);
+                            if ($result->wasChanged('status')) {
+                                $processed++;
+
+                                continue;
+                            }
+                            $reason = $result->status === 'published' ? 'Đã xuất bản' : 'Đã duyệt';
+                        } catch (ModelNotFoundException) {
+                            $reason = 'Đã xóa hoặc không còn tồn tại';
+                        } catch (AuthorizationException) {
+                            $reason = 'Không có quyền';
+                        } catch (ValidationException $exception) {
+                            $reason = collect($exception->errors())->flatten()->first();
+                        } catch (\Throwable $exception) {
+                            report($exception);
+                            $failed++;
+
+                            continue;
+                        }
+                        $skipped[$reason] = ($skipped[$reason] ?? 0) + 1;
+                    }
+                }
+
+                $livewire->flushCachedTableRecords();
+                $details = collect($skipped)->map(fn (int $count, string $reason): string => $count.' '.$reason)->implode(', ');
+                Notification::make()
+                    ->title(($publish ? 'Đã xuất bản ' : 'Đã duyệt ').$processed.' FAQ')
+                    ->body('Bỏ qua '.array_sum($skipped).' FAQ'.($details === '' ? '' : ' ('.$details.')').'. Lỗi '.$failed.' FAQ.')
+                    ->status($failed > 0 ? 'danger' : ($skipped === [] ? 'success' : 'warning'))
+                    ->send();
+            });
     }
 
     private static function relationContextLabel(Faq $record): string

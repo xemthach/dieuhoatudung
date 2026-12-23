@@ -2,6 +2,14 @@
 
 All notable changes to this project will be documented here.
 
+## [1.33.26-rc.5] - 2026-12-23 - Bulk FAQ review and publication
+
+- Added bulk FAQ review and publication actions with existing permissions.
+- Preserved filtered selection, select-all across pages, deselections and chunked processing.
+- Skipped unreviewed FAQ during publication and retained audit/revision safeguards.
+- No migration added. Local verification: 33 PHPUnit tests / 315 assertions and 4 FAQ browser tests passed.
+- Production deployment is pending operator runbook approval.
+
 ## [1.33.26-rc.4] - 2026-12-22 — Search query input hotfix
 
 - Guarded `q` at both public search HTTP boundaries so null, array and nested-array inputs return safe empty results instead of causing a `TypeError`.
