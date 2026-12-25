@@ -3,7 +3,10 @@
 namespace App\Services\Dealer;
 
 use App\Models\AdministrativeUnit;
+use App\Models\Brand;
 use App\Models\Dealer;
+use App\Models\DealerService;
+use App\Models\ProductCategory;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
@@ -43,6 +46,16 @@ final class DealerDirectoryService
         }
 
         return $filters;
+    }
+
+    /** @return array{brands:\Illuminate\Support\Collection,categories:\Illuminate\Support\Collection,services:\Illuminate\Support\Collection} */
+    public function options(): array
+    {
+        return [
+            'brands' => Brand::where('is_active', true)->orderBy('name')->get(['id', 'name']),
+            'categories' => ProductCategory::where('is_active', true)->orderBy('name')->get(['id', 'name']),
+            'services' => DealerService::where('is_active', true)->orderBy('name')->get(['id', 'name']),
+        ];
     }
 
     public function query(array $filters): Builder

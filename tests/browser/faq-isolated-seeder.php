@@ -94,3 +94,19 @@ if ($draft->status !== 'draft') {
 }
 
 echo "FAQ isolated seed completed. published=".Faq::published()->count()." draft_id={$draft->id}\n";
+
+$bulkEditor = User::factory()->create([
+    'email' => 'faq-bulk@example.test',
+    'password' => Hash::make('faq-browser-password'),
+    'is_active' => true,
+]);
+$bulkEditor->givePermissionTo(['faq.view', 'faq.edit', 'faq.publish']);
+for ($number = 1; $number <= 30; $number++) {
+    Faq::factory()->create([
+        'question' => 'FAQ quản trị hàng loạt '.$number,
+        'answer' => 'Câu trả lời kiểm thử hàng loạt '.$number,
+        'group' => 'bulk-browser',
+        'is_active' => false,
+        'evidence' => ['verified' => true, 'sources' => [['label' => 'Nguồn fixture đã xác minh']]],
+    ]);
+}

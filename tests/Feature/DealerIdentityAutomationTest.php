@@ -162,6 +162,41 @@ class DealerIdentityAutomationTest extends TestCase
         $this->assertNotEmpty($handler->validateRow($row, 'upsert', 'slug'));
     }
 
+    public function test_failed_create_cleans_new_initials_logo_and_retry_does_not_duplicate(): void
+    {
+        Storage::fake('public');
+        $this->editor(['dealer.override_code']);
+        app(SettingService::class)->set('dealer_onboarding.manual_code_override', true);
+        Dealer::create(['name' => 'Existing dealer', 'code' => 'DUPLICATE', ...$this->address()]);
+
+        $page = Livewire::test(CreateDealer::class);
+        $page->set('data._logo_mode', 'INITIALS_LOGO');
+        $data = [
+            'name' => 'Điện Lạnh Ánh Dương',
+            'code' => 'DUPLICATE',
+            'slug' => 'dien-lanh-anh-duong-retry',
+            ...$this->address(),
+        ];
+        $creation = new \ReflectionMethod(CreateDealer::class, 'handleRecordCreation');
+        $creation->setAccessible(true);
+
+        $filesBefore = Storage::disk('public')->files('dealer-onboarding/initials');
+        for ($attempt = 0; $attempt < 2; $attempt++) {
+            try {
+                $creation->invoke($page->instance(), $data);
+                $this->fail('The duplicate manual code must preserve the database exception.');
+            } catch (\Illuminate\Database\UniqueConstraintViolationException) {
+                // The original persistence error is intentionally rethrown.
+            }
+
+            $this->assertSame(1, Dealer::count());
+            $this->assertSame('Existing dealer', Dealer::sole()->name);
+            $filesAfter = Storage::disk('public')->files('dealer-onboarding/initials');
+            $this->assertSame([], array_values(array_diff($filesAfter, $filesBefore)));
+            $this->assertSame([], array_values(array_diff($filesBefore, $filesAfter)));
+        }
+    }
+
     public function test_stale_signed_preview_code_is_retried_at_save_not_blocked_by_form_validation(): void
     {
         Storage::fake('public');

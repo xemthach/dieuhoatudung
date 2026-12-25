@@ -76,6 +76,10 @@ class AITechnicalLogger
 
     public function classifyFailure(Throwable|string $error, array $context = []): string
     {
+        if ($error instanceof DealerFactCheckBlockedException) {
+            return $error->errorCode();
+        }
+
         $message = $error instanceof Throwable ? $error->getMessage() : $error;
         $lower = Str::lower($message.' '.EncodingGuard::jsonEncode($context));
 

@@ -3,3 +3,37 @@
     width: 100%;
     z-index: 0;
 }
+
+.dealer-card-grid > .dealer-card {
+    min-width: 0;
+}
+
+.dealer-search-panel input,
+.dealer-search-panel select,
+.dealer-location-toolbar select,
+[data-dealer-review-form] input,
+[data-dealer-review-form] textarea {
+    min-height: 2.75rem;
+}
+
+.dealer-search-panel input:focus-visible,
+.dealer-search-panel select:focus-visible,
+.dealer-location-toolbar select:focus-visible,
+[data-dealer-review-form] input:focus-visible,
+[data-dealer-review-form] textarea:focus-visible,
+[data-dealer-review-form] button:focus-visible,
+.dealer-card a:focus-visible {
+    outline: 3px solid color-mix(in srgb, #075a63 35%, transparent);
+    outline-offset: 2px;
+}
+
+@media (max-width: 639px) {
+    .dealer-card-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .dealer-search-actions > * {
+        flex: 1 1 auto;
+        text-align: center;
+    }
+}

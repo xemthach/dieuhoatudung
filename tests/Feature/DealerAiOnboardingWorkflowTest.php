@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Filament\Resources\Dealers\Pages\EditDealer;
+use App\Jobs\GenerateBlogDraftJob;
 use App\Jobs\GenerateDealerDraftJob;
 use App\Models\AdministrativeUnit;
 use App\Models\AiProvider;
@@ -11,6 +12,8 @@ use App\Models\User;
 use App\Services\AI\AiGuardPolicy;
 use App\Services\AI\AIManager;
 use App\Services\AI\DealerAiWorkflowService;
+use App\Services\AI\DealerFactCheckBlockedException;
+use App\Services\AI\HVACSeoContentEngine;
 use App\Services\Dealer\DealerOnboardingSettings;
 use App\Services\Settings\SettingService;
 use Filament\Facades\Filament;
@@ -215,5 +218,115 @@ class DealerAiOnboardingWorkflowTest extends TestCase
         $this->assertSame('completed_with_warnings', $job->fresh()->status->value);
         $this->assertSame('internal_template', data_get($job->fresh()->output_meta, 'source_type'));
         Http::assertNothingSent();
+    }
+
+    public function test_auto_rewrite_removes_unsupported_claim_and_revalidates_selected_field(): void
+    {
+        $admin = $this->admin();
+        $dealer = $this->dealer();
+        AiProvider::create(['provider' => 'custom', 'name' => 'Fixture', 'model' => 'mock', 'api_key' => 'fixture', 'status' => 'active', 'priority' => 'primary', 'weight' => 1, 'supports_json_mode' => true]);
+        $policy = app(AiGuardPolicy::class);
+        $policy->saveFact('dealer', 'chinh_hang', 'AUTO_REWRITE', 'BLOCK', 'Test explicit rewrite policy', $policy->factSnapshot()['version'], $admin);
+        $manager = \Mockery::mock(AIManager::class);
+        $manager->shouldReceive('generate')->once()->andReturn(['json' => [
+            'description' => 'Sản phẩm chính hãng. Điện Lạnh Minh Phát hỗ trợ tư vấn theo nhu cầu thực tế.',
+        ], 'provider' => 'mock', 'model' => 'mock']);
+        Bus::fake();
+        $job = app(DealerAiWorkflowService::class)->create($dealer, $admin, ['description']);
+
+        $draft = app(DealerAiWorkflowService::class)->generate($job, $manager)->fresh();
+
+        $this->assertSame('completed_with_warnings', $draft->status->value);
+        $this->assertStringNotContainsString('chính hãng', data_get($draft->output_meta, 'generated.description'));
+        $this->assertStringContainsString('hỗ trợ tư vấn', data_get($draft->output_meta, 'generated.description'));
+        $this->assertNotEmpty(data_get($draft->output_meta, 'fact_check.rewrites'));
+        $this->assertSame([], data_get($draft->validation_errors, '0.fields', []));
+    }
+
+    public function test_apply_revalidates_against_current_policy_after_review(): void
+    {
+        $admin = $this->admin();
+        $dealer = $this->dealer();
+        AiProvider::create(['provider' => 'custom', 'name' => 'Fixture', 'model' => 'mock', 'api_key' => 'fixture', 'status' => 'active', 'priority' => 'primary', 'weight' => 1, 'supports_json_mode' => true]);
+        $policy = app(AiGuardPolicy::class);
+        $policy->saveFact('dealer', 'chinh_hang', 'WARN', 'BLOCK', 'Allow review fixture', $policy->factSnapshot()['version'], $admin);
+        $manager = \Mockery::mock(AIManager::class);
+        $manager->shouldReceive('generate')->once()->andReturn(['json' => [
+            'description' => 'Sản phẩm chính hãng tại Điện Lạnh Minh Phát.',
+        ], 'provider' => 'mock', 'model' => 'mock']);
+        Bus::fake();
+        $workflow = app(DealerAiWorkflowService::class);
+        $job = $workflow->create($dealer, $admin, ['description']);
+        $workflow->generate($job, $manager);
+        $workflow->approve($job->fresh(), $admin);
+
+        $policy->saveFact('dealer', 'chinh_hang', 'BLOCK', 'BLOCK', 'Evidence policy changed before apply', $policy->factSnapshot()['version'], $admin);
+
+        try {
+            $workflow->apply($job->fresh(), $admin, ['description']);
+            $this->fail('Apply must revalidate against the current fact policy.');
+        } catch (DealerFactCheckBlockedException $error) {
+            $this->assertSame('policy_blocked', $error->errorCode());
+            $this->assertContains('description', $error->affectedFields);
+        }
+
+        $this->assertNull($dealer->fresh()->description);
+        $this->assertSame('reviewed', $job->fresh()->status->value);
+    }
+
+    public function test_dealer_policy_block_is_terminal_and_records_affected_field_without_unknown_exception(): void
+    {
+        $admin = $this->admin();
+        $dealer = $this->dealer();
+        AiProvider::create(['provider' => 'custom', 'name' => 'Fixture', 'model' => 'mock', 'api_key' => 'fixture', 'status' => 'active', 'priority' => 'primary', 'weight' => 1, 'supports_json_mode' => true]);
+        $manager = \Mockery::mock(AIManager::class);
+        $manager->shouldReceive('generate')->once()->andReturn(['json' => [
+            'short_description' => 'Điện Lạnh Minh Phát tư vấn điều hòa tại 1 Phố HVAC.',
+            'description' => 'Điện Lạnh Minh Phát hỗ trợ tư vấn điều hòa theo nhu cầu thực tế của công trình.',
+            'seo_title' => 'Điện Lạnh Minh Phát tại Hà Nội',
+            'seo_description' => 'Sản phẩm chính hãng tại 1 Phố HVAC.',
+        ], 'provider' => 'mock', 'model' => 'mock']);
+        Bus::fake();
+        $job = app(DealerAiWorkflowService::class)->create($dealer, $admin, [
+            'short_description', 'description', 'seo_title', 'seo_description',
+        ]);
+
+        (new GenerateDealerDraftJob($job->id))->handle(app(DealerAiWorkflowService::class), $manager);
+        $blocked = $job->fresh();
+
+        $this->assertSame('blocked', $blocked->status->value);
+        $this->assertSame('policy_blocked', $blocked->failed_reason);
+        $this->assertSame('policy_blocked', $blocked->last_error_code);
+        $this->assertNull($blocked->output_draft);
+        $this->assertNotEmpty($blocked->validation_errors);
+        $affectedFields = collect($blocked->validation_errors)->pluck('fields')->flatten()->unique()->values()->all();
+        $this->assertSame(['seo_description'], $affectedFields);
+        $this->assertNotContains('unknown_exception', [$blocked->failed_reason, $blocked->last_error_code]);
+        $this->assertSame('Bị chặn', app(\App\Services\AI\AiContentStatusPresenter::class)->present($blocked->status)['label']);
+        $this->assertStringContainsString('claim chưa có bằng chứng', app(\App\Services\AI\AiContentStatusPresenter::class)->safeReason($blocked->failed_reason));
+    }
+
+    public function test_policy_block_does_not_call_provider_again_for_same_job_or_via_blog_delegation(): void
+    {
+        $admin = $this->admin();
+        $dealer = $this->dealer();
+        AiProvider::create(['provider' => 'custom', 'name' => 'Fixture', 'model' => 'mock', 'api_key' => 'fixture', 'status' => 'active', 'priority' => 'primary', 'weight' => 1, 'supports_json_mode' => true]);
+        $manager = \Mockery::mock(AIManager::class);
+        $manager->shouldReceive('generate')->once()->andReturn(['json' => [
+            'description' => 'Sản phẩm chính hãng.',
+        ], 'provider' => 'mock', 'model' => 'mock']);
+        $blogEngine = \Mockery::mock(HVACSeoContentEngine::class);
+        $blogEngine->shouldNotReceive('generate');
+        Bus::fake();
+        $job = app(DealerAiWorkflowService::class)->create($dealer, $admin, ['description']);
+
+        (new GenerateDealerDraftJob($job->id))->handle(app(DealerAiWorkflowService::class), $manager);
+        (new GenerateDealerDraftJob($job->id))->handle(app(DealerAiWorkflowService::class), $manager);
+        (new GenerateBlogDraftJob($job->id))->handle($manager, $blogEngine);
+
+        $blocked = $job->fresh();
+        $this->assertSame('blocked', $blocked->status->value);
+        $this->assertSame('policy_blocked', $blocked->last_error_code);
+        $this->assertSame(1, \App\Models\AiTechnicalLog::where('ai_job_id', $job->id)->where('event', 'policy_blocked')->count());
     }
 }

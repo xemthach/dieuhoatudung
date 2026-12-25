@@ -1,5 +1,12 @@
 # Triển khai Điều Hòa Tủ Đứng
 
+## Release candidate v1.33.26-rc.5
+
+Use docs/deploy-v1.33.26-rc.5.md after backup, restore rehearsal, staging proof and preflight. This candidate adds bulk FAQ review/publication and has no new migration. Production is not updated by this change.
+
+## Release candidate v1.33.26-rc.3
+
+Dùng [runbook v1.33.26-rc.3](docs/deploy-v1.33.26-rc.3.md) để review candidate Dealer/AI/UI được xây từ RC2. Production chưa được cập nhật.
 ## Release candidate v1.33.26-rc.2
 
 Dùng [runbook v1.33.26-rc.2](docs/deploy-v1.33.26-rc.2.md) để nâng cấp trực tiếp từ Live v1.33.25-rc.4. Candidate là merge commit có cả hai ancestry đã xác minh. Production chưa được cập nhật.

@@ -13,7 +13,8 @@ class ClaudeAdapter implements AIAdapterInterface
     {
         try {
             $response = Http::withHeaders($this->headers($provider))
-                ->timeout(10)
+                ->connectTimeout((int) config('ai.connection_test.connect_timeout_seconds', 10))
+                ->timeout((int) config('ai.connection_test.request_timeout_seconds', 30))
                 ->post($this->endpoint($provider), [
                     'model' => $provider->model,
                     'max_tokens' => 10,

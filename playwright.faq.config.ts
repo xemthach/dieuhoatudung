@@ -25,7 +25,7 @@ Object.assign(process.env, browserEnvironment);
 
 export default defineConfig({
     testDir: './tests/browser',
-    testMatch: 'faq-frontend.spec.ts',
+    testMatch: ['faq-frontend.spec.ts', 'faq-bulk.spec.ts'],
     fullyParallel: false,
     workers: 1,
     retries: 0,

@@ -120,7 +120,9 @@ final class DealerAiWorkflowService
         ], $options) : ['json' => $this->fallback($dealer, $fields), 'provider' => 'local_template', 'model' => null, 'tokens_used' => 0];
         $generated = $this->normalize($result['json'] ?? [], $fields);
         $this->assertDistinctCopy($generated);
-        $factAudit = $this->assertSafe($generated, $context);
+        $factAudit = $this->assertSafe($generated, $context, $fields);
+        $generated = $this->normalize($generated, $fields);
+        $this->assertDistinctCopy($generated);
         $job->refresh();
         if ($job->status === AIContentJobStatus::Cancelled) {
             return $job;
@@ -199,7 +201,7 @@ final class DealerAiWorkflowService
                 throw new \RuntimeException('DEALER_AI_NO_APPROVED_FIELDS');
             }
             $generated = (array) data_get($job->output_meta, 'generated', []);
-            $this->assertSafe($generated, $this->context($dealer));
+            $this->assertSafe($generated, $this->context($dealer), $allowed);
             $changes = [];
             foreach ($allowed as $field) {
                 if (array_key_exists($field, $generated)) {
@@ -239,7 +241,7 @@ final class DealerAiWorkflowService
             $fields = array_intersect((array) data_get($job->output_meta, 'fields', []), self::FIELDS);
             $generated = $this->normalize($content, $fields);
             $this->assertDistinctCopy($generated);
-            $this->assertSafe($generated, (array) data_get($job->output_meta, 'context', []));
+            $this->assertSafe($generated, (array) data_get($job->output_meta, 'context', []), $fields);
             $meta = (array) $job->output_meta;
             unset($meta['approved_hash']);
             $meta['generated'] = $generated;
@@ -360,23 +362,91 @@ final class DealerAiWorkflowService
         }
     }
 
-    private function assertSafe(array &$generated, array $context): array
+    private function assertSafe(array &$generated, array $context, array $fields): array
     {
         $policy = app(AiGuardPolicy::class);
         $snapshot = $context['fact_policy_snapshot'] ?? $policy->factSnapshot();
-        $audit = app(AIContentGovernance::class)->validatePayload($generated,
-            ['policy_module' => 'dealer', 'fact_policy_snapshot' => $snapshot, 'allowed_facts' => [], 'verified_fact_registry' => [], 'missing_facts' => []], array_keys($generated));
-        if ($audit['blocked_claims'] !== []) {
-            throw new \RuntimeException('DEALER_FACT_CHECK_BLOCKED:'.implode('|', $audit['blocked_claims']));
+        $fields = array_values(array_intersect($fields, array_keys($generated), self::FIELDS));
+        $before = $generated;
+        $validationContext = [
+            'policy_module' => 'dealer',
+            'fact_policy_snapshot' => $snapshot,
+            'allowed_facts' => [],
+            'verified_fact_registry' => [],
+            'missing_facts' => [],
+        ];
+        $governance = app(AIContentGovernance::class);
+        $audit = $governance->validatePayload($generated, $validationContext, $fields);
+        $blockedClaims = array_values(array_unique(array_map('strval', (array) ($audit['blocked_claims'] ?? []))));
+
+        if ($blockedClaims !== []) {
+            $affectedFieldsByIssue = $this->affectedFieldsByIssue($before, $fields, $validationContext, $blockedClaims, $governance);
+            $affectedFields = [];
+            foreach ($affectedFieldsByIssue as $issueFields) {
+                $affectedFields = array_merge($affectedFields, $issueFields);
+            }
+            $affectedFields = array_values(array_unique($affectedFields !== [] ? $affectedFields : $fields));
+
+            throw new DealerFactCheckBlockedException(
+                $this->claimCodes($blockedClaims, $policy, $before),
+                $affectedFields,
+                $this->policyValidationErrors($blockedClaims, $affectedFieldsByIssue, $fields, $audit, $policy, $before),
+                $audit,
+            );
         }
-        $text = Str::ascii(Str::lower(implode(' ', $generated)));
+
+        $emptyFields = array_values(array_filter(
+            $fields,
+            static fn (string $field): bool => blank($generated[$field] ?? null),
+        ));
+        if ($emptyFields !== []) {
+            $rewriteClaims = collect((array) ($audit['rewrites'] ?? []))
+                ->pluck('rule')
+                ->filter()
+                ->map('strval')
+                ->all();
+            $claims = array_values(array_unique(array_merge(
+                $rewriteClaims,
+                array_map(static fn (string $field): string => 'field_empty_after_auto_rewrite:'.$field, $emptyFields),
+            )));
+            throw new DealerFactCheckBlockedException(
+                $claims,
+                $emptyFields,
+                array_map(static fn (string $field): array => [
+                    'code' => 'content_structure_failed',
+                    'field' => $field,
+                    'reason' => 'field_empty_after_auto_rewrite',
+                ], $emptyFields),
+                $audit,
+            );
+        }
+
+        $text = Str::ascii(Str::lower(implode(' ', array_map(
+            static fn (string $field): string => (string) ($generated[$field] ?? ''),
+            $fields,
+        ))));
         foreach (['doc quyen', 'phan phoi doc quyen'] as $claim) {
             if (Str::contains($text, $claim)) {
-                throw new \RuntimeException('DEALER_UNVERIFIED_CLAIM');
+                $affectedFields = $this->fieldsContaining($before, $fields, $claim);
+                throw new DealerFactCheckBlockedException(
+                    ['DEALER_UNVERIFIED_CLAIM'],
+                    $affectedFields,
+                    [['code' => 'policy_blocked', 'claim' => 'DEALER_UNVERIFIED_CLAIM', 'fields' => $affectedFields]],
+                    $audit,
+                );
             }
         }
         if (preg_match('/(?:\d+\s*nam\s*kinh nghiem|chung chi|chung nhan|duoc uy quyen|re nhat)/u', $text)) {
-            throw new \RuntimeException('DEALER_UNVERIFIED_BUSINESS_CLAIM');
+            $affectedFields = $this->fieldsMatching($before, $fields, static fn (string $value): bool => (bool) preg_match(
+                '/(?:\d+\s*nam\s*kinh nghiem|chung chi|chung nhan|duoc uy quyen|re nhat)/u',
+                $value,
+            ));
+            throw new DealerFactCheckBlockedException(
+                ['DEALER_UNVERIFIED_BUSINESS_CLAIM'],
+                $affectedFields,
+                [['code' => 'policy_blocked', 'claim' => 'DEALER_UNVERIFIED_BUSINESS_CLAIM', 'fields' => $affectedFields]],
+                $audit,
+            );
         }
         $source = Str::ascii(Str::lower(json_encode(Arr::except($context, ['fact_policy_snapshot']), JSON_UNESCAPED_UNICODE)));
         $numericText = $text;
@@ -388,12 +458,98 @@ final class DealerAiWorkflowService
         }
         preg_match_all('/\d[\d.,\s-]*\d|\d/u', $numericText, $numbers);
         foreach ($numbers[0] as $number) {
-            if (! str_contains(preg_replace('/\s+/', '', $source), preg_replace('/\s+/', '', $number))) {
-                throw new \RuntimeException('DEALER_UNVERIFIED_NUMERIC_CLAIM');
+            $normalizedNumber = preg_replace('/\s+/', '', $number);
+            if (! str_contains(preg_replace('/\s+/', '', $source), $normalizedNumber)) {
+                $affectedFields = $this->fieldsContaining($before, $fields, $number);
+                throw new DealerFactCheckBlockedException(
+                    ['DEALER_UNVERIFIED_NUMERIC_CLAIM'],
+                    $affectedFields,
+                    [['code' => 'policy_blocked', 'claim' => 'DEALER_UNVERIFIED_NUMERIC_CLAIM', 'fields' => $affectedFields]],
+                    $audit,
+                );
             }
         }
 
         return $audit;
+    }
+
+    /** @return array<string, list<string>> */
+    private function affectedFieldsByIssue(array $generated, array $fields, array $context, array $blockedClaims, AIContentGovernance $governance): array
+    {
+        $policy = app(AiGuardPolicy::class);
+        $rules = [];
+        foreach ($blockedClaims as $issue) {
+            $rule = $policy->ruleForIssue($issue, implode(' ', array_map('strval', $generated)));
+            $rules[$issue] = $rule;
+        }
+
+        $affected = array_fill_keys($blockedClaims, []);
+        foreach ($fields as $field) {
+            $value = (string) ($generated[$field] ?? '');
+            $fieldAudit = $governance->validateText($value, $context);
+            foreach ((array) ($fieldAudit['policy_decisions'] ?? []) as $decision) {
+                if (($decision['disposition'] ?? null) !== 'BLOCK') {
+                    continue;
+                }
+                foreach ($blockedClaims as $issue) {
+                    if (($decision['issue'] ?? null) === $issue
+                        || ($rules[$issue] !== null && ($decision['rule'] ?? null) === $rules[$issue])) {
+                        $affected[$issue][] = $field;
+                    }
+                }
+            }
+        }
+
+        foreach ($affected as $issue => $issueFields) {
+            $affected[$issue] = array_values(array_unique($issueFields !== [] ? $issueFields : $fields));
+        }
+
+        return $affected;
+    }
+
+    private function claimCodes(array $issues, AiGuardPolicy $policy, array $generated): array
+    {
+        return array_values(array_unique(array_map(
+            static function (string $issue) use ($policy, $generated): string {
+                return $policy->ruleForIssue($issue, implode(' ', array_map('strval', $generated))) ?? $issue;
+            },
+            $issues,
+        )));
+    }
+
+    private function policyValidationErrors(array $issues, array $affectedFieldsByIssue, array $fallbackFields, array $audit, AiGuardPolicy $policy, array $generated): array
+    {
+        return array_map(static function (string $issue) use ($affectedFieldsByIssue, $fallbackFields, $audit, $policy, $generated): array {
+            $rule = $policy->ruleForIssue($issue, implode(' ', array_map('strval', $generated)));
+            $decision = collect((array) ($audit['policy_decisions'] ?? []))->first(
+                static fn (array $item): bool => ($item['issue'] ?? null) === $issue,
+            );
+
+            return [
+                'code' => 'policy_blocked',
+                'issue' => $issue,
+                'rule' => $decision['rule'] ?? $rule,
+                'disposition' => $decision['disposition'] ?? 'BLOCK',
+                'fields' => array_values(array_unique($affectedFieldsByIssue[$issue] ?? $fallbackFields)),
+            ];
+        }, $issues);
+    }
+
+    private function fieldsContaining(array $generated, array $fields, string $needle): array
+    {
+        $needle = Str::ascii(Str::lower($needle));
+
+        return $this->fieldsMatching($generated, $fields, static fn (string $value): bool => Str::contains(
+            Str::ascii(Str::lower($value)),
+            $needle,
+        ));
+    }
+
+    private function fieldsMatching(array $generated, array $fields, \Closure $matcher): array
+    {
+        $matched = array_values(array_filter($fields, static fn (string $field): bool => $matcher((string) ($generated[$field] ?? ''))));
+
+        return $matched !== [] ? $matched : $fields;
     }
 
     private function researchStatus(bool $requested): string

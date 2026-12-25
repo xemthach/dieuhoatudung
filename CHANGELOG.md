@@ -2,6 +2,29 @@
 
 All notable changes to this project will be documented here.
 
+## [1.33.26-rc.5] - 2026-12-23 - Bulk FAQ review and publication
+
+- Added bulk FAQ review and publication actions with existing permissions.
+- Preserved filtered selection, select-all across pages, deselections and chunked processing.
+- Skipped unreviewed FAQ during publication and retained audit/revision safeguards.
+- No migration added. Local verification: 33 PHPUnit tests / 315 assertions and 4 FAQ browser tests passed.
+- Production deployment is pending operator runbook approval.
+
+## [1.33.26-rc.4] - 2026-12-22 — Search query input hotfix
+
+- Guarded `q` at both public search HTTP boundaries so null, array and nested-array inputs return safe empty results instead of causing a `TypeError`.
+- Preserved valid Vietnamese normalization, autocomplete response shape, max-length response and search-page SEO output.
+- Added controller contract tests for missing, empty, whitespace, array, nested array, valid Vietnamese and overlong queries.
+- Production deployment is pending operator approval.
+
+## [1.33.26-rc.3] - 2026-12-21 — Dealer AI policy and responsive Dealer UI
+
+- Candidate is built on v1.33.26-rc.2 and contains the reviewed Dealer/AI/UI change set from the development worktree.
+- Dealer AI fact-check failures now produce structured blocked states and field-level validation details.
+- Dealer media generation validates GD/font capabilities and cleans generated assets safely.
+- Dealer directory filters, cards, map shell and responsive views are updated with new browser coverage.
+- Quick Quote, FAQ and HVAC Bundle Builder from RC2 remain in the candidate ancestry.
+- Candidate requires full test, browser and staging review before release.
 ## [1.33.26-rc.2] - 2026-12-19 — Candidate từ Live RC4 và RC1
 
 - Merge thật giữa Live RC4 `20bcf17c97e4840e299c596e77ba8a85d3a9f5d4` và RC1 `789570a237c3c995831da20072c5720e3a8072af`.

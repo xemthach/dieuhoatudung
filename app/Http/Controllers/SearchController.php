@@ -18,7 +18,8 @@ class SearchController extends Controller
      */
     public function suggest(Request $request): JsonResponse
     {
-        $q = $request->input('q', '');
+        $rawQuery = $request->input('q');
+        $q = is_string($rawQuery) ? $rawQuery : '';
 
         if (mb_strlen(trim($q)) < ProductSearchService::MIN_QUERY_LENGTH) {
             return response()->json(['data' => []]);
@@ -55,7 +56,8 @@ class SearchController extends Controller
      */
     public function index(Request $request)
     {
-        $rawQuery = $request->input('q', '');
+        $rawQuery = $request->input('q');
+        $rawQuery = is_string($rawQuery) ? $rawQuery : '';
         $q = ProductSearchService::normalizeQuery($rawQuery);
 
         $products = null;

@@ -53,6 +53,7 @@ class PageController extends Controller
         $homepageDealerFilters = $homepageDealerState['filters'];
         $homepageDealerMode = $homepageDealerState['mode'];
         $homepageDealerCardOptions = $dealerHomepage->cardOptions();
+        $homepageDealerOptions = $directory->options();
         $homepageSectionOrder = $dealerHomepage->sectionOrder();
         $homepageDealerGeolocation = (bool) setting('display.homepage_dealers_geolocation', true);
         $homepageDealerTitle = (string) setting('display.homepage_dealers_title', 'Đại lý gần bạn');
@@ -70,6 +71,7 @@ class PageController extends Controller
             'homepageDealerFilters',
             'homepageDealerMode',
             'homepageDealerCardOptions',
+            'homepageDealerOptions',
             'homepageSectionOrder',
             'homepageDealerGeolocation',
             'homepageDealerTitle',

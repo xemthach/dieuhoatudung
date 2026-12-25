@@ -86,6 +86,7 @@ final class FaqControlCenter extends Page
             'total' => Faq::query()->count(),
             'draft' => Faq::query()->where('status', 'draft')->count(),
             'needs_review' => Faq::query()->where('status', 'needs_review')->count(),
+            'approved' => Faq::query()->where('status', 'approved')->count(),
             'published' => Faq::query()->where('status', 'published')->count(),
             'ai' => Faq::query()->where('source_type', 'ai')->count(),
             'global' => Faq::query()->where('is_global', true)->count(),
@@ -147,7 +148,7 @@ final class FaqControlCenter extends Page
     {
         return Faq::query()
             ->where('source_type', 'ai')
-            ->whereIn('status', ['draft', 'needs_review'])
+            ->whereIn('status', ['draft', 'needs_review', 'approved'])
             ->orderByDesc('id')
             ->limit(50)
             ->get(['id', 'question', 'status', 'source_type', 'version', 'created_at']);

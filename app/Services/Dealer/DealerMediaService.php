@@ -2,16 +2,21 @@
 
 namespace App\Services\Dealer;
 
+use App\Models\Dealer;
 use App\Models\MediaFile;
 use App\Services\Media\MediaDiskService;
 use App\Services\Settings\UploadSettingService;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 
 final class DealerMediaService
 {
     public const CLASSIFICATION = 'dealer_cover';
+
+    /** @var list<string> */
+    private array $generatedInitialsPaths = [];
 
     public function __construct(
         private DealerOnboardingSettings $onboarding,
@@ -37,7 +42,10 @@ final class DealerMediaService
 
     public function generateInitialsLogo(string $name): string
     {
-        if (! function_exists('imagecreatetruecolor') || ! function_exists('imagettftext')) {
+        if (! function_exists('imagecreatetruecolor')
+            || ! function_exists('imagettftext')
+            || ! function_exists('imagettfbbox')
+            || ! function_exists('imagepng')) {
             throw new \RuntimeException('GD_UNAVAILABLE');
         }
         $font = $this->trueTypeFont();
@@ -47,6 +55,9 @@ final class DealerMediaService
         $bgHex = $this->backgroundFor($name);
         $fgHex = (string) $this->onboarding->get('logo_foreground');
         $im = imagecreatetruecolor($size, $size);
+        if (! $im instanceof \GdImage) {
+            throw new \RuntimeException('GD_UNAVAILABLE');
+        }
         imagesavealpha($im, true);
         imagefill($im, 0, 0, imagecolorallocatealpha($im, 0, 0, 0, 127));
         [$br, $bg, $bb] = $this->hexRgb($bgHex);
@@ -54,19 +65,55 @@ final class DealerMediaService
         $this->fillRounded($im, $size, $radius, imagecolorallocate($im, $br, $bg, $bb));
         $this->drawCenteredText($im, $letters, $font, $size, imagecolorallocate($im, $fr, $fg, $fb));
         ob_start();
-        imagepng($im);
+        $encoded = imagepng($im);
         $png = (string) ob_get_clean();
         imagedestroy($im);
-        if ($png === '') {
+        if (! $encoded || $png === '') {
             throw new \RuntimeException('INITIALS_LOGO_ENCODE_FAILED');
         }
         $relative = 'dealer-onboarding/initials/'.hash('sha256', implode('|', [$letters, $bgHex, $fgHex, $size, $radius, $font, $name])).'.png';
         $disk = $this->media->getUploadDisk();
+        if (Storage::disk($disk)->exists($relative)) {
+            return $relative;
+        }
         if (! Storage::disk($disk)->put($relative, $png, 'public') || ! Storage::disk($disk)->exists($relative)) {
             throw new \RuntimeException('INITIALS_LOGO_STORE_FAILED');
         }
+        $this->generatedInitialsPaths[] = $relative;
 
         return $relative;
+    }
+
+    public function generatedInitialsLogoPath(mixed $value = null): ?string
+    {
+        $path = $this->filledPath($value);
+        if ($path !== null && in_array($path, $this->generatedInitialsPaths, true)) {
+            return $path;
+        }
+
+        return null;
+    }
+
+    public function cleanupGeneratedInitialsLogo(?string $path): void
+    {
+        if ($path === null || ! in_array($path, $this->generatedInitialsPaths, true)) {
+            return;
+        }
+
+        $this->generatedInitialsPaths = array_values(array_filter(
+            $this->generatedInitialsPaths,
+            static fn (string $candidate): bool => $candidate !== $path,
+        ));
+        try {
+            if (! Dealer::query()->where('logo', $path)->exists()) {
+                Storage::disk($this->media->getUploadDisk())->delete($path);
+            }
+        } catch (\Throwable $error) {
+            Log::warning('dealer_initials_logo_cleanup_failed', [
+                'path' => $path,
+                'error_code' => $error::class,
+            ]);
+        }
     }
 
     public function projectDefaultLogo(): ?string
@@ -265,14 +312,11 @@ final class DealerMediaService
     private function trueTypeFont(): string
     {
         $candidates = [
-            getenv('SystemRoot') ? getenv('SystemRoot').'\\Fonts\\arial.ttf' : null,
-            'C:\\Windows\\Fonts\\arial.ttf',
-            '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf',
-            '/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf',
+            storage_path('app/private/fonts/DejaVuSans.ttf'),
             base_path('vendor/mpdf/mpdf/ttfonts/DejaVuSans.ttf'),
         ];
         foreach ($candidates as $candidate) {
-            if (is_string($candidate) && is_file($candidate) && is_readable($candidate)) {
+            if (is_file($candidate) && is_readable($candidate)) {
                 return $candidate;
             }
         }
